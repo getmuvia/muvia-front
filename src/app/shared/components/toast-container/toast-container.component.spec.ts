@@ -40,6 +40,32 @@ describe('ToastContainer', () => {
         expect(status.getAttribute('aria-live')).toBe('polite');
     });
 
+    it('updates visible notifications after dismissal and automatic expiration', () => {
+        vi.useFakeTimers();
+        try {
+            toastService.info('Mensaje para cerrar', 0);
+            toastService.success('Cambios guardados.', 1000);
+            fixture.detectChanges();
+
+            const container = fixture.nativeElement as HTMLElement;
+            const dismissButtons = container.querySelectorAll('button');
+            expect(dismissButtons).toHaveLength(2);
+            dismissButtons[0].click();
+            fixture.detectChanges();
+
+            expect(container.textContent).not.toContain('Mensaje para cerrar');
+            vi.advanceTimersByTime(999);
+            fixture.detectChanges();
+            expect(container.textContent).toContain('Cambios guardados.');
+
+            vi.advanceTimersByTime(1);
+            fixture.detectChanges();
+            expect(container.querySelector('[role="status"]')).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('changes an already visible safe error and its dismiss label when the language changes', () => {
         toastService.error('Debes iniciar sesión para continuar.', 0);
         fixture.detectChanges();

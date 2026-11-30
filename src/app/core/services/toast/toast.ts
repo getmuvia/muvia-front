@@ -3,32 +3,33 @@ import { Injectable, signal } from '@angular/core';
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
 export interface Toast {
-    id: number;
-    message: string;
-    type: ToastType;
-    duration?: number;
+    readonly id: number;
+    readonly message: string;
+    readonly type: ToastType;
 }
 
 @Injectable({
     providedIn: 'root'
 })
 export class ToastService {
-    readonly toasts = signal<Toast[]>([]);
+    private readonly activeToasts = signal<readonly Toast[]>([]);
     private nextId = 0;
+
+    readonly toasts = this.activeToasts.asReadonly();
 
     show(message: string, type: ToastType = 'info', duration = 3000): void {
         const normalizedMessage = message.trim();
         if (!normalizedMessage) return;
 
-        const isDuplicate = this.toasts().some(toast =>
+        const isDuplicate = this.activeToasts().some(toast =>
             toast.type === type && toast.message === normalizedMessage
         );
         if (isDuplicate) return;
 
         const id = ++this.nextId;
-        const toast: Toast = { id, message: normalizedMessage, type, duration };
+        const toast: Toast = { id, message: normalizedMessage, type };
 
-        this.toasts.update(current => [...current, toast]);
+        this.activeToasts.update(current => [...current, toast]);
 
         if (duration > 0) {
             setTimeout(() => this.remove(id), duration);
@@ -52,6 +53,6 @@ export class ToastService {
     }
 
     remove(id: number): void {
-        this.toasts.update(current => current.filter(t => t.id !== id));
+        this.activeToasts.update(current => current.filter(t => t.id !== id));
     }
 }
