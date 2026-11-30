@@ -3,12 +3,19 @@ import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from 
 
 import { routes } from './app.routes';
 import { provideClientHydration } from '@angular/platform-browser';
-import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { authInterceptor } from '@core/auth/interceptors/auth.interceptor';
 import { errorInterceptor } from '@core/interceptors/error.interceptor';
 import { correlationInterceptor } from '@core/interceptors/correlation.interceptor';
 import { GlobalErrorHandler } from '@core/observability/global-error-handler';
 import { appInit } from './app-init';
+
+// Correlation needs the Authorization header on authenticated GET requests.
+export const appHttpProviders = provideHttpClient(withInterceptors([
+  authInterceptor,
+  correlationInterceptor,
+  errorInterceptor,
+]));
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -19,11 +26,7 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' })
     ),
     provideClientHydration(),
-    provideHttpClient(withFetch(), withInterceptors([
-      authInterceptor,
-      correlationInterceptor,
-      errorInterceptor,
-    ])),
+    appHttpProviders,
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(appInit)
   ]

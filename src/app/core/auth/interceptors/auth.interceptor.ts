@@ -7,45 +7,33 @@ import { environment } from '@environments/environment';
 import { AuthStateService } from '../services/auth-state';
 import { ToastService } from '@core/services/toast/toast';
 import { SILENT_SESSION_CHECK } from '../models/auth-http-context';
+import { getCredentialRequestKind } from '../models/credential-request';
 
-/**
- * Interceptor that handles 401 Unauthorized errors and attaches the Bearer token.
- * Logs out the user and redirects to login page on 401.
- * 
- * During SSR, only throws the error without trying to logout/navigate.
- */
-export const authInterceptor: HttpInterceptorFn = (req, next) => {
+/** Adds the active session token to API requests and handles its expiration. */
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+    const apiUrl = environment.apiUrl.replace(/\/+$/, '');
+    const isApiRequest = request.url === apiUrl || request.url.startsWith(`${apiUrl}/`);
+    if (!isApiRequest || getCredentialRequestKind(request)) return next(request);
+
+    const authState = inject(AuthStateService);
+    const session = authState.getSession();
+    if (!session) return next(request);
+
     const platformId = inject(PLATFORM_ID);
     const router = inject(Router);
-    const authState = inject(AuthStateService);
     const toastService = inject(ToastService);
 
-    const session = authState.getSession();
-    const apiUrl = environment.apiUrl.replace(/\/+$/, '');
-    const isApiRequest = req.url === apiUrl || req.url.startsWith(`${apiUrl}/`);
-    const isAuthenticationRequest =
-        req.url === `${apiUrl}/auth/login` || req.url === `${apiUrl}/auth/register`;
+    const authenticatedRequest = request.clone({
+        setHeaders: { Authorization: `Bearer ${session.token}` },
+    });
 
-    if (session && isApiRequest && !isAuthenticationRequest) {
-        req = req.clone({
-            setHeaders: {
-                Authorization: `Bearer ${session.token}`
-            }
-        });
-    }
-
-    return next(req).pipe(
-        catchError((error: HttpErrorResponse) => {
-            const shouldInvalidateSession =
-                error.status === 401 &&
-                session &&
-                isApiRequest &&
-                !isAuthenticationRequest &&
-                isPlatformBrowser(platformId);
-
-            if (shouldInvalidateSession
+    return next(authenticatedRequest).pipe(
+        catchError((error: unknown) => {
+            if (error instanceof HttpErrorResponse
+                && error.status === 401
+                && isPlatformBrowser(platformId)
                 && authState.invalidateSession(session)
-                && !req.context.get(SILENT_SESSION_CHECK)) {
+                && !request.context.get(SILENT_SESSION_CHECK)) {
                 toastService.warning('Tu sesión ha expirado. Inicia sesión nuevamente.', 6000);
                 void router.navigate(['/auth/login']);
             }
