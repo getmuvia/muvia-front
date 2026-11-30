@@ -138,6 +138,7 @@
   "seller.productionMinDays": "Production: minimum days",
   "seller.productionMaxDays": "Production: maximum days",
   "seller.productionRangeHelp": "Enter positive whole days and a maximum equal to or greater than the minimum.",
+  "seller.productionRangeLimit": "Production lead time cannot exceed {max} days.",
   "seller.acceptCustomDimensions": "I accept custom dimensions",
   "seller.customDimensionsHelp": "This option indicates that you accept dimension changes. Each change requires confirmation of feasibility, price and lead time.",
   "seller.publishedPriceHelp": "The published price applies to this product’s listed dimensions. Custom dimensions may change the price.",

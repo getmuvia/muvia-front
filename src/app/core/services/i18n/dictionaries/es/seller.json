@@ -138,6 +138,7 @@
   "seller.productionMinDays": "Fabricación: mínimo de días",
   "seller.productionMaxDays": "Fabricación: máximo de días",
   "seller.productionRangeHelp": "Indica días enteros positivos y un máximo igual o mayor que el mínimo.",
+  "seller.productionRangeLimit": "El plazo de fabricación no puede superar los {max} días.",
   "seller.acceptCustomDimensions": "Acepto medidas personalizadas",
   "seller.customDimensionsHelp": "Esta opción informa de que admites cambios de medidas. Cada cambio requiere confirmar viabilidad, precio y plazo.",
   "seller.publishedPriceHelp": "El precio publicado corresponde a las dimensiones de esta ficha. Las medidas personalizadas pueden cambiar el precio.",

@@ -1,4 +1,5 @@
 import type { ProductDimensions } from '../product/product';
+import type { ProductDimension } from '../product/product-dimension-filter';
 
 export type QuotationStatus = 'PENDING' | 'QUOTED' | 'DECLINED';
 export type QuotationView = 'sent' | 'received';
@@ -22,7 +23,7 @@ export const QUOTATION_AXES = [
   { key: 'width', label: 'common.width' },
   { key: 'depth', label: 'catalog.depth' },
   { key: 'height', label: 'common.height' },
-] as const;
+] as const satisfies readonly { key: ProductDimension; label: string }[];
 
 export interface Quotation {
   id: string;

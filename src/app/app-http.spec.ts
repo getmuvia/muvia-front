@@ -8,10 +8,11 @@ import { SILENT_SESSION_CHECK } from '@core/auth/models/auth-http-context';
 import { AuthStateService } from '@core/auth/services/auth-state';
 import { AuthStorageService } from '@core/auth/services/storage';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { CORRELATION_ID_HEADER } from '@core/constants/http-headers';
+import { toAppError } from '@core/models/errors/api-error.model';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
 import { USER_ROLES } from '@core/models/user/user-role';
 import { ErrorTelemetryService } from '@core/observability/error-telemetry';
-import { CORRELATION_ID_HEADER } from '@core/observability/error-telemetry.model';
 import { ToastService } from '@core/services/toast/toast';
 import { appConfig, appHttpProviders } from './app.config';
 
@@ -116,8 +117,9 @@ describe('application HTTP interceptors', () => {
   it('sends authorization and a correlation ID on a seller GET and reports its server failure', () => {
     expect(appConfig.providers).toContain(appHttpProviders);
     const requestUrl = API_ENDPOINTS.PRODUCTS.MY_PRODUCTS;
+    const normalizeFailure = vi.fn((error: unknown) => toAppError(error));
 
-    http.get(requestUrl).subscribe({ error: () => undefined });
+    http.get(requestUrl).subscribe({ error: normalizeFailure });
     const request = httpTesting.expectOne({ method: 'GET', url: requestUrl });
     const correlationId = request.request.headers.get(CORRELATION_ID_HEADER);
     expect(request.request.headers.get('Authorization')).toBe('Bearer active-token');
@@ -125,7 +127,11 @@ describe('application HTTP interceptors', () => {
 
     request.flush(
       { message: 'Service unavailable' },
-      { status: 503, statusText: 'Service Unavailable' },
+      {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { [CORRELATION_ID_HEADER]: correlationId ?? '' },
+      },
     );
 
     expect(storage.getToken()).toBe('active-token');
@@ -133,6 +139,7 @@ describe('application HTTP interceptors', () => {
     expect(toastWarning).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledOnce();
+    expect(normalizeFailure).toHaveReturnedWith(expect.objectContaining({ correlationId }));
     expect(captureHttpFailure).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ status: 503 }),
       request.request,

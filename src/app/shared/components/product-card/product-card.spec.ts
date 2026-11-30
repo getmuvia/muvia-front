@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 
 import { Product } from '@core/models/product/product';
 import { ProductCondition } from '@core/models/product/product-condition';
+import type { ProductSummary } from '@core/models/product/product-summary';
 import { MarketService } from '@core/services/market/market';
 import { mapSearchResultToSummary } from '@features/shop/product/product-list/product-search-result';
 import { ProductCard } from './product-card';
@@ -54,15 +55,16 @@ describe('ProductCard', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders the catalog projection without requiring full product assets', () => {
-    fixture.componentRef.setInput('product', {
+  it('renders a legacy catalog projection with a category name and no category code', () => {
+    const summary: ProductSummary = {
       id: 'summary-id',
       title: 'Escritorio',
       price: 800,
       currencyCode: 'BOB',
       category: { id: 'category-id', name: 'Escritorios' },
       primaryImage: { url: 'https://example.com/desk.webp', alt: 'Vista del escritorio' },
-    });
+    };
+    fixture.componentRef.setInput('product', summary);
     fixture.detectChanges();
 
     expect(component.imageUrl()).toBe('https://example.com/desk.webp');

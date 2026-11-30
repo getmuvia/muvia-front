@@ -1,12 +1,12 @@
 import type { UserRole } from './user-role';
 
-export interface BusinessHours {
-    [day: string]: {
-        open: string;
-        close: string;
-        isClosed?: boolean;
-    };
+export interface BusinessHoursItem {
+  open: string;
+  close: string;
+  isClosed?: boolean;
 }
+
+export type BusinessHours = Partial<Record<string, BusinessHoursItem>>;
 
 export interface SocialLink {
     name: string;
@@ -31,12 +31,6 @@ export interface VendorProfile {
     repairsExternalProducts?: boolean;
 }
 
-export interface BusinessHoursItem {
-    open: string;
-    close: string;
-    isClosed?: boolean;
-}
-
 export interface UpdateVendorProfilePayload {
     vendorProfile: {
         businessName?: string;
@@ -45,7 +39,7 @@ export interface UpdateVendorProfilePayload {
         coverImage?: string;
         aboutMe?: string;
         socialLinks?: SocialLink[];
-        businessHours?: Record<string, BusinessHoursItem>;
+        businessHours?: BusinessHours;
         offersRepairs?: boolean;
         repairScope?: string;
         repairDetails?: string;

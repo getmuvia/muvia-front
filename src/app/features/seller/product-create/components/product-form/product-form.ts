@@ -26,6 +26,11 @@ import { Category } from '@core/models/category/category';
 import { ProductFormData, INITIAL_PRODUCT_FORM } from '@core/models/product/product-form.model';
 import { isProductCondition } from '@core/models/product/product-condition';
 import { CreateProductAsset } from '@core/models/product/create-product.dto';
+import {
+  MAX_PRODUCT_LEAD_TIME_DAYS,
+  ProductAvailabilityMode,
+} from '@core/models/product/product-availability';
+import { I18nService } from '@core/services/i18n/i18n';
 import { BasicInfoSection } from '../basic-info-section/basic-info-section';
 import { SpecificationsSection } from '../specifications-section/specifications-section';
 import { KeywordsSection } from '../keywords-section/keywords-section';
@@ -68,6 +73,7 @@ interface ProductValidationSummaryItem {
 export class ProductForm {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nService);
 
   // Signal Inputs
   readonly initialData = input<ProductFormData | null>(null);
@@ -99,13 +105,27 @@ export class ProductForm {
     () => this.initialData() ?? { ...INITIAL_PRODUCT_FORM },
   );
 
+  private readonly leadTimeLimit = computed(() => {
+    const saved = this.isEditMode() ? this.initialData() : null;
+    const draft = this.productModel();
+    const keepsSavedRange =
+      draft.availabilityMode === ProductAvailabilityMode.MADE_TO_ORDER &&
+      saved?.availabilityMode === draft.availabilityMode &&
+      saved.leadTimeMinDays === draft.leadTimeMinDays &&
+      saved.leadTimeMaxDays === draft.leadTimeMaxDays;
+
+    return keepsSavedRange
+      ? Math.max(MAX_PRODUCT_LEAD_TIME_DAYS, saved.leadTimeMaxDays)
+      : MAX_PRODUCT_LEAD_TIME_DAYS;
+  });
+
   readonly basicInfoComplete = computed(() => {
     const product = this.productModel();
     return (
       product.title.trim().length >= 3 &&
       product.description.trim().length >= 10 &&
       product.price > 0 &&
-      isAvailabilityComplete(product) &&
+      isAvailabilityComplete(product, this.leadTimeLimit()) &&
       product.categoryId.length > 0 &&
       isProductCondition(product.condition)
     );
@@ -165,7 +185,9 @@ export class ProductForm {
     required(path.price, { message: 'El precio es requerido' });
     min(path.price, 0.01, { message: 'El precio debe ser mayor a 0' });
 
-    configureAvailability(path);
+    configureAvailability(path, this.leadTimeLimit, () =>
+      this.i18n.t('seller.productionRangeLimit', { max: MAX_PRODUCT_LEAD_TIME_DAYS }),
+    );
     required(path.categoryId, { message: 'Selecciona una categoría' });
     disabled(path.categoryId, {
       when: () =>

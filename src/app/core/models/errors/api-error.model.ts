@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { CORRELATION_ID_HEADER } from '@core/constants/http-headers';
 
 /**
  * Error payload returned by the API. Every property is optional because error
@@ -166,7 +167,7 @@ function getErrorCode(body: ApiError | null): string | null {
 }
 
 function getCorrelationId(error: HttpErrorResponse | null, body: ApiError | null): string | null {
-    const value = body?.correlationId ?? error?.headers.get('X-Correlation-ID');
+    const value = body?.correlationId ?? error?.headers.get(CORRELATION_ID_HEADER);
     return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 

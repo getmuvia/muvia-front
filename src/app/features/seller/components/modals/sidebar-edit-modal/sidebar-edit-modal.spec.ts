@@ -46,4 +46,47 @@ describe('SidebarEditModal validation', () => {
     expect(component.isSocialFieldInvalid(0, 'url')).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('http:// o https://');
   });
+
+  it('preserves a partial schedule when saving an unrelated profile change', () => {
+    const businessHours = {
+      monday: { open: '10:00', close: '17:00' },
+      tuesday: { open: '00:00', close: '00:00', isClosed: true },
+    };
+    fixture.componentRef.setInput('initialData', { aboutMe: '', businessHours, socialLinks: [] });
+    fixture.detectChanges();
+    const save = vi.spyOn(component.save, 'emit');
+
+    component.form.controls.aboutMe.setValue('Updated shop description');
+    component.onSubmit();
+
+    expect(save).toHaveBeenCalledWith({
+      aboutMe: 'Updated shop description',
+      businessHours,
+      socialLinks: [],
+    });
+  });
+
+  it('resets omitted days and saves a day explicitly configured by the seller', () => {
+    fixture.componentRef.setInput('initialData', {
+      aboutMe: '',
+      businessHours: { tuesday: { open: '10:00', close: '14:00' } },
+      socialLinks: [],
+    });
+    fixture.detectChanges();
+    fixture.componentRef.setInput('initialData', { aboutMe: '', businessHours: {}, socialLinks: [] });
+    fixture.detectChanges();
+    const save = vi.spyOn(component.save, 'emit');
+    const tuesday = component.form.controls.businessHours.controls['tuesday'];
+    expect(tuesday.getRawValue()).toEqual({ open: '09:00', close: '18:00', isClosed: false });
+
+    tuesday.controls.isClosed.setValue(true);
+    tuesday.controls.isClosed.markAsDirty();
+    component.onSubmit();
+
+    expect(save).toHaveBeenCalledWith({
+      aboutMe: '',
+      businessHours: { tuesday: { open: '00:00', close: '00:00', isClosed: true } },
+      socialLinks: [],
+    });
+  });
 });

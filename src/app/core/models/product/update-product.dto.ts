@@ -1,5 +1,5 @@
-import { CreateProductSpecifications } from './create-product.dto';
-import { ProductCondition } from './product-condition';
+import type { CreateProductAsset, CreateProductSpecifications } from './create-product.dto';
+import type { ProductCondition } from './product-condition';
 import type { ProductAvailabilityFields } from './product-availability';
 
 /**
@@ -8,20 +8,10 @@ import type { ProductAvailabilityFields } from './product-availability';
  * - Without id: new asset (create)
  * - Excluded from array: asset will be deleted
  */
-export interface UpdateProductAsset {
+export interface UpdateProductAsset
+  extends Pick<CreateProductAsset, 'url' | 'type'>,
+    Partial<Pick<CreateProductAsset, 'isPrimary' | 'metadata'>> {
   id?: string;
-  url: string;
-  type: 'image' | 'model_3d';
-  isPrimary?: boolean;
-  metadata?: {
-    alt?: string;
-    width?: number;
-    height?: number;
-    scale?: string;
-    arPlacement?: string;
-    format?: string;
-    [key: string]: unknown;
-  };
 }
 
 /**

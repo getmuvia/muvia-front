@@ -2,13 +2,15 @@ import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes
 import { Component, ElementRef, effect, inject, input, output } from '@angular/core';
 import {
   AbstractControl,
-  FormArray,
   FormBuilder,
   FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
+  type FormControl,
 } from '@angular/forms';
-import { BusinessHours, SocialLink } from '@core/models/user/vendor-profile';
+import type { BusinessHours, SocialLink } from '@core/models/user/vendor-profile';
+
+const DEFAULT_BUSINESS_HOURS = { open: '09:00', close: '18:00', isClosed: false };
 
 export interface SidebarFormData {
   aboutMe: string;
@@ -273,11 +275,23 @@ export class SidebarEditModal {
   readonly closeModal = output<void>();
   readonly formChange = output<void>();
 
-  private readonly fb = inject(FormBuilder);
+  private readonly fb = inject(FormBuilder).nonNullable;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  readonly form: FormGroup;
+  readonly form = this.fb.group({
+    aboutMe: '',
+    businessHours: this.fb.record<FormGroup<{
+      open: FormControl<string>;
+      close: FormControl<string>;
+      isClosed: FormControl<boolean>;
+    }>>({}),
+    socialLinks: this.fb.array<FormGroup<{
+      name: FormControl<string>;
+      url: FormControl<string>;
+      icon: FormControl<SocialLink['icon']>;
+    }>>([]),
+  });
 
-  weekDays = [
+  readonly weekDays = [
     { key: 'monday', label: 'Lunes' },
     { key: 'tuesday', label: 'Martes' },
     { key: 'wednesday', label: 'Miércoles' },
@@ -288,22 +302,9 @@ export class SidebarEditModal {
   ];
 
   constructor() {
-    this.form = this.fb.group({
-      aboutMe: [''],
-      businessHours: this.fb.group({}),
-      socialLinks: this.fb.array([]),
-    });
-
-    this.weekDays.forEach((day) => {
-      (this.form.get('businessHours') as FormGroup).addControl(
-        day.key,
-        this.fb.group({
-          open: ['09:00'],
-          close: ['18:00'],
-          isClosed: [false],
-        }),
-      );
-    });
+    for (const { key } of this.weekDays) {
+      this.form.controls.businessHours.addControl(key, this.fb.group(DEFAULT_BUSINESS_HOURS));
+    }
 
     effect(() => {
       const data = this.initialData();
@@ -314,16 +315,16 @@ export class SidebarEditModal {
   }
 
   get socialLinksControls() {
-    return this.form.get('socialLinks') as FormArray;
+    return this.form.controls.socialLinks;
   }
 
   addSocialLink(data: SocialLink = { name: '', url: '', icon: 'language' }): void {
     this.socialLinksControls.push(
       this.fb.group(
         {
-          name: [data.name],
-          url: [data.url],
-          icon: [data.icon],
+          name: data.name,
+          url: data.url,
+          icon: data.icon,
         },
         { validators: (control) => this.validateSocialLink(control) },
       ),
@@ -336,15 +337,14 @@ export class SidebarEditModal {
   }
 
   private patchForm(data: SidebarFormData): void {
-    this.form.patchValue({
-      aboutMe: data.aboutMe || '',
-    });
+    this.form.controls.aboutMe.setValue(data.aboutMe || '');
 
-    if (data.businessHours) {
-      Object.keys(data.businessHours).forEach((key) => {
-        if (this.weekDays.some((d) => d.key === key)) {
-          this.form.get('businessHours')?.get(key)?.patchValue(data.businessHours[key]);
-        }
+    for (const { key } of this.weekDays) {
+      const savedDay = data.businessHours?.[key];
+      this.form.controls.businessHours.controls[key].reset({
+        open: savedDay?.open ?? DEFAULT_BUSINESS_HOURS.open,
+        close: savedDay?.close ?? DEFAULT_BUSINESS_HOURS.close,
+        isClosed: savedDay?.isClosed ?? DEFAULT_BUSINESS_HOURS.isClosed,
       });
     }
 
@@ -360,34 +360,38 @@ export class SidebarEditModal {
 
   onSubmit(): void {
     this.form.markAllAsTouched();
-    if (this.form.invalid || this.isLoading()) {
+    if (!this.form.valid || this.isLoading()) {
       queueMicrotask(() => {
         this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       });
       return;
     }
 
-    if (this.form.valid) {
-      const formValue = this.form.getRawValue() as SidebarFormData;
-      formValue.socialLinks = formValue.socialLinks
-        .filter((link) => link.name.trim() || link.url.trim())
-        .map((link) => ({
-          ...link,
-          name: link.name.trim(),
-          url: link.url.trim(),
-        }));
+    const { aboutMe, socialLinks } = this.form.getRawValue();
+    this.save.emit({
+      aboutMe,
+      businessHours: this.collectBusinessHours(),
+      socialLinks: socialLinks
+        .map((link) => ({ ...link, name: link.name.trim(), url: link.url.trim() }))
+        .filter((link) => link.name || link.url),
+    });
+  }
 
-      if (formValue.businessHours) {
-        Object.values(formValue.businessHours).forEach((day) => {
-          if (day.isClosed) {
-            day.open = '00:00';
-            day.close = '00:00';
-          }
-        });
+  private collectBusinessHours(): BusinessHours {
+    const hours: BusinessHours = {};
+    const savedHours = this.initialData()?.businessHours;
+    for (const { key } of this.weekDays) {
+      const control = this.form.controls.businessHours.controls[key];
+      if (control.pristine) {
+        const savedDay = savedHours?.[key];
+        if (savedDay) hours[key] = savedDay;
+        continue;
       }
 
-      this.save.emit(formValue);
+      const day = control.getRawValue();
+      hours[key] = day.isClosed ? { ...day, open: '00:00', close: '00:00' } : day;
     }
+    return hours;
   }
 
   close(): void {

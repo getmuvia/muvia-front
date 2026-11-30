@@ -14,7 +14,8 @@ export interface ProductAvailabilityFields {
   acceptsCustomDimensions?: boolean;
 }
 
-export const MAX_PRODUCT_LEAD_TIME_DAYS = 2147483647;
+export const MAX_PRODUCT_LEAD_TIME_DAYS = 180;
+const MAX_STORED_PRODUCT_LEAD_TIME_DAYS = 2_147_483_647;
 
 export interface ResolvedProductAvailability {
   status: 'madeToOrder' | 'inStock' | 'outOfStock' | 'unknown';
@@ -27,7 +28,7 @@ export function isProductionDayCount(value: unknown): value is number {
     typeof value === 'number' &&
     Number.isInteger(value) &&
     value > 0 &&
-    value <= MAX_PRODUCT_LEAD_TIME_DAYS
+    value <= MAX_STORED_PRODUCT_LEAD_TIME_DAYS
   );
 }
 

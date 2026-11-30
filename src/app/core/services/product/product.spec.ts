@@ -70,6 +70,15 @@ describe('ProductService error feedback ownership', () => {
     request.flush({});
   });
 
+  it.each(['width', 'depth', 'height'] as const)('sends the %s dimension filter to the catalog', (dimension) => {
+    service.searchProducts({ search: '', dimension, maxDimensionCm: 80 }).subscribe();
+
+    const request = httpTesting.expectOne((req) => req.url === API_ENDPOINTS.PRODUCTS.BASE);
+    expect(request.request.params.get('dimension')).toBe(dimension);
+    expect(request.request.params.get('maxDimensionCm')).toBe('80');
+    request.flush({ data: [], total: 0, page: 1, limit: 20, totalPages: 0 });
+  });
+
   it('scopes a public store catalog by seller, page and market', () => {
     service.searchProducts({
       search: '', sellerId: 'store-one', page: 2, limit: 10, marketCode: 'PE',

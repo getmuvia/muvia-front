@@ -24,6 +24,30 @@ describe('ProductForm validation recovery', () => {
     level: 0,
     isSelectable: true,
   };
+  const madeToOrderForm = {
+    ...INITIAL_PRODUCT_FORM,
+    title: 'Mi escritorio',
+    description: 'Descripción completa del escritorio',
+    price: 900,
+    stock: 0,
+    categoryId: category.id,
+    weight: '40',
+    material: 'Madera',
+    color: 'Natural',
+    dimensionWidth: 140,
+    dimensionDepth: 60,
+    dimensionHeight: 75,
+    availabilityMode: Mode.MADE_TO_ORDER,
+    leadTimeMinDays: 10,
+    leadTimeMaxDays: 180,
+    acceptsCustomDimensions: true,
+  };
+  const coverImage = {
+    url: 'https://example.com/desk.webp',
+    type: 'image' as const,
+    isPrimary: true,
+    metadata: {},
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -138,30 +162,11 @@ describe('ProductForm validation recovery', () => {
     expect(component.showValidationSummary()).toBe(false);
   });
 
-  it('submits made-to-order settings, restores them for editing and clears days in stock mode', async () => {
-    const form = {
-      ...INITIAL_PRODUCT_FORM,
-      title: 'Mi escritorio',
-      description: 'Descripción completa del escritorio',
-      price: 900,
-      stock: 0,
-      categoryId: category.id,
-      weight: '40',
-      material: 'Madera',
-      color: 'Natural',
-      dimensionWidth: 140,
-      dimensionDepth: 60,
-      dimensionHeight: 75,
-      availabilityMode: Mode.MADE_TO_ORDER,
-      leadTimeMinDays: 10,
-      leadTimeMaxDays: 15,
-      acceptsCustomDimensions: true,
-    };
+  it('submits a 180-day range, restores it for editing and clears days in stock mode', async () => {
+    const form = madeToOrderForm;
     component.productModel.set(form);
     fixture.componentRef.setInput('keywords', ['escritorio']);
-    fixture.componentRef.setInput('imageAssets', [
-      { url: 'https://example.com/desk.webp', type: 'image', isPrimary: true, metadata: {} },
-    ]);
+    fixture.componentRef.setInput('imageAssets', [coverImage]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#product-stock')).toBeNull();
     const emitted = vi.spyOn(component.formSubmit, 'emit');
@@ -171,7 +176,7 @@ describe('ProductForm validation recovery', () => {
     expect(dto).toMatchObject({
       availabilityMode: Mode.MADE_TO_ORDER,
       leadTimeMinDays: 10,
-      leadTimeMaxDays: 15,
+      leadTimeMaxDays: 180,
       acceptsCustomDimensions: true,
     });
     const restored = mapProductToFormData(
@@ -208,5 +213,46 @@ describe('ProductForm validation recovery', () => {
     expect(component.productForm.leadTimeMinDays().disabled()).toBe(true);
     expect(component.productForm.leadTimeMaxDays().disabled()).toBe(true);
     expect(fixture.nativeElement.querySelector('#product-stock')).not.toBeNull();
+  });
+
+  it('blocks 181 days for a new product and explains the limit in both languages', async () => {
+    component.productModel.set({ ...madeToOrderForm, leadTimeMaxDays: 181 });
+    fixture.componentRef.setInput('keywords', ['escritorio']);
+    fixture.componentRef.setInput('imageAssets', [coverImage]);
+    const submitted = vi.spyOn(component.formSubmit, 'emit');
+    fixture.detectChanges();
+
+    await component.onSubmit(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(submitted).not.toHaveBeenCalled();
+    expect(component.basicInfoComplete()).toBe(false);
+    expect(fixture.nativeElement.querySelector('#product-lead-time-help').textContent)
+      .toContain('El plazo de fabricación no puede superar los 180 días.');
+
+    TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#product-lead-time-help').textContent)
+      .toContain('Production lead time cannot exceed 180 days.');
+  });
+
+  it('preserves a saved long range on a price edit and validates the range when it changes', async () => {
+    const saved = { ...madeToOrderForm, leadTimeMinDays: 200, leadTimeMaxDays: 240 };
+    fixture.componentRef.setInput('initialData', saved);
+    fixture.componentRef.setInput('isEditMode', true);
+    fixture.componentRef.setInput('keywords', ['escritorio']);
+    fixture.componentRef.setInput('imageAssets', [coverImage]);
+    fixture.detectChanges();
+    const submitted = vi.spyOn(component.formSubmit, 'emit');
+
+    component.productModel.update((value) => ({ ...value, price: 950 }));
+    await component.onSubmit(new Event('submit'));
+    expect(submitted).toHaveBeenCalledWith({ ...saved, price: 950 });
+
+    component.productModel.update((value) => ({ ...value, leadTimeMinDays: 150 }));
+    expect(component.productForm.leadTimeMaxDays().invalid()).toBe(true);
+
+    component.productModel.update((value) => ({ ...value, leadTimeMaxDays: 180 }));
+    expect(component.productForm.leadTimeMaxDays().valid()).toBe(true);
   });
 });

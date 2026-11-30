@@ -1,4 +1,4 @@
-import type { Product } from './product';
+import type { Product, ProductCategory } from './product';
 import type { ProductAvailabilityFields } from './product-availability';
 
 export interface ProductImageSummary {
@@ -13,7 +13,7 @@ export interface ProductSummary extends ProductAvailabilityFields {
   price: number;
   currencyCode: string;
   stock?: number;
-  category: { id: string; code?: string; name: string } | null;
+  category: Pick<ProductCategory, 'id' | 'code' | 'name'> | null;
   primaryImage: ProductImageSummary | null;
 }
 

@@ -302,8 +302,9 @@ describe('ProductCreate', () => {
     const file = new File(['image'], 'silla.webp', { type: 'image/webp' });
     const form = { ...validForm };
     const keywords = ['silla'];
+    const metadata = { alt: 'Side view of the chair', width: 800, height: 600 };
     component.keywords.set(keywords);
-    component.imageAssets.set([imageAsset('blob:snapshot')]);
+    component.imageAssets.set([{ ...imageAsset('blob:snapshot'), metadata }]);
     component.onFileSelected({ url: 'blob:snapshot', file });
 
     const submission = component.onFormSubmit(form);
@@ -317,6 +318,7 @@ describe('ProductCreate', () => {
       expect.objectContaining({
         title: validForm.title,
         keywords: ['silla'],
+        assets: [expect.objectContaining({ metadata })],
       }),
       expect.objectContaining({ errorFeedback: 'local' }),
     );
@@ -372,7 +374,7 @@ describe('ProductCreate', () => {
       url: 'https://storage.example/existing.webp',
       type: 'image',
       isPrimary: true,
-      metadata: { alt: 'Existing image' },
+      metadata: { alt: 'Existing image', width: 800, height: 600 },
     };
     component.originalAssets.set([existing]);
     component.imageAssets.set([
@@ -391,7 +393,12 @@ describe('ProductCreate', () => {
       'edited-product',
       expect.objectContaining({
         assets: [
-          expect.objectContaining({ id: 'existing-image', url: existing.url, isPrimary: false }),
+          expect.objectContaining({
+            id: 'existing-image',
+            url: existing.url,
+            isPrimary: false,
+            metadata: existing.metadata,
+          }),
           expect.objectContaining({ url: 'https://storage.example/silla.webp', isPrimary: true }),
         ],
       }),
