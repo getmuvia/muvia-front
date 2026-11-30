@@ -11,7 +11,6 @@
   "quotations.new": "Unread",
   "quotations.loading": "Loading requests…",
   "quotations.empty": "There are no quotation requests yet.",
-  "quotations.loadFailed": "We could not load the request. Check your connection and access permissions.",
   "quotations.refresh": "Refresh",
   "quotations.previous": "Previous",
   "quotations.next": "Next",

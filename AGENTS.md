@@ -63,7 +63,8 @@ La configuración local está en `src/environments/environment.development.ts`.
 - Reutilizar componentes, servicios, modelos, stores y utilidades existentes.
 - Resolver los detalles rutinarios con criterio y consultar las decisiones
   de producto que no puedan deducirse del contexto.
-- No realizar commits, pushes ni despliegues sin autorización del usuario.
+- Está prohibido crear ramas y realizar commits.
+- No realizar pushes ni despliegues sin autorización del usuario.
 
 ## Arquitectura y calidad del código
 

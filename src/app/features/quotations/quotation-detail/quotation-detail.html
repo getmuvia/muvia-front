@@ -5,21 +5,23 @@
     ><span class="material-symbols-outlined icon-sm" aria-hidden="true">arrow_back</span
     >{{ 'quotations.back' | translate }}</a
   >
-  @if (store.loading()) {
+  @if (store.isLoading()) {
     <p role="status" class="py-12 text-ink type-body">
       {{ 'quotations.loading' | translate }}
     </p>
-  } @else if (store.error()) {
+  } @else if (store.error(); as loadError) {
     <p role="alert" class="border border-error/30 p-5 text-error type-body">
-      {{ 'quotations.loadFailed' | translate }}
+      {{ loadError.message | uiText }}
     </p>
-    <button
-      type="button"
-      (click)="refresh()"
-      class="mt-4 min-h-11 cursor-pointer text-ink underline type-control"
-    >
-      {{ 'quotations.refresh' | translate }}
-    </button>
+    @if (loadError.retryable) {
+      <button
+        type="button"
+        (click)="refresh()"
+        class="mt-4 min-h-11 cursor-pointer text-ink underline type-control"
+      >
+        {{ 'common.retry' | translate }}
+      </button>
+    }
   } @else if (store.selected(); as quotation) {
     @if (confirmed && !isSeller()) {
       <div role="status" class="mb-6 border border-success/30 bg-success/5 p-5">

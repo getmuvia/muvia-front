@@ -74,6 +74,7 @@ export const routes: Routes = [
             {
                 path: 'quotations/:id',
                 loadComponent: () => import('./features/quotations/quotation-detail/quotation-detail').then(m => m.QuotationDetail),
+                data: { view: 'received' }
             },
             {
                 path: 'profile',

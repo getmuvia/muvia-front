@@ -7,6 +7,8 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { AuthService } from '@core/auth/services/auth';
 import type { User } from '@core/auth/models/auth.models';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import type { QuotationView } from '@core/models/quotation/quotation';
+import { I18nService } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
 import { quotationFixture } from '../testing/quotation-fixture';
 import { QuotationDetail } from './quotation-detail';
@@ -15,8 +17,10 @@ import { QuotationResponse } from '../components/quotation-response/quotation-re
 describe('Private quotation detail', () => {
   let http: HttpTestingController;
   const currentUser = signal<User | null>(null);
+  const routeData: { view: QuotationView } = { view: 'sent' };
   beforeEach(() => {
     currentUser.set({ id: 'customer', email: 'customer@example.test', role: 'consumer' });
+    routeData.view = 'sent';
     localStorage.removeItem('muvia.language');
     TestBed.configureTestingModule({
       imports: [QuotationDetail],
@@ -26,7 +30,7 @@ describe('Private quotation detail', () => {
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+          useValue: { snapshot: { queryParamMap: convertToParamMap({}), data: routeData } },
         },
         {
           provide: AuthService,
@@ -38,7 +42,10 @@ describe('Private quotation detail', () => {
     http = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
-  afterEach(() => http.verify());
+  afterEach(() => {
+    localStorage.removeItem('muvia.language');
+    http.verify();
+  });
 
   it('shows the persisted seller proposal and acknowledges only that response version', () => {
     const fixture = TestBed.createComponent(QuotationDetail);
@@ -66,6 +73,8 @@ describe('Private quotation detail', () => {
   });
 
   it('removes the previous customer’s details when the next request is inaccessible', () => {
+    currentUser.set({ id: 'seller', email: 'seller@example.test', role: 'vendor' });
+    routeData.view = 'received';
     const fixture = TestBed.createComponent(QuotationDetail);
     fixture.componentRef.setInput('id', 'quotation-1');
     fixture.detectChanges();
@@ -81,8 +90,47 @@ describe('Private quotation detail', () => {
       .expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/private`)
       .flush({}, { status: 404, statusText: 'Not found' });
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No pudimos cargar la solicitud');
-    expect(fixture.nativeElement.textContent).not.toContain('customer@example.test');
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+      'El recurso solicitado no está disponible.',
+    );
+    expect(page.querySelector('button')).toBeNull();
+    expect(page.querySelector('a')?.getAttribute('href')).toBe('/seller/quotations');
+    expect(page.textContent).not.toContain('customer@example.test');
+  });
+
+  it('renders the temporary failure in English and retries the same request', () => {
+    TestBed.inject(I18nService).selectLanguage('en');
+    const fixture = TestBed.createComponent(QuotationDetail);
+    fixture.componentRef.setInput('id', 'quotation-1');
+    fixture.detectChanges();
+    const url = `${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1`;
+    http.expectOne(url).flush({}, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+      'The service is currently unavailable.',
+    );
+    const retry = page.querySelector<HTMLButtonElement>('button');
+    expect(retry?.textContent).toContain('Try again');
+    retry?.click();
+    fixture.detectChanges();
+
+    http.expectOne(url).flush(quotationFixture());
+    fixture.detectChanges();
+    http.expectOne(`${url}/read`).flush(null, { status: 204, statusText: 'No Content' });
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+    expect(page.textContent).toContain('Escritorio Roble');
+  });
+
+  it('cancels a pending request when the detail is destroyed', () => {
+    const fixture = TestBed.createComponent(QuotationDetail);
+    fixture.componentRef.setInput('id', 'quotation-1');
+    fixture.detectChanges();
+    const pending = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1`);
+    fixture.destroy();
+    expect(pending.cancelled).toBe(true);
   });
   it('clears the request immediately and leaves the private page after logout', () => {
     const fixture = TestBed.createComponent(QuotationDetail);
