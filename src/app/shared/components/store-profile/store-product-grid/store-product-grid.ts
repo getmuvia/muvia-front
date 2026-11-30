@@ -4,12 +4,12 @@ import type { ProductPreview } from '@core/models/product/product-summary';
 import { ProductCard } from '@shared/components/product-card/product-card';
 
 @Component({
-    selector: 'app-seller-product-grid',
+    selector: 'app-store-product-grid',
     imports: [TranslatePipe, ProductCard],
-    templateUrl: './seller-product-grid.html',
-    styleUrl: './seller-product-grid.css',
+    templateUrl: './store-product-grid.html',
+    styleUrl: './store-product-grid.css',
 })
-export class SellerProductGrid {
+export class StoreProductGrid {
     readonly products = input<ProductPreview[]>([]);
-    readonly editable = input(true);
+    readonly editable = input(false);
 }

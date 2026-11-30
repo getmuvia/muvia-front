@@ -4,7 +4,7 @@
     <div
       aria-busy="true"
       [attr.aria-label]="'seller.loadingStore' | translate"
-      class="seller-profile-shell space-y-6"
+      class="store-profile-shell space-y-6"
     >
       <app-skeleton height="16rem" className="w-full rounded-panel" />
       <app-skeleton width="60%" height="2.5rem" />
@@ -12,7 +12,7 @@
     </div>
   } @else if (view.status === 'error') {
     <section
-      class="seller-profile-shell rounded-panel border border-line bg-canvas p-8 text-center"
+      class="store-profile-shell rounded-panel border border-line bg-canvas p-8 text-center"
       role="alert"
     >
       <span class="material-symbols-outlined icon-2xl text-ink" aria-hidden="true"
@@ -39,32 +39,30 @@
   } @else {
     @let profile = view.vendor.vendorProfile;
     <div
-      class="seller-profile-shell seller-profile-hero overflow-hidden rounded-control bg-canvas"
+      class="store-profile-shell store-profile-hero overflow-hidden rounded-control bg-canvas"
       data-store-profile
     >
-      <app-seller-cover-banner [coverImage]="profile.coverImage || ''" [editable]="false" />
-      <app-seller-profile-header
+      <app-store-cover-banner [coverImage]="profile.coverImage || ''" />
+      <app-store-profile-header
         [avatarUrl]="profile.logoUrl || ''"
         [sellerName]="profile.businessName"
         [description]="profile.description || ''"
         [hasCoverImage]="!!profile.coverImage"
         [repairSettings]="profile"
-        [editable]="false"
       />
     </div>
 
-    <div class="seller-profile-shell mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
+    <div class="store-profile-shell mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
       @if (hasSidebar()) {
-        <app-seller-sidebar
+        <app-store-sidebar
           [aboutText]="profile.aboutMe || ''"
           [businessHours]="profile.businessHours || {}"
           [socialLinks]="profile.socialLinks || []"
-          [editable]="false"
         />
       }
       <section
         id="productos"
-        class="seller-products min-w-0 flex-1"
+        class="store-products min-w-0 flex-1"
         [attr.aria-label]="'seller.sellerProducts' | translate"
       >
         @let products = productsState();
@@ -78,7 +76,7 @@
         </div>
         @if (products.status === 'loading') {
           <div
-            class="seller-product-grid-skeleton mt-6 grid gap-6"
+            class="store-product-grid-skeleton mt-6 grid gap-6"
             aria-busy="true"
             [attr.aria-label]="'catalog.loading' | translate"
           >
@@ -101,7 +99,7 @@
             </button>
           </div>
         } @else {
-          <app-seller-product-grid [products]="products.page.data" [editable]="false" />
+          <app-store-product-grid [products]="products.page.data" />
           @if (products.page.totalPages > 1) {
             <app-pagination
               [currentPage]="currentProductPage()"

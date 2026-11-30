@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { vendorProfileFixture } from '@core/models/user/testing/vendor-profile-fixture';
 import { MarketService } from '@core/services/market/market';
 import { StoreProfile } from './store-profile';
 
@@ -15,13 +16,7 @@ describe('Public StoreProfile', () => {
     let selectedMarket: ReturnType<typeof signal<{ code: string }>>;
     const response = {
         id: 'store-one', role: 'vendor', createdAt: '',
-        vendorProfile: {
-            businessName: 'Store one', description: 'Furniture made locally',
-            aboutMe: 'A family workshop', offersRepairs: true, repairScope: 'Tapizado',
-            repairsExternalProducts: true,
-            businessHours: { monday: { open: '09:00', close: '18:00' } },
-            socialLinks: [{ name: 'Website', icon: 'language', url: 'https://example.com' }],
-        },
+        vendorProfile: vendorProfileFixture(),
     };
     const product = {
         id: 'product-one', title: 'Chair', price: 100, currencyCode: 'BOB',
@@ -71,8 +66,9 @@ describe('Public StoreProfile', () => {
         const element = fixture.nativeElement as HTMLElement;
         expect(element.querySelector('h1')?.textContent?.trim()).toBe('Store one');
         expect(element.querySelector('[data-repair-badge]')).not.toBeNull();
-        expect(element.querySelector('app-seller-sidebar')?.textContent).toContain('A family workshop');
-        expect(element.querySelector('app-seller-sidebar')?.textContent).toContain('09:00');
+        const sidebar = element.querySelector('app-store-sidebar');
+        expect(sidebar?.textContent).toContain('A family workshop');
+        expect(sidebar?.textContent).toContain('09:00');
         expect(element.querySelector('a[href="https://example.com"]')).not.toBeNull();
         expect(element.querySelector('app-product-card h3')?.textContent?.trim()).toBe('Chair');
         expect(element.querySelector('a[href="/products/product-one"]')).not.toBeNull();

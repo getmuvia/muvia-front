@@ -3,13 +3,13 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { EditTriggerButton } from '@shared/components/buttons/edit-trigger-button/edit-trigger-button';
 
 @Component({
-    selector: 'app-seller-cover-banner',
+    selector: 'app-store-cover-banner',
     imports: [TranslatePipe, EditTriggerButton],
-    templateUrl: './seller-cover-banner.html'
+    templateUrl: './store-cover-banner.html'
 })
-export class SellerCoverBanner {
+export class StoreCoverBanner {
     readonly coverImage = input<string | null>(null);
-    readonly editable = input(true);
+    readonly editable = input(false);
     private readonly failedImage = signal<string | null>(null);
     readonly edit = output<void>();
 

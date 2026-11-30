@@ -1,4 +1,4 @@
-import type { Quotation } from '@core/models/quotation/quotation';
+import type { Quotation } from '../quotation';
 
 export function quotationFixture(overrides: Partial<Quotation> = {}): Quotation {
   return {

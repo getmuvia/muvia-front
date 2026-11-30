@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import { quotationFixture } from '@features/quotations/testing/quotation-fixture';
+import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
 import { QuotationStore } from './quotation.store';
 
 describe('Route-scoped quotation state', () => {

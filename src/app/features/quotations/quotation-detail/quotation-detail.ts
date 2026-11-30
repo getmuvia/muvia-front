@@ -22,7 +22,7 @@ import { MarketService } from '@core/services/market/market';
 import { QuotationService } from '@core/services/quotation/quotation.service';
 import { QuotationStore } from '@core/services/quotation/quotation.store';
 import { ProductPrice } from '@shared/components/product-price/product-price';
-import { DimensionComparison } from '../components/dimension-comparison/dimension-comparison';
+import { DimensionComparison } from '@shared/components/dimension-comparison/dimension-comparison';
 import { QuotationResponse } from '../components/quotation-response/quotation-response';
 
 @Component({

@@ -36,7 +36,7 @@ import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
 import { QuotationService } from '@core/services/quotation/quotation.service';
 import { ProductPrice } from '@shared/components/product-price/product-price';
-import { DimensionComparison } from '@features/quotations/components/dimension-comparison/dimension-comparison';
+import { DimensionComparison } from '@shared/components/dimension-comparison/dimension-comparison';
 
 interface DimensionDraft {
   width: number;

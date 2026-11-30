@@ -1,12 +1,12 @@
 @if (isProfileLoading()) {
   <!-- Cover Skeleton -->
-  <div class="seller-profile-shell">
+  <div class="store-profile-shell">
     <app-skeleton height="16rem" className="w-full mb-8 rounded-control"></app-skeleton>
   </div>
 
   <!-- Header Skeleton -->
   <div
-    class="seller-profile-shell relative z-10 -mt-20 mb-8 flex flex-col items-end gap-6 px-4 md:flex-row md:px-8"
+    class="store-profile-shell relative z-10 -mt-20 mb-8 flex flex-col items-end gap-6 px-4 md:flex-row md:px-8"
   >
     <app-skeleton
       shape="circle"
@@ -24,7 +24,7 @@
   </div>
 } @else if (isProfileError()) {
   <div
-    class="seller-profile-shell rounded-panel border border-error/20 bg-error/5 p-8 text-center"
+    class="store-profile-shell rounded-panel border border-error/20 bg-error/5 p-8 text-center"
     role="alert"
   >
     <span class="material-symbols-outlined icon-2xl text-error/60" aria-hidden="true"
@@ -45,22 +45,23 @@
     </button>
   </div>
 } @else {
-  <div class="seller-profile-shell seller-profile-hero overflow-hidden rounded-control bg-canvas">
-    <app-seller-cover-banner
+  <div class="store-profile-shell store-profile-hero overflow-hidden rounded-control bg-canvas">
+    <app-store-cover-banner
       [coverImage]="coverImageUrl()"
+      [editable]="true"
       (edit)="openEditModal('cover')"
-    ></app-seller-cover-banner>
+    />
 
-    <app-seller-profile-header
+    <app-store-profile-header
       [avatarUrl]="avatarUrl()"
       [sellerName]="sellerName()"
       [description]="sellerDescription()"
       [hasCoverImage]="!!coverImageUrl()"
-      (editAvatar)="openEditModal('avatar')"
       [repairSettings]="vendorProfile()"
+      [editable]="true"
+      (editAvatar)="openEditModal('avatar')"
       (editProfile)="openMetadataModal()"
-    >
-    </app-seller-profile-header>
+    />
   </div>
 }
 
@@ -87,7 +88,7 @@
 >
 </app-profile-metadata-edit-modal>
 
-<div class="seller-profile-shell mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
+<div class="store-profile-shell mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
   @if (isProfileLoading()) {
     <!-- Sidebar Skeleton -->
     <div class="w-full lg:w-80 space-y-6">
@@ -107,23 +108,23 @@
       </div>
     </div>
   } @else if (!isProfileError()) {
-    <app-seller-sidebar
+    <app-store-sidebar
       [aboutText]="aboutText()"
       [businessHours]="businessHours()"
       [socialLinks]="socialLinks()"
+      [editable]="true"
       (editInfo)="openSidebarModal()"
-    >
-    </app-seller-sidebar>
+    />
   }
 
   <section
     id="productos"
-    class="seller-products min-w-0 flex-1"
+    class="store-products min-w-0 flex-1"
     [attr.aria-label]="'seller.sellerProducts' | translate"
   >
     @if (isProductsLoading()) {
       <!-- Product Grid Skeleton -->
-      <div class="seller-product-grid-skeleton mt-6 grid gap-6">
+      <div class="store-product-grid-skeleton mt-6 grid gap-6">
         @for (item of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track item) {
           <div class="overflow-hidden rounded-editorial bg-paper">
             <app-skeleton height="16rem" className="w-full rounded-none"></app-skeleton>
@@ -157,7 +158,7 @@
         }
       </div>
     } @else {
-      <app-seller-product-grid [products]="visibleProducts()"></app-seller-product-grid>
+      <app-store-product-grid [products]="visibleProducts()" [editable]="true" />
       @if (totalProductPages() > 1) {
         <app-pagination
           [currentPage]="currentProductPage()"

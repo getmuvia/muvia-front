@@ -4,16 +4,15 @@ import { EditTriggerButton } from '@shared/components/buttons/edit-trigger-butto
 import { BusinessHours, SocialLink } from '@core/models/user/vendor-profile';
 
 @Component({
-    selector: 'app-seller-sidebar',
+    selector: 'app-store-sidebar',
     imports: [TranslatePipe, UiTextPipe, EditTriggerButton],
-    templateUrl: './seller-sidebar.html',
-    styleUrl: './seller-sidebar.css',
+    templateUrl: './store-sidebar.html',
 })
-export class SellerSidebar {
+export class StoreSidebar {
     readonly aboutText = input('');
     readonly businessHours = input<BusinessHours>({});
     readonly socialLinks = input<SocialLink[]>([]);
-    readonly editable = input(true);
+    readonly editable = input(false);
     readonly hasBusinessHours = computed(() => Object.keys(this.businessHours()).length > 0);
 
     readonly editInfo = output<void>();

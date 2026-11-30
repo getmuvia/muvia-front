@@ -1,12 +1,17 @@
 import { signal, WritableSignal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { Product } from '@core/models/product/product';
+import { ProductCondition } from '@core/models/product/product-condition';
+import { vendorProfileFixture } from '@core/models/user/testing/vendor-profile-fixture';
+import type { VendorProfile } from '@core/models/user/vendor-profile';
 import { AuthService } from '@core/auth/services/auth';
 import { SellerInventoryStore } from '@core/services/product/seller-inventory.store';
 import { UserService } from '@core/services/user/user';
+import { MarketService } from '@core/services/market/market';
 import { ImageOptimizerService } from '@core/services/image-optimizer/image-optimizer.service';
 import { UploadFileService } from '@core/services/uploadFile/upload-file';
 import { SellerProfile } from './seller-profile';
@@ -18,6 +23,7 @@ describe('SellerProfile', () => {
   let loadUserProducts: ReturnType<typeof vi.fn>;
   let loadVendorProfile: ReturnType<typeof vi.fn>;
   let updateProfile: ReturnType<typeof vi.fn>;
+  let vendorProfileState: WritableSignal<VendorProfile | null>;
   let profileLoadingState: WritableSignal<boolean>;
   let profileErrorState: WritableSignal<string | null>;
   let uploadFile: ReturnType<typeof vi.fn>;
@@ -28,6 +34,7 @@ describe('SellerProfile', () => {
     loadUserProducts = vi.fn();
     loadVendorProfile = vi.fn();
     updateProfile = vi.fn().mockReturnValue(of({}));
+    vendorProfileState = signal<VendorProfile | null>(null);
     profileLoadingState = signal(true);
     profileErrorState = signal<string | null>(null);
     uploadFile = vi.fn().mockReturnValue(of({
@@ -39,6 +46,11 @@ describe('SellerProfile', () => {
     await TestBed.configureTestingModule({
       imports: [SellerProfile],
       providers: [
+        provideRouter([]),
+        {
+          provide: MarketService,
+          useValue: { selectedMarket: signal({ code: 'BO' }), locale: signal('es-BO') },
+        },
         {
           provide: AuthService,
           useValue: {
@@ -48,7 +60,7 @@ describe('SellerProfile', () => {
         {
           provide: UserService,
           useValue: {
-            vendorProfile: signal(null).asReadonly(),
+            vendorProfile: vendorProfileState.asReadonly(),
             isVendorProfileLoading: profileLoadingState.asReadonly(),
             vendorProfileError: profileErrorState.asReadonly(),
             loadVendorProfile,
@@ -93,6 +105,61 @@ describe('SellerProfile', () => {
   it('should load the seller profile and products during initialization', () => {
     expect(loadVendorProfile).toHaveBeenCalledWith('seller-id');
     expect(loadUserProducts).toHaveBeenCalledOnce();
+  });
+
+  it('shows the store and connects its editing controls in the seller panel', () => {
+    vendorProfileState.set(vendorProfileFixture());
+    profileLoadingState.set(false);
+    productsState.set([{
+      id: 'product-one',
+      sellerId: 'seller-id',
+      categoryId: 'chairs',
+      title: 'Chair',
+      condition: ProductCondition.NEW,
+      description: '',
+      price: '100',
+      stock: 1,
+      specifications: null,
+      keywords: [],
+      createdAt: '',
+      assets: [],
+      category: {
+        id: 'chairs',
+        name: 'Chairs',
+        parentId: null,
+        description: '',
+        imageUrl: '',
+        level: 1,
+      },
+    }]);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const sidebar = page.querySelector('app-store-sidebar');
+
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe('Store one');
+    expect(page.querySelector('[data-repair-badge]')).not.toBeNull();
+    expect(sidebar?.textContent).toContain('A family workshop');
+    expect(sidebar?.textContent).toContain('09:00');
+    expect(page.querySelector('app-product-card h3')?.textContent?.trim()).toBe('Chair');
+    expect(page.querySelector('a[href="/seller/products/product-one/edit"]')).not.toBeNull();
+
+    page.querySelector<HTMLButtonElement>('app-store-cover-banner button')?.click();
+    expect(component.isModalOpen()).toBe(true);
+    expect(component.activeField()).toBe('coverImage');
+    component.isModalOpen.set(false);
+
+    page.querySelector<HTMLButtonElement>('app-store-profile-header app-edit-trigger-button button')
+      ?.click();
+    expect(component.isModalOpen()).toBe(true);
+    expect(component.activeField()).toBe('logoUrl');
+    component.isModalOpen.set(false);
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="Editar perfil"]')?.click();
+    expect(component.isMetadataModalOpen()).toBe(true);
+    component.isMetadataModalOpen.set(false);
+
+    sidebar?.querySelector<HTMLButtonElement>('button')?.click();
+    expect(component.isSidebarModalOpen()).toBe(true);
   });
 
   it('should expose a recoverable profile error after the initial request fails', () => {
