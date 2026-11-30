@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,20 +10,23 @@ import {
   signal,
 } from '@angular/core';
 import { disabled, form, FormField, maxLength, submit, validate } from '@angular/forms/signals';
-import { firstValueFrom } from 'rxjs';
-import { Quotation, RespondQuotation, QUOTATION_LIMITS } from '@core/models/quotation/quotation';
-import { QuotationService } from '@core/services/quotation/quotation.service';
+import { QUOTATION_LIMITS, type Quotation } from '@core/models/quotation/quotation';
+import {
+  QuotationSubmissionService,
+  type QuotationResponseDraft,
+} from '@core/services/quotation/quotation-submission';
 import { I18nService, TranslationKey } from '@core/services/i18n/i18n';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 
 @Component({
   selector: 'app-quotation-response',
   imports: [FormField, TranslatePipe],
+  providers: [QuotationSubmissionService],
   templateUrl: './quotation-response.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuotationResponse {
-  private readonly api = inject(QuotationService);
+  private readonly submission = inject(QuotationSubmissionService);
   private readonly i18n = inject(I18nService);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -33,8 +35,8 @@ export class QuotationResponse {
   readonly refresh = output<void>();
   readonly saving = signal(false);
   readonly error = signal<TranslationKey | null>(null);
-  readonly draft = signal({
-    status: 'QUOTED' as 'QUOTED' | 'DECLINED',
+  readonly draft = signal<QuotationResponseDraft>({
+    status: 'QUOTED',
     price: 0,
     minDays: 0,
     maxDays: 0,
@@ -80,27 +82,13 @@ export class QuotationResponse {
       action: async () => {
         this.saving.set(true);
         this.error.set(null);
-        const value = this.draft();
-        const response: RespondQuotation =
-          value.status === 'QUOTED'
-            ? {
-                status: 'QUOTED',
-                price: value.price,
-                leadTimeMinDays: value.minDays,
-                leadTimeMaxDays: value.maxDays,
-                message: value.message.trim(),
-              }
-            : { status: 'DECLINED', message: value.message.trim() };
         try {
-          this.responded.emit(
-            await firstValueFrom(this.api.respond(this.quotation().id, response)),
-          );
-        } catch (error) {
-          this.error.set(
-            error instanceof HttpErrorResponse && error.status === 409
-              ? 'quotations.alreadyAnswered'
-              : 'quotations.responseFailed',
-          );
+          const result = await this.submission.respond(this.quotation().id, this.draft());
+          if (result.status === 'saved') {
+            this.responded.emit(result.quotation);
+          } else if (result.status === 'failed') {
+            this.error.set(result.message);
+          }
         } finally {
           this.saving.set(false);
         }

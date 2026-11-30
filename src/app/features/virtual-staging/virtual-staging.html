@@ -194,7 +194,7 @@
             class="mb-4 flex items-center gap-3 rounded-panel border-2 border-ink bg-mist p-3"
           >
             <img
-              [src]="productImage(selectedProduct) ?? ''"
+              [src]="catalog.productImage(selectedProduct) ?? ''"
               [alt]="selectedProduct.title"
               class="size-20 shrink-0 rounded-control object-cover"
             />
@@ -237,16 +237,17 @@
           <input
             id="staging-product-search"
             type="search"
-            [value]="searchQuery()"
-            (input)="onSearchInput($event)"
+            [value]="catalog.query()"
+            #productSearch
+            (input)="catalog.search(productSearch.value)"
             [placeholder]="'staging.searchByNameOrDescription' | translate"
             [disabled]="isGenerating()"
             class="h-12 w-full rounded-control border border-line bg-canvas pl-12 pr-12 text-ink outline-none transition focus:border-ink focus:ring-2 focus:ring-ink type-control"
           />
-          @if (searchQuery()) {
+          @if (catalog.query()) {
             <button
               type="button"
-              (click)="clearSearch()"
+              (click)="catalog.search('')"
               [attr.aria-label]="'catalog.clearSearch' | translate"
               [disabled]="isGenerating()"
               class="absolute right-3 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-ink hover:bg-paper hover:text-ink"
@@ -256,7 +257,7 @@
           }
         </div>
 
-        @if (isCatalogLoading() && products().length === 0) {
+        @if (catalog.isLoading() && catalog.products().length === 0) {
           <div
             class="grid grid-cols-2 gap-4 sm:grid-cols-3"
             [attr.aria-label]="'staging.loadingProducts' | translate"
@@ -274,16 +275,16 @@
             }
           </div>
         } @else {
-          @if (catalogErrorMessage()) {
+          @if (catalog.error(); as message) {
             <div
               class="mb-4 flex flex-col items-center justify-center gap-3 rounded-panel border border-error/20 bg-error/5 p-4 text-center text-sm font-medium text-error sm:flex-row"
               role="alert"
             >
-              <span>{{ catalogErrorMessage() | uiText }}</span>
+              <span>{{ message | translate }}</span>
               <button
                 type="button"
-                (click)="retryCatalog()"
-                [disabled]="isCatalogLoading()"
+                (click)="catalog.retry()"
+                [disabled]="catalog.isLoading()"
                 class="shrink-0 rounded-control border border-error/30 px-4 py-2 font-bold uppercase tracking-wide transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-50 type-control"
               >
                 {{ 'common.retry' | translate }}
@@ -291,7 +292,7 @@
             </div>
           }
 
-          @if (isCatalogLoading() && products().length > 0) {
+          @if (catalog.isLoading() && catalog.products().length > 0) {
             <p
               class="mb-4 text-center text-ink type-body"
               role="status"
@@ -301,13 +302,13 @@
             </p>
           }
 
-          @if (products().length === 0) {
-            @if (!catalogErrorMessage()) {
+          @if (catalog.products().length === 0) {
+            @if (!catalog.error()) {
               <div
                 class="rounded-panel border border-line bg-canvas p-6 text-center text-sm font-medium text-ink"
                 role="status"
               >
-                @if (searchQuery().trim()) {
+                @if (catalog.query().trim()) {
                   {{ 'staging.weFoundNoProductsWithImagesForThisSearch' | translate }}
                 } @else {
                   {{ 'staging.thereAreNoProductsWithImagesAvailableOnThis' | translate }}
@@ -318,10 +319,10 @@
             <div
               class="grid grid-cols-2 gap-4 sm:grid-cols-3"
               role="radiogroup"
-              [attr.aria-busy]="isCatalogLoading()"
+              [attr.aria-busy]="catalog.isLoading()"
               [attr.aria-label]="'staging.productsAvailableForVisualization' | translate"
             >
-              @for (product of products(); track product.id) {
+              @for (product of catalog.products(); track product.id) {
                 <button
                   type="button"
                   role="radio"
@@ -336,7 +337,7 @@
                     class="relative aspect-square overflow-hidden bg-paper"
                   >
                     <img
-                      [src]="productImage(product) ?? ''"
+                      [src]="catalog.productImage(product) ?? ''"
                       [alt]="product.title"
                       class="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
                       loading="lazy"
@@ -365,27 +366,27 @@
             </div>
           }
 
-          @if (!catalogErrorMessage() || products().length > 0) {
+          @if (!catalog.error() || catalog.products().length > 0) {
             <p
               class="mt-4 text-center text-ink type-body"
               aria-live="polite"
             >
-              @if (catalogTotal() > 0) {
+              @if (catalog.total() > 0) {
                 {{
                   'staging.pagination'
                     | translate
-                      : { page: catalogPage(), pages: catalogTotalPages(), total: catalogTotal() }
+                      : { page: catalog.page(), pages: catalog.totalPages(), total: catalog.total() }
                 }}
               } @else {
                 {{ 'staging.noProductsAvailable' | translate }}
               }
             </p>
           }
-          @if (catalogTotalPages() > 1) {
+          @if (catalog.totalPages() > 1) {
             <app-pagination
-              [currentPage]="catalogPage()"
-              [totalPages]="catalogTotalPages()"
-              (pageChange)="changeCatalogPage($event)"
+              [currentPage]="catalog.page()"
+              [totalPages]="catalog.totalPages()"
+              (pageChange)="catalog.changePage($event)"
             />
           }
         }
