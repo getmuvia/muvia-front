@@ -10,7 +10,7 @@ import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import type { QuotationView } from '@core/models/quotation/quotation';
 import { I18nService } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
-import { quotationFixture } from '../testing/quotation-fixture';
+import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
 import { QuotationDetail } from './quotation-detail';
 import { QuotationResponse } from '../components/quotation-response/quotation-response';
 
@@ -70,6 +70,11 @@ describe('Private quotation detail', () => {
     expect(fixture.nativeElement.textContent).toContain('12–18 días');
     expect(fixture.nativeElement.textContent).toContain('Cotización recibida');
     expect(fixture.nativeElement.querySelector('app-quotation-response')).toBeNull();
+    const page: HTMLElement = fixture.nativeElement;
+    const widthRow = page.querySelector('app-dimension-comparison tbody tr');
+    expect(widthRow?.querySelector('th')?.textContent?.trim()).toBe('Ancho');
+    expect(Array.from(widthRow?.querySelectorAll('td') ?? [], (cell) => cell.textContent?.trim()))
+      .toEqual(['140 cm', '160 cm']);
   });
 
   it('removes the previous customer’s details when the next request is inaccessible', () => {

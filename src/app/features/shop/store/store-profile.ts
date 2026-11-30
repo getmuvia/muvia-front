@@ -15,10 +15,10 @@ import { STORE_CONFIG } from '@core/store/store.config';
 import { getErrorMessage } from '@core/models/errors/api-error.model';
 import { Pagination } from '@shared/components/pagination/pagination';
 import { Skeleton } from '@shared/components/loaders/skeleton/skeleton';
-import { SellerCoverBanner } from '../../seller/seller-profile/components/seller-cover-banner/seller-cover-banner';
-import { SellerProfileHeader } from '../../seller/seller-profile/components/seller-profile-header/seller-profile-header';
-import { SellerSidebar } from '../../seller/seller-profile/components/seller-sidebar/seller-sidebar';
-import { SellerProductGrid } from '../../seller/seller-profile/components/seller-product-grid/seller-product-grid';
+import { StoreCoverBanner } from '@shared/components/store-profile/store-cover-banner/store-cover-banner';
+import { StoreProfileHeader } from '@shared/components/store-profile/store-profile-header/store-profile-header';
+import { StoreSidebar } from '@shared/components/store-profile/store-sidebar/store-sidebar';
+import { StoreProductGrid } from '@shared/components/store-profile/store-product-grid/store-product-grid';
 
 type StoreProfileState =
     | { status: 'loading' }
@@ -33,9 +33,9 @@ type StoreProductsState =
 @Component({
     selector: 'app-store-profile',
     imports: [TranslatePipe, UiTextPipe, Skeleton, Pagination,
-        SellerCoverBanner, SellerProfileHeader, SellerSidebar, SellerProductGrid],
+        StoreCoverBanner, StoreProfileHeader, StoreSidebar, StoreProductGrid],
     templateUrl: './store-profile.html',
-    styleUrl: '../../seller/seller-profile/seller-profile.css',
+    styleUrl: '../../../shared/components/store-profile/store-profile-layout.css',
 })
 export class StoreProfile {
     private readonly route = inject(ActivatedRoute);

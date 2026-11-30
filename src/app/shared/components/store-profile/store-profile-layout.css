@@ -1,16 +1,16 @@
-.seller-profile-shell {
+.store-profile-shell {
     width: min(100%, 144rem);
     margin-inline: auto;
 }
 
-.seller-profile-hero {
+.store-profile-hero {
     border: 1px solid var(--color-line);
 }
 
-.seller-products {
+.store-products {
     scroll-margin-top: 6.5rem;
 }
 
-.seller-product-grid-skeleton {
+.store-product-grid-skeleton {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
 }

@@ -9,30 +9,28 @@ import { ImageOptimizerService } from '@core/services/image-optimizer/image-opti
 import { STORE_CONFIG } from '@core/store/store.config';
 import { Skeleton } from '@shared/components/loaders/skeleton/skeleton';
 import { Pagination } from '@shared/components/pagination/pagination';
+import { StoreCoverBanner } from '@shared/components/store-profile/store-cover-banner/store-cover-banner';
+import { StoreProductGrid } from '@shared/components/store-profile/store-product-grid/store-product-grid';
+import { StoreProfileHeader } from '@shared/components/store-profile/store-profile-header/store-profile-header';
+import { StoreSidebar } from '@shared/components/store-profile/store-sidebar/store-sidebar';
 import { ImageEditorModal } from '../components/modals/image-editor-modal/image-editor-modal';
 import {
   ProfileMetadataEditModal,
   ProfileMetadataFormData,
 } from '../components/modals/profile-metadata-edit-modal/profile-metadata-edit-modal';
 import { SidebarEditModal, SidebarFormData } from '../components/modals/sidebar-edit-modal/sidebar-edit-modal';
-import {
-  SellerCoverBanner,
-  SellerProductGrid,
-  SellerProfileHeader,
-  SellerSidebar,
-} from './components';
 import { firstValueFrom } from 'rxjs';
 import { getErrorMessage, toAppError } from '@core/models/errors/api-error.model';
 
 @Component({
   selector: 'app-seller-profile',
   imports: [
-        TranslatePipe,
-        UiTextPipe,
-    SellerCoverBanner,
-    SellerProfileHeader,
-    SellerSidebar,
-    SellerProductGrid,
+    TranslatePipe,
+    UiTextPipe,
+    StoreCoverBanner,
+    StoreProfileHeader,
+    StoreSidebar,
+    StoreProductGrid,
     ImageEditorModal,
     ProfileMetadataEditModal,
     SidebarEditModal,
@@ -40,7 +38,7 @@ import { getErrorMessage, toAppError } from '@core/models/errors/api-error.model
     Pagination
   ],
   templateUrl: './seller-profile.html',
-  styleUrl: './seller-profile.css',
+  styleUrl: '../../../shared/components/store-profile/store-profile-layout.css',
   providers: [SellerInventoryStore]
 })
 export class SellerProfile implements OnInit {

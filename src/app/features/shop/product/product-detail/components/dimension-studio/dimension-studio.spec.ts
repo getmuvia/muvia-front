@@ -8,7 +8,7 @@ import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import type { User } from '@core/auth/models/auth.models';
 import { MarketService } from '@core/services/market/market';
 import { productFixture } from '../../testing/product-fixture';
-import { quotationFixture } from '@features/quotations/testing/quotation-fixture';
+import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
 import { DimensionStudio } from './dimension-studio';
 
 describe('Custom-dimension quotation journey', () => {
@@ -64,6 +64,11 @@ describe('Custom-dimension quotation journey', () => {
     expect(fixture.nativeElement.textContent).toContain('A cotizar');
     expect(fixture.nativeElement.textContent).toContain(user()!.email);
     expect(fixture.nativeElement.querySelector('svg')).toBeNull();
+    const page: HTMLElement = fixture.nativeElement;
+    const widthRow = page.querySelector('app-dimension-comparison tbody tr');
+    expect(widthRow?.querySelector('th')?.textContent?.trim()).toBe('Ancho');
+    expect(Array.from(widthRow?.querySelectorAll('td') ?? [], (cell) => cell.textContent?.trim()))
+      .toEqual(['140 cm', '160 cm']);
   });
 
   it('blocks invalid measurements before opening review or submitting anything', async () => {
