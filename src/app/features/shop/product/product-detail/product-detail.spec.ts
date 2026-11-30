@@ -3,7 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
 import type { Product } from '@core/models/product/product';
-import { ProductStore } from '@core/services/product/product.store';
+import { ProductDetailStore } from '@core/services/product/product-detail.store';
+import { ProductService } from '@core/services/product/product';
 import type { AppError } from '@core/models/errors/api-error.model';
 import { ProductDetail } from './product-detail';
 import { MarketService } from '@core/services/market/market';
@@ -13,14 +14,14 @@ import { productFixture } from './testing/product-fixture';
 describe('ProductDetail', () => {
   let component: ProductDetail;
   let fixture: ComponentFixture<ProductDetail>;
-  let getProductById: ReturnType<typeof vi.fn>;
-  let getAllProducts: ReturnType<typeof vi.fn>;
+  let loadProduct: ReturnType<typeof vi.fn>;
+  let searchProducts: ReturnType<typeof vi.fn>;
   let errorState: WritableSignal<AppError | null>;
   let selectedProduct: WritableSignal<Product | null>;
 
   beforeEach(async () => {
-    getProductById = vi.fn();
-    getAllProducts = vi.fn().mockReturnValue(
+    loadProduct = vi.fn();
+    searchProducts = vi.fn().mockReturnValue(
       of({
         data: [],
         total: 0,
@@ -35,6 +36,7 @@ describe('ProductDetail', () => {
     await TestBed.configureTestingModule({
       imports: [ProductDetail],
       providers: [
+        { provide: ProductService, useValue: { searchProducts } },
         {
           provide: MarketService,
           useValue: { selectedMarket: signal({ code: 'BO' }), locale: signal('es-BO') },
@@ -45,13 +47,12 @@ describe('ProductDetail', () => {
         set: {
           providers: [
             {
-              provide: ProductStore,
+              provide: ProductDetailStore,
               useValue: {
-                selectedEntity: selectedProduct.asReadonly(),
+                product: selectedProduct.asReadonly(),
                 isLoading: signal(false).asReadonly(),
                 error: errorState.asReadonly(),
-                getProductById,
-                getAllProducts,
+                loadProduct,
               },
             },
           ],
@@ -70,7 +71,7 @@ describe('ProductDetail', () => {
   });
 
   it('allows retrying the current product after an error', () => {
-    getProductById.mockClear();
+    loadProduct.mockClear();
     errorState.set({
       kind: 'network',
       message: 'No pudimos cargar el producto.',
@@ -83,13 +84,13 @@ describe('ProductDetail', () => {
 
     component.retryProduct();
 
-    expect(getProductById).toHaveBeenCalledWith('product-id');
+    expect(loadProduct).toHaveBeenCalledWith('product-id');
     expect(fixture.nativeElement.textContent).toContain('Reintentar');
   });
 
   it('loads a bounded category page and clears stale recommendations on failure', () => {
     const relatedProduct = { id: 'related-id', categoryId: 'category-id' } as Product;
-    getAllProducts.mockReturnValueOnce(
+    searchProducts.mockReturnValueOnce(
       of({
         data: [relatedProduct],
         total: 1,
@@ -101,15 +102,13 @@ describe('ProductDetail', () => {
 
     component.loadSimilarProducts('category-id', 'product-id');
 
-    expect(getAllProducts).toHaveBeenCalledWith({
-      page: 1,
-      limit: 5,
-      search: '',
-      categoryId: 'category-id',
-    });
+    expect(searchProducts).toHaveBeenCalledWith(
+      { page: 1, limit: 5, search: '', categoryId: 'category-id' },
+      { errorFeedback: 'none' },
+    );
     expect(component.similarProducts()).toEqual([relatedProduct]);
 
-    getAllProducts.mockReturnValueOnce(throwError(() => new Error('catalog unavailable')));
+    searchProducts.mockReturnValueOnce(throwError(() => new Error('catalog unavailable')));
     component.loadSimilarProducts('next-category-id', 'next-id');
 
     expect(component.similarProducts()).toEqual([]);
@@ -187,11 +186,11 @@ describe('ProductDetail', () => {
 
   it('cancels stale recommendations when a product has no category', () => {
     const pending = new Subject<{ data: Product[] }>();
-    getAllProducts.mockReturnValueOnce(pending);
+    searchProducts.mockReturnValueOnce(pending);
     component.loadSimilarProducts('category', 'current');
     component.loadSimilarProducts('', 'next');
     pending.next({ data: [productFixture()] });
     expect(component.similarProducts()).toEqual([]);
-    expect(getAllProducts).toHaveBeenCalledTimes(1);
+    expect(searchProducts).toHaveBeenCalledTimes(1);
   });
 });

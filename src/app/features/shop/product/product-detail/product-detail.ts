@@ -15,7 +15,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
 import type { ProductSummary } from '@core/models/product/product-summary';
 import { CategoryNamePipe, TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
-import { ProductStore } from '@core/services/product/product.store';
+import { ProductDetailStore } from '@core/services/product/product-detail.store';
+import { ProductService } from '@core/services/product/product';
 import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { quotationDimensions } from '@core/models/quotation/quotation-dimensions';
 import { ImageGallery, ProductOverview, SimilarProducts } from './components';
@@ -42,22 +43,23 @@ const SIMILAR_PRODUCT_LIMIT = 4;
   ],
   templateUrl: './product-detail.html',
   styleUrl: './product-detail.css',
-  providers: [ProductStore],
+  providers: [ProductDetailStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductDetail {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly productStore = inject(ProductStore);
+  private readonly productDetailStore = inject(ProductDetailStore);
+  private readonly productService = inject(ProductService);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nService);
   private readonly similarProductRequests = new Subject<SimilarProductRequest | null>();
 
   readonly id = input.required<string>();
-  readonly product = this.productStore.selectedEntity;
-  readonly isLoading = this.productStore.isLoading;
-  readonly error = computed(() => this.productStore.error()?.message ?? null);
-  readonly canRetry = computed(() => this.productStore.error()?.retryable ?? false);
+  readonly product = this.productDetailStore.product;
+  readonly isLoading = this.productDetailStore.isLoading;
+  readonly error = computed(() => this.productDetailStore.error()?.message ?? null);
+  readonly canRetry = computed(() => this.productDetailStore.error()?.retryable ?? false);
   readonly similarProducts = signal<ProductSummary[]>([]);
   readonly studioOpen = linkedSignal({
     source: this.id,
@@ -116,7 +118,7 @@ export class ProductDetail {
   }
 
   loadProduct(id: string): void {
-    this.productStore.getProductById(id);
+    this.productDetailStore.loadProduct(id);
   }
 
   retryProduct(): void {
@@ -138,13 +140,11 @@ export class ProductDetail {
   }
 
   private fetchSimilarProducts({ categoryId, excludeId }: SimilarProductRequest) {
-    return this.productStore
-      .getAllProducts({
-        page: 1,
-        limit: SIMILAR_PRODUCT_LIMIT + 1,
-        search: '',
-        categoryId,
-      })
+    return this.productService
+      .searchProducts(
+        { page: 1, limit: SIMILAR_PRODUCT_LIMIT + 1, search: '', categoryId },
+        { errorFeedback: 'none' },
+      )
       .pipe(
         map((response) =>
           response.data

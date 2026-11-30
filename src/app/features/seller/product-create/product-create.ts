@@ -3,7 +3,7 @@ import { Component, inject, signal, input, afterNextRender, DestroyRef, effect, 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { ProductStore } from '@core/services/product/product.store';
+import { ProductDetailStore } from '@core/services/product/product-detail.store';
 import { ProductService } from '@core/services/product/product';
 import { CategoryService } from '@core/services/category/category';
 import { LoggerService } from '@core/services/logger/logger';
@@ -51,13 +51,13 @@ const PRODUCT_MUTATION_OPTIONS = {
     imports: [TranslatePipe, UiTextPipe, ProductForm],
     templateUrl: './product-create.html',
     styleUrl: './product-create.css',
-    providers: [ProductStore, ProductDraftFiles]
+    providers: [ProductDetailStore, ProductDraftFiles]
 })
 export class ProductCreate {
     private readonly destroyRef = inject(DestroyRef);
     private readonly logger = inject(LoggerService);
     private readonly router = inject(Router);
-    private readonly productStore = inject(ProductStore);
+    private readonly productDetailStore = inject(ProductDetailStore);
     private readonly productService = inject(ProductService);
     private readonly categoryService = inject(CategoryService);
     private readonly draftFiles = inject(ProductDraftFiles);
@@ -84,15 +84,15 @@ export class ProductCreate {
     private isDestroyed = false;
 
     readonly productLoadError = computed(() => {
-        if (!this.isEditMode() || this.formData() || !this.productStore.isError()) {
+        if (!this.isEditMode() || this.formData() || !this.productDetailStore.isError()) {
             return null;
         }
 
-        return this.productStore.error()?.message || 'No pudimos cargar el producto.';
+        return this.productDetailStore.error()?.message || 'No pudimos cargar el producto.';
     });
 
     readonly canRetryProductLoad = computed(() =>
-        this.productStore.error()?.retryable ?? false
+        this.productDetailStore.error()?.retryable ?? false
     );
 
     readonly isLoadingProduct = computed(() =>
@@ -122,13 +122,11 @@ export class ProductCreate {
         effect(() => {
             const id = this.id();
             this.resetProductData();
-            if (id) {
-                this.productStore.getProductById(id);
-            }
+            this.productDetailStore.loadProduct(id ?? null);
         });
 
         effect(() => {
-            const product = this.productStore.selectedEntity();
+            const product = this.productDetailStore.product();
             if (product && product.id === this.id()) {
                 this.populateFromProduct(product);
             }
@@ -146,9 +144,9 @@ export class ProductCreate {
 
     retryProductLoad(): void {
         const id = this.id();
-        if (!id || this.productStore.isLoading() || !this.canRetryProductLoad()) return;
+        if (!id || this.productDetailStore.isLoading() || !this.canRetryProductLoad()) return;
 
-        this.productStore.getProductById(id);
+        this.productDetailStore.loadProduct(id);
     }
 
     private loadCategories(): void {
