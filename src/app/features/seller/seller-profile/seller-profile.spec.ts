@@ -5,7 +5,7 @@ import { of, throwError } from 'rxjs';
 
 import { Product } from '@core/models/product/product';
 import { AuthService } from '@core/auth/services/auth';
-import { ProductStore } from '@core/services/product/product.store';
+import { SellerInventoryStore } from '@core/services/product/seller-inventory.store';
 import { UserService } from '@core/services/user/user';
 import { ImageOptimizerService } from '@core/services/image-optimizer/image-optimizer.service';
 import { UploadFileService } from '@core/services/uploadFile/upload-file';
@@ -68,7 +68,7 @@ describe('SellerProfile', () => {
     .overrideComponent(SellerProfile, {
       set: {
         providers: [{
-          provide: ProductStore,
+          provide: SellerInventoryStore,
           useValue: {
             products: productsState.asReadonly(),
             isLoading: signal(false).asReadonly(),

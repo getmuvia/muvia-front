@@ -1,6 +1,6 @@
 import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { ProductStore } from '@core/services/product/product.store';
+import { SellerInventoryStore } from '@core/services/product/seller-inventory.store';
 import { UserService } from '@core/services/user/user';
 import { UploadFileService } from '@core/services/uploadFile/upload-file';
 import { LoggerService } from '@core/services/logger/logger';
@@ -41,11 +41,11 @@ import { getErrorMessage, toAppError } from '@core/models/errors/api-error.model
   ],
   templateUrl: './seller-profile.html',
   styleUrl: './seller-profile.css',
-  providers: [ProductStore]
+  providers: [SellerInventoryStore]
 })
 export class SellerProfile implements OnInit {
   private readonly logger = inject(LoggerService);
-  readonly productStore = inject(ProductStore);
+  private readonly inventoryStore = inject(SellerInventoryStore);
   private readonly userService = inject(UserService);
   private readonly uploadFileService = inject(UploadFileService);
   private readonly auth = inject(AuthService);
@@ -60,7 +60,7 @@ export class SellerProfile implements OnInit {
   socialLinks = computed(() => this.userService.vendorProfile()?.socialLinks || []);
   businessHours = computed(() => this.userService.vendorProfile()?.businessHours || {});
 
-  products = this.productStore.products;
+  products = this.inventoryStore.products;
   currentProductPage = signal(STORE_CONFIG.PAGINATION.DEFAULT_PAGE);
   totalProductPages = computed(() =>
     Math.ceil(this.products().length / STORE_CONFIG.PAGINATION.DEFAULT_LIMIT)
@@ -77,10 +77,10 @@ export class SellerProfile implements OnInit {
     !!this.userService.vendorProfileError() && !this.userService.vendorProfile()
   );
   profileError = this.userService.vendorProfileError;
-  isProductsLoading = this.productStore.isLoading;
-  isProductsError = this.productStore.isError;
-  productsError = computed(() => this.productStore.error()?.message ?? null);
-  canRetryProducts = computed(() => this.productStore.error()?.retryable ?? false);
+  isProductsLoading = this.inventoryStore.isLoading;
+  isProductsError = this.inventoryStore.isError;
+  productsError = computed(() => this.inventoryStore.error()?.message ?? null);
+  canRetryProducts = computed(() => this.inventoryStore.error()?.retryable ?? false);
 
   isModalOpen = signal(false);
   modalTitle = signal('');
@@ -117,7 +117,7 @@ export class SellerProfile implements OnInit {
     if (!userId) return;
 
     this.userService.loadVendorProfile(userId);
-    this.productStore.loadUserProducts();
+    this.inventoryStore.loadUserProducts();
   }
 
   changeProductPage(page: number): void {
@@ -127,7 +127,7 @@ export class SellerProfile implements OnInit {
 
   retryProducts(): void {
     if (!this.isProductsLoading() && this.canRetryProducts()) {
-      this.productStore.loadUserProducts();
+      this.inventoryStore.loadUserProducts();
     }
   }
 

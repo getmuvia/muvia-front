@@ -12,7 +12,7 @@ import { ProductCondition } from '@core/models/product/product-condition';
 import { CategoryService } from '@core/services/category/category';
 import { ImageOptimizerService } from '@core/services/image-optimizer/image-optimizer.service';
 import { LoggerService } from '@core/services/logger/logger';
-import { ProductStore } from '@core/services/product/product.store';
+import { ProductDetailStore } from '@core/services/product/product-detail.store';
 import { ProductService } from '@core/services/product/product';
 import { UploadFileService } from '@core/services/uploadFile/upload-file';
 import { ProductCreate } from './product-create';
@@ -27,8 +27,8 @@ describe('ProductCreate', () => {
   let updateProduct: ReturnType<typeof vi.fn>;
   let compressImage: ReturnType<typeof vi.fn>;
   let draftFiles: ProductDraftFiles;
-  let getProductById: ReturnType<typeof vi.fn>;
-  let selectedEntity: WritableSignal<Product | null>;
+  let loadProduct: ReturnType<typeof vi.fn>;
+  let selectedProduct: WritableSignal<Product | null>;
   let isStoreLoading: WritableSignal<boolean>;
   let isStoreError: WritableSignal<boolean>;
   let productError: WritableSignal<AppError | null>;
@@ -70,13 +70,13 @@ describe('ProductCreate', () => {
     );
     updateProduct = vi.fn().mockReturnValue(of({}));
     compressImage = vi.fn((file: File) => Promise.resolve(file));
-    selectedEntity = signal<Product | null>(null);
+    selectedProduct = signal<Product | null>(null);
     isStoreLoading = signal(false);
     isStoreError = signal(false);
     productError = signal<AppError | null>(null);
-    getProductById = vi.fn(() => {
-      selectedEntity.set(null);
-      isStoreLoading.set(true);
+    loadProduct = vi.fn((id: string | null) => {
+      selectedProduct.set(null);
+      isStoreLoading.set(Boolean(id));
       isStoreError.set(false);
       productError.set(null);
     });
@@ -124,13 +124,13 @@ describe('ProductCreate', () => {
           providers: [
             ProductDraftFiles,
             {
-              provide: ProductStore,
+              provide: ProductDetailStore,
               useValue: {
-                selectedEntity: selectedEntity.asReadonly(),
+                product: selectedProduct.asReadonly(),
                 isLoading: isStoreLoading.asReadonly(),
                 isError: isStoreError.asReadonly(),
                 error: productError.asReadonly(),
-                getProductById,
+                loadProduct,
               },
             },
           ],
@@ -149,12 +149,13 @@ describe('ProductCreate', () => {
     fixture.componentRef.setInput('id', 'product-id');
     fixture.detectChanges();
 
-    expect(getProductById).toHaveBeenCalledWith('product-id');
+    expect(loadProduct).toHaveBeenLastCalledWith('product-id');
     expect(fixture.nativeElement.textContent).toContain('Cargando producto');
     expect(fixture.nativeElement.querySelector('app-product-form')).toBeNull();
   });
 
   it('shows the load error and retries without exposing the form', () => {
+    loadProduct.mockClear();
     fixture.componentRef.setInput('id', 'product-id');
     fixture.detectChanges();
 
@@ -180,7 +181,8 @@ describe('ProductCreate', () => {
     retryButton?.click();
     fixture.detectChanges();
 
-    expect(getProductById).toHaveBeenCalledTimes(2);
+    expect(loadProduct).toHaveBeenCalledTimes(2);
+    expect(loadProduct).toHaveBeenLastCalledWith('product-id');
     expect(fixture.nativeElement.textContent).toContain('Cargando producto');
   });
 
@@ -208,6 +210,7 @@ describe('ProductCreate', () => {
     fixture.componentRef.setInput('id', undefined);
     fixture.detectChanges();
     expect(component.isEditMode()).toBe(false);
+    expect(loadProduct).toHaveBeenLastCalledWith(null);
     expect(component.formData()).toBeNull();
     expect(fixture.nativeElement.querySelector('app-product-form')).not.toBeNull();
   });
@@ -216,7 +219,7 @@ describe('ProductCreate', () => {
     fixture.componentRef.setInput('id', 'product-id');
     fixture.detectChanges();
 
-    selectedEntity.set({
+    selectedProduct.set({
       id: 'product-id',
       condition: ProductCondition.NEW,
       sellerId: 'seller-id',
