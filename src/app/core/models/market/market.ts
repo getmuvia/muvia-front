@@ -1,15 +1,15 @@
 export interface Market {
-  code: string;
-  name: string;
-  regionCode: string;
-  defaultLocale: string;
-  supportedLocales: string[];
-  currencyCode: string;
-  flagEmoji: string;
-  timeZones: string[];
-  isActive: boolean;
-  isDefault: boolean;
-  sortOrder: number;
+  readonly code: string;
+  readonly name: string;
+  readonly regionCode: string;
+  readonly defaultLocale: string;
+  readonly supportedLocales: readonly string[];
+  readonly currencyCode: string;
+  readonly flagEmoji: string;
+  readonly timeZones: readonly string[];
+  readonly isActive: boolean;
+  readonly isDefault: boolean;
+  readonly sortOrder: number;
 }
 
 export interface StorefrontContext {

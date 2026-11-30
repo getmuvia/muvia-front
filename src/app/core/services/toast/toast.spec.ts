@@ -1,3 +1,4 @@
+import { isWritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ToastService } from './toast';
@@ -8,6 +9,10 @@ describe('ToastService', () => {
     beforeEach(() => {
         TestBed.configureTestingModule({});
         service = TestBed.inject(ToastService);
+    });
+
+    it('exposes the notification list as a read-only signal', () => {
+        expect(isWritableSignal(service.toasts)).toBe(false);
     });
 
     it('deduplicates an identical active notification', () => {

@@ -1,8 +1,9 @@
-import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { createEnvironmentInjector, EnvironmentInjector, isWritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import { Market } from '@core/models/market/market';
+import type { Market } from '@core/models/market/market';
 import { I18nService } from '@core/services/i18n/i18n';
 import { MarketService } from './market';
 
@@ -22,6 +23,13 @@ describe('language and market independence', () => {
     TestBed.inject(HttpTestingController).verify();
     localStorage.removeItem('muvia.language');
     localStorage.removeItem('muvia.market');
+  });
+
+  it('exposes read-only signals for the market list and selection', () => {
+    const market = TestBed.inject(MarketService);
+
+    expect(isWritableSignal(market.markets)).toBe(false);
+    expect(isWritableSignal(market.selectedMarket)).toBe(false);
   });
 
   it('changes number formatting without changing the country or currency', () => {
@@ -44,8 +52,6 @@ describe('language and market independence', () => {
   });
 
   it('does not overwrite a language choice when the bootstrap request completes', async () => {
-    // Resolve HttpClient before bootstrap to ensure the testing backend is installed.
-    TestBed.inject(HttpClient);
     const market = TestBed.inject(MarketService);
     const pending = market.initialize();
     TestBed.inject(I18nService).selectLanguage('en');
@@ -53,6 +59,42 @@ describe('language and market independence', () => {
       .flush({ markets: [peru], context: { market: peru, locale: 'es-PE' } });
     await pending;
     expect(market.locale()).toBe('en-PE');
+  });
+
+  it('restores a selection made through the service when a new instance starts', async () => {
+    const market = TestBed.inject(MarketService);
+    const bolivia = market.selectedMarket();
+    market.selectMarket(peru);
+    expect(market.selectedMarket()).toEqual(peru);
+    expect(localStorage.getItem('muvia.market')).toBe('PE');
+
+    const reloadInjector = createEnvironmentInjector([MarketService], TestBed.inject(EnvironmentInjector));
+    try {
+      const restoredMarket = reloadInjector.get(MarketService);
+      expect(restoredMarket.selectedMarket()).toEqual(bolivia);
+
+      const pending = restoredMarket.initialize();
+      const request = TestBed.inject(HttpTestingController)
+        .expectOne(request => request.url === API_ENDPOINTS.MARKETS.BOOTSTRAP);
+      expect(request.request.params.get('countryCode')).toBe('PE');
+      request.flush({ markets: [bolivia, peru], context: { market: peru, locale: 'es-PE' } });
+      await pending;
+
+      expect(restoredMarket.selectedMarket()).toEqual(peru);
+      expect(restoredMarket.markets()).toEqual([bolivia, peru]);
+    } finally {
+      reloadInjector.destroy();
+    }
+  });
+
+  it('preserves the selected and stored country when an inactive market is chosen', () => {
+    const market = TestBed.inject(MarketService);
+    market.selectMarket(peru);
+
+    market.selectMarket({ ...peru, code: 'CL', name: 'Chile', isActive: false });
+
+    expect(market.selectedMarket()).toEqual(peru);
+    expect(localStorage.getItem('muvia.market')).toBe('PE');
   });
 
   it('does not overwrite English when market bootstrap fails', async () => {
