@@ -40,9 +40,7 @@ export class AuthService {
     try {
       const response = await firstValueFrom(
         this.http.post<AuthResponse>(API_ENDPOINTS.AUTH.LOGIN, credentials, {
-          context: createHttpErrorFeedbackContext('local', {
-            expectedStatuses: [400, 401, 422],
-          }),
+          context: createHttpErrorFeedbackContext('local'),
         })
       );
       this.state.startSession(response);
@@ -65,9 +63,7 @@ export class AuthService {
     try {
       const response = await firstValueFrom(
         this.http.post<AuthResponse>(API_ENDPOINTS.AUTH.REGISTER, data, {
-          context: createHttpErrorFeedbackContext('local', {
-            expectedStatuses: [400, 409, 422],
-          }),
+          context: createHttpErrorFeedbackContext('local'),
         })
       );
       this.state.startSession(response);
@@ -85,13 +81,6 @@ export class AuthService {
    */
   logout(): void {
     this.state.endSession();
-  }
-
-  /**
-   * Clear any error state.
-   */
-  clearError(): void {
-    this.state.clearError();
   }
 
   /**

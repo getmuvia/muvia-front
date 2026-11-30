@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpRequest } from '@angular/common/http';
 
-import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import { AppErrorKind, toAppError } from '@core/models/errors/api-error.model';
+import { getCredentialRequestKind } from '@core/auth/models/credential-request';
+import { toAppError, type AppErrorKind } from '@core/models/errors/api-error.model';
 import { HTTP_ERROR_TELEMETRY } from '@core/models/errors/http-error-feedback';
 
 const EXPECTED_BUSINESS_CODES = new Set([
@@ -11,7 +11,12 @@ const EXPECTED_BUSINESS_CODES = new Set([
   'PRODUCT_LIMIT_REACHED',
 ]);
 
-export const DEFAULT_HTTP_ERROR_SAMPLE_RATES: Readonly<Partial<Record<AppErrorKind, number>>> = {
+const EXPECTED_CREDENTIAL_STATUSES = {
+  login: [400, 401, 422],
+  register: [400, 409, 422],
+};
+
+const HTTP_ERROR_SAMPLE_RATES: Readonly<Partial<Record<AppErrorKind, number>>> = {
   network: 0.25,
   authentication: 0.1,
   authorization: 0.1,
@@ -27,7 +32,6 @@ export function shouldCaptureHttpError(
   error: HttpErrorResponse,
   request: HttpRequest<unknown>,
   correlationId: string,
-  sampleRates = DEFAULT_HTTP_ERROR_SAMPLE_RATES,
 ): boolean {
   const policy = request.context.get(HTTP_ERROR_TELEMETRY);
   if (policy.mode === 'always') return true;
@@ -39,25 +43,12 @@ export function shouldCaptureHttpError(
     EXPECTED_BUSINESS_CODES.has(appError.code)
     || policy.expectedCodes?.includes(appError.code)
   )) return false;
-  if (isExpectedAuthenticationOutcome(request, error.status)) return false;
+  const credentialKind = getCredentialRequestKind(request);
+  if (credentialKind && EXPECTED_CREDENTIAL_STATUSES[credentialKind].includes(error.status)) return false;
   if (policy.expectedStatuses?.includes(error.status)) return false;
 
-  const sampleRate = sampleRates[appError.kind];
+  const sampleRate = HTTP_ERROR_SAMPLE_RATES[appError.kind];
   return sampleRate === undefined || isInSample(correlationId, sampleRate);
-}
-
-function isExpectedAuthenticationOutcome(
-  request: HttpRequest<unknown>,
-  status: number,
-): boolean {
-  if (request.method !== 'POST') return false;
-  if (request.url === API_ENDPOINTS.AUTH.LOGIN) {
-    return status === 400 || status === 401 || status === 422;
-  }
-  if (request.url === API_ENDPOINTS.AUTH.REGISTER) {
-    return status === 400 || status === 409 || status === 422;
-  }
-  return false;
 }
 
 function isClientCancellation(error: HttpErrorResponse): boolean {
