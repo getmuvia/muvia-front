@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import { UserService } from '@core/services/user/user';
 import { USER_ROLES } from '@core/models/user/user-role';
 import type { User } from '../models/auth.models';
 import { AuthStateService } from './auth-state';
@@ -23,7 +22,6 @@ describe('AuthService', () => {
   let httpPost: ReturnType<typeof vi.fn>;
   let storageClear: ReturnType<typeof vi.fn>;
   let storageStore: ReturnType<typeof vi.fn>;
-  let clearProfile: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     activeToken = 'active-token';
@@ -35,7 +33,6 @@ describe('AuthService', () => {
     storageStore = vi.fn((token: string) => {
       activeToken = token;
     });
-    clearProfile = vi.fn();
 
     TestBed.configureTestingModule({
       providers: [
@@ -53,14 +50,9 @@ describe('AuthService', () => {
           useValue: {
             getToken: vi.fn(() => activeToken),
             getUser: vi.fn(() => storedUser),
-            hasSession: vi.fn(() => activeToken !== null),
             store: storageStore,
             clear: storageClear,
           },
-        },
-        {
-          provide: UserService,
-          useValue: { clearProfile },
         },
       ],
     });
@@ -89,7 +81,7 @@ describe('AuthService', () => {
       expect(service.isAuthenticated()).toBe(true);
       expect(activeToken).toBe('active-token');
       expect(storageClear).not.toHaveBeenCalled();
-      expect(clearProfile).not.toHaveBeenCalled();
+      expect(service.currentUser()).toEqual(storedUser);
       expect(service.sessionStatus()).toBe('unavailable');
     },
   );
@@ -106,23 +98,28 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBe(false);
     expect(activeToken).toBeNull();
     expect(storageClear).toHaveBeenCalledOnce();
-    expect(clearProfile).toHaveBeenCalledOnce();
+    expect(service.currentUser()).toBeNull();
   });
 
   it('should invalidate the same active token only once', () => {
-    expect(service.invalidateSession('active-token')).toBe(true);
-    expect(service.invalidateSession('active-token')).toBe(false);
+    const state = TestBed.inject(AuthStateService);
+    const session = state.getSession()!;
+
+    expect(state.invalidateSession(session)).toBe(true);
+    expect(state.invalidateSession(session)).toBe(false);
     expect(storageClear).toHaveBeenCalledOnce();
-    expect(clearProfile).toHaveBeenCalledOnce();
+    expect(service.currentUser()).toBeNull();
   });
 
   it('should ignore a late 401 from an older token', () => {
+    const state = TestBed.inject(AuthStateService);
+    const oldSession = state.getSession()!;
     activeToken = 'new-token';
 
-    expect(service.invalidateSession('old-token')).toBe(false);
+    expect(state.invalidateSession(oldSession)).toBe(false);
     expect(activeToken).toBe('new-token');
     expect(storageClear).not.toHaveBeenCalled();
-    expect(clearProfile).not.toHaveBeenCalled();
+    expect(service.currentUser()).toEqual(storedUser);
   });
 
   it('should refresh the stored user after successful verification', async () => {

@@ -5,24 +5,26 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { errorInterceptor } from '@core/interceptors/error.interceptor';
+import { USER_ROLES } from '@core/models/user/user-role';
 import { ToastService } from '@core/services/toast/toast';
 import { environment } from '@environments/environment';
-import { AuthService } from '../services/auth';
+import { AuthStateService } from '../services/auth-state';
 import { AuthStorageService } from '../services/storage';
 import { authInterceptor } from './auth.interceptor';
 import { SILENT_SESSION_CHECK } from '../models/auth-http-context';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
 
 describe('authInterceptor', () => {
+  const user = { id: 'seller-id', email: 'seller@example.com', role: USER_ROLES.VENDOR };
   let http: HttpClient;
   let httpTesting: HttpTestingController;
-  let invalidateSession: ReturnType<typeof vi.fn>;
+  let storage: AuthStorageService;
+  let authState: AuthStateService;
   let navigate: ReturnType<typeof vi.fn>;
   let toastWarning: ReturnType<typeof vi.fn>;
   let toastError: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    invalidateSession = vi.fn();
     navigate = vi.fn().mockResolvedValue(true);
     toastWarning = vi.fn();
     toastError = vi.fn();
@@ -32,14 +34,6 @@ describe('authInterceptor', () => {
         provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
         provideHttpClientTesting(),
         { provide: PLATFORM_ID, useValue: 'browser' },
-        {
-          provide: AuthStorageService,
-          useValue: { getToken: vi.fn(() => 'active-token') },
-        },
-        {
-          provide: AuthService,
-          useValue: { invalidateSession },
-        },
         {
           provide: Router,
           useValue: { navigate },
@@ -54,16 +48,19 @@ describe('authInterceptor', () => {
       ],
     });
 
+    storage = TestBed.inject(AuthStorageService);
+    storage.store('active-token', user);
+    authState = TestBed.inject(AuthStateService);
     http = TestBed.inject(HttpClient);
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
+    storage.clear();
     httpTesting.verify();
   });
 
   it('should emit one logout flow for concurrent 401 responses', () => {
-    invalidateSession.mockReturnValueOnce(true).mockReturnValue(false);
     const requestUrl = `${environment.apiUrl}/products`;
 
     http.get(requestUrl).subscribe({ error: () => undefined });
@@ -79,9 +76,9 @@ describe('authInterceptor', () => {
       );
     }
 
-    expect(invalidateSession).toHaveBeenCalledTimes(2);
-    expect(invalidateSession).toHaveBeenNthCalledWith(1, 'active-token');
-    expect(invalidateSession).toHaveBeenNthCalledWith(2, 'active-token');
+    expect(authState.currentUser()).toBeNull();
+    expect(storage.getToken()).toBeNull();
+    expect(storage.getUser()).toBeNull();
     expect(toastWarning).toHaveBeenCalledOnce();
     expect(toastWarning).toHaveBeenCalledWith(
       'Tu sesión ha expirado. Inicia sesión nuevamente.',
@@ -92,6 +89,25 @@ describe('authInterceptor', () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  it.each(['new-token', 'active-token'])(
+    'keeps a replacement session using %s when an older request returns 401',
+    (replacementToken) => {
+      const requestUrl = `${environment.apiUrl}/products`;
+      http.get(requestUrl).subscribe({ error: () => undefined });
+      const request = httpTesting.expectOne(requestUrl);
+      const replacementUser = { ...user, id: 'replacement-id' };
+      authState.startSession({ accessToken: replacementToken, user: replacementUser });
+
+      request.flush({}, { status: 401, statusText: 'Unauthorized' });
+
+      expect(storage.getToken()).toBe(replacementToken);
+      expect(authState.currentUser()).toEqual(replacementUser);
+      expect(authState.isSessionVerified()).toBe(true);
+      expect(toastWarning).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
+
   it('should preserve the session when the API returns a transient error', () => {
     const requestUrl = `${environment.apiUrl}/products`;
 
@@ -101,14 +117,14 @@ describe('authInterceptor', () => {
       { status: 503, statusText: 'Service Unavailable' },
     );
 
-    expect(invalidateSession).not.toHaveBeenCalled();
+    expect(storage.getToken()).toBe('active-token');
+    expect(authState.currentUser()).toEqual(user);
     expect(toastWarning).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledOnce();
   });
 
   it('invalidates a failed background session check without redirecting public pages', () => {
-    invalidateSession.mockReturnValue(true);
     const requestUrl = `${environment.apiUrl}/users/me`;
     http.get(requestUrl, {
       context: createHttpErrorFeedbackContext('none', { expectedStatuses: [401] })
@@ -117,7 +133,8 @@ describe('authInterceptor', () => {
 
     httpTesting.expectOne(requestUrl).flush({}, { status: 401, statusText: 'Unauthorized' });
 
-    expect(invalidateSession).toHaveBeenCalledWith('active-token');
+    expect(storage.getToken()).toBeNull();
+    expect(authState.currentUser()).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
     expect(toastWarning).not.toHaveBeenCalled();
     expect(toastError).not.toHaveBeenCalled();

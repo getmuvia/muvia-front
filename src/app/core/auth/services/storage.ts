@@ -1,6 +1,6 @@
 import { inject, PLATFORM_ID, Injectable } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { User } from '../models/auth.models';
+import type { User } from '../models/auth.models';
 
 const AUTH_TOKEN_KEY = 'auth_token';
 const USER_KEY = 'auth_user';
@@ -25,6 +25,12 @@ export class AuthStorageService {
         if (!this.isBrowser()) return;
 
         localStorage.setItem(AUTH_TOKEN_KEY, token);
+        this.storeUser(user);
+    }
+
+    storeUser(user: User): void {
+        if (!this.isBrowser()) return;
+
         localStorage.setItem(USER_KEY, JSON.stringify(user));
     }
 
@@ -61,12 +67,5 @@ export class AuthStorageService {
             this.clear();
             return null;
         }
-    }
-
-    /**
-     * Checks if a valid session exists.
-     */
-    hasSession(): boolean {
-        return this.getToken() !== null && this.getUser() !== null;
     }
 }
