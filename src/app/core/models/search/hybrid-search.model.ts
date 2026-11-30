@@ -1,6 +1,7 @@
-import { ProductCondition } from '@core/models/product/product-condition';
+import type { ProductCondition } from '@core/models/product/product-condition';
+import type { ProductDimension } from '@core/models/product/product-dimension-filter';
 import type { ProductSummary } from '@core/models/product/product-summary';
-import { ProductPriceFilter } from './product-price-filter';
+import type { ProductPriceFilter } from './product-price-filter';
 import type { ProductAvailabilityFields } from '../product/product-availability';
 
 /**
@@ -16,11 +17,8 @@ export type MatchType = 'hybrid' | 'semantic' | 'lexical';
 /** Source used by the backend to resolve the validated search intent. */
 export type SearchInterpretationSource = 'ai' | 'deterministic';
 
-/** Product dimension recognized in a natural-language search. */
-export type SearchMeasurementDimension = 'width' | 'height' | 'depth';
-
 export interface SearchMeasurementFilter {
-  dimension: SearchMeasurementDimension;
+  dimension: ProductDimension;
   minimum?: { valueCm: number; inclusive: boolean };
   maximum?: { valueCm: number; inclusive: boolean };
 }
@@ -51,7 +49,7 @@ export interface HybridSearchRequest {
   marketCode?: string;
   locale?: string;
   categoryCode?: string;
-  dimension?: SearchMeasurementDimension;
+  dimension?: ProductDimension;
   maxDimensionCm?: number;
 }
 

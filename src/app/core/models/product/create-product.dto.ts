@@ -1,5 +1,5 @@
-import { ProductDimensions } from './product';
-import { ProductCondition } from './product-condition';
+import type { AssetMetadata, ProductDimensions } from './product';
+import type { ProductCondition } from './product-condition';
 import type { ProductAvailabilityFields } from './product-availability';
 
 /**
@@ -9,14 +9,12 @@ export interface CreateProductAsset {
   url: string;
   type: 'image' | 'model_3d';
   isPrimary: boolean;
-  metadata: {
-    alt?: string;
+  metadata: AssetMetadata & {
     width?: number;
     height?: number;
     scale?: string;
     arPlacement?: string;
     format?: string;
-    [key: string]: unknown;
   };
 }
 

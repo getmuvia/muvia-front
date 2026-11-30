@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ErrorTelemetryService } from '@core/observability/error-telemetry';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
-import { CORRELATION_ID_HEADER } from '@core/observability/error-telemetry.model';
+import { CORRELATION_ID_HEADER } from '@core/constants/http-headers';
 import { environment } from '@environments/environment';
 import { correlationInterceptor } from './correlation.interceptor';
 

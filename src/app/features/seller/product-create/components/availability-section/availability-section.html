@@ -87,7 +87,7 @@
       [class.text-ink]="!invalid(minDaysField()) && !invalid(maxDaysField())"
       [attr.role]="invalid(minDaysField()) || invalid(maxDaysField()) ? 'alert' : null"
     >
-      {{ 'seller.productionRangeHelp' | translate }}
+      {{ productionLimitMessage() ?? ('seller.productionRangeHelp' | translate) }}
     </p>
   }
   <label

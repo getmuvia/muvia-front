@@ -1,13 +1,12 @@
-import { ProductCondition } from './product-condition';
+import type { Category } from '../category/category';
+import type { ProductCondition } from './product-condition';
 import type { ProductAvailabilityFields } from './product-availability';
+import type { ProductDimension } from './product-dimension-filter';
 
 /**
  * Product specifications with dimensions
  */
-export interface ProductDimensions {
-  width: number;
-  height: number;
-  depth: number;
+export interface ProductDimensions extends Record<ProductDimension, number> {
   unit: string;
 }
 
@@ -42,16 +41,8 @@ export interface ProductAsset {
 /**
  * Category associated with a product
  */
-export interface ProductCategory {
-  id: string;
-  code?: string;
-  parentId: string | null;
-  name: string;
-  description: string;
-  imageUrl: string;
-  level: number;
-  isSelectable?: boolean;
-}
+export type ProductCategory = Omit<Category, 'code' | 'isSelectable'>
+  & Partial<Pick<Category, 'code' | 'isSelectable'>>;
 
 export interface ProductListing {
   id: string;

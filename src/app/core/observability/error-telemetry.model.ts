@@ -1,5 +1,3 @@
-export const CORRELATION_ID_HEADER = 'X-Correlation-ID';
-
 export type ErrorTelemetrySource = 'global' | 'http' | 'application';
 export type ErrorTelemetrySeverity = 'warning' | 'error' | 'fatal';
 
