@@ -1,0 +1,87 @@
+import { provideHttpClient, type HttpRequest } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { AuthService } from '@core/auth/services/auth';
+import type { User } from '@core/auth/models/auth.models';
+import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { MarketService } from '@core/services/market/market';
+import { of } from 'rxjs';
+import { QuotationList } from './quotation-list';
+
+describe('Quotation list request feedback', () => {
+  let http: HttpTestingController;
+  const receivedPageTwo = (request: HttpRequest<unknown>) =>
+    request.method === 'GET' &&
+    request.url === API_ENDPOINTS.QUOTATIONS.BASE &&
+    request.params.get('view') === 'received' &&
+    request.params.get('page') === '2';
+
+  beforeEach(() => {
+    localStorage.removeItem('muvia.language');
+    const queryParamMap = convertToParamMap({ page: '2' });
+    const data = { view: 'received' };
+    const currentUser = signal<User>({ id: 'seller', email: 'seller@example.test', role: 'vendor' });
+
+    TestBed.configureTestingModule({
+      imports: [QuotationList],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { currentUser } },
+        { provide: MarketService, useValue: { locale: signal('es-BO') } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap, data },
+            queryParamMap: of(queryParamMap),
+            data: of(data),
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('retries the same inbox page and shows an empty response as success', () => {
+    const fixture = TestBed.createComponent(QuotationList);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    http.expectOne(receivedPageTwo).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+      'No pudimos conectarnos al servidor.',
+    );
+    const retry = page.querySelector<HTMLButtonElement>('header button');
+    expect(retry?.textContent).toContain('Reintentar');
+    retry?.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Cargando solicitudes');
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+
+    http.expectOne(receivedPageTwo).flush({ data: [], total: 0, page: 2, limit: 20, totalPages: 0 });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.store.requestStatus()).toBe('success');
+    expect(page.textContent).toContain('Todavía no hay solicitudes de cotización.');
+  });
+
+  it('explains an access failure and suppresses retry even after window focus', () => {
+    const fixture = TestBed.createComponent(QuotationList);
+    fixture.detectChanges();
+    http.expectOne(receivedPageTwo).flush({}, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+      'No tienes permiso para realizar esta acción.',
+    );
+    expect(page.querySelector('header button')).toBeNull();
+    window.dispatchEvent(new Event('focus'));
+    http.expectNone(receivedPageTwo);
+  });
+});

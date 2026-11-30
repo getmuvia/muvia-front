@@ -30,21 +30,36 @@ describe('Route-scoped quotation state', () => {
     expect(store.selected()).toBeNull();
     http
       .expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/private`)
-      .flush({}, { status: 404, statusText: 'Not found' });
-    expect(store.error()).toBe(true);
+      .flush({ code: 'QUOTATION_NOT_FOUND' }, { status: 404, statusText: 'Not found' });
+    expect(store.requestStatus()).toBe('error');
+    expect(store.error()).toMatchObject({
+      kind: 'not-found',
+      status: 404,
+      code: 'QUOTATION_NOT_FOUND',
+      retryable: false,
+    });
     expect(store.selected()).toBeNull();
+    store.retry();
+    http.expectNone(`${API_ENDPOINTS.QUOTATIONS.BASE}/private`);
   });
 
   it('reloads the active inbox page after a connection failure', () => {
+    expect(store.requestStatus()).toBe('idle');
     store.loadList('received', 2);
+    expect(store.requestStatus()).toBe('loading');
     http
       .expectOne((r) => r.params.get('view') === 'received' && r.params.get('page') === '2')
       .error(new ProgressEvent('error'));
+    expect(store.error()).toMatchObject({ kind: 'network', status: 0, retryable: true });
+    store.retry();
+    expect(store.requestStatus()).toBe('loading');
+    expect(store.error()).toBeNull();
     store.retry();
     http
       .expectOne((r) => r.params.get('view') === 'received' && r.params.get('page') === '2')
       .flush({ data: [quotationFixture()], total: 21, page: 2, limit: 20, totalPages: 2 });
-    expect(store.error()).toBe(false);
+    expect(store.requestStatus()).toBe('success');
+    expect(store.error()).toBeNull();
     expect(store.list()?.page).toBe(2);
     expect(store.list()?.data.length).toBe(1);
   });
@@ -55,7 +70,8 @@ describe('Route-scoped quotation state', () => {
     expect(pending.cancelled).toBe(true);
     expect(store.selected()).toBeNull();
     expect(store.list()).toBeNull();
-    expect(store.loading()).toBe(false);
+    expect(store.requestStatus()).toBe('idle');
+    expect(store.error()).toBeNull();
     store.retry();
     http.expectNone(`${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1`);
   });

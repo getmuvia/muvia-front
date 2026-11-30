@@ -11,7 +11,6 @@
   "quotations.new": "Sin leer",
   "quotations.loading": "Cargando solicitudes…",
   "quotations.empty": "Todavía no hay solicitudes de cotización.",
-  "quotations.loadFailed": "No pudimos cargar la solicitud. Comprueba tu conexión y que tienes acceso.",
   "quotations.refresh": "Actualizar",
   "quotations.previous": "Anterior",
   "quotations.next": "Siguiente",

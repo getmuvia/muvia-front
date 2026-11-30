@@ -1,4 +1,5 @@
 <main class="muvia-content-container py-8 lg:py-12">
+  @let loadError = store.error();
   <header class="mb-8 flex flex-wrap items-end justify-between gap-5">
     <div class="max-w-2xl">
       <h1 class="text-ink type-section-title md:type-page-title">
@@ -15,22 +16,24 @@
         {{ 'quotations.notifications' | translate }}
       </p>
     </div>
-    <button
-      type="button"
-      (click)="refresh()"
-      [disabled]="store.loading()"
-      class="min-h-(--control-height) cursor-pointer rounded-control border border-line px-5 py-3 text-ink hover:bg-paper disabled:opacity-60 type-control"
-    >
-      {{ 'quotations.refresh' | translate }}
-    </button>
+    @if (!loadError || loadError.retryable) {
+      <button
+        type="button"
+        (click)="refresh()"
+        [disabled]="store.isLoading()"
+        class="min-h-(--control-height) cursor-pointer rounded-control border border-line px-5 py-3 text-ink hover:bg-paper disabled:opacity-60 type-control"
+      >
+        {{ (loadError ? 'common.retry' : 'quotations.refresh') | translate }}
+      </button>
+    }
   </header>
-  @if (store.loading()) {
+  @if (store.isLoading()) {
     <p role="status" class="py-12 text-ink type-body">
       {{ 'quotations.loading' | translate }}
     </p>
-  } @else if (store.error()) {
+  } @else if (loadError) {
     <p role="alert" class="border border-error/30 p-5 text-error type-body">
-      {{ 'quotations.loadFailed' | translate }}
+      {{ loadError.message | uiText }}
     </p>
   } @else if (store.list(); as result) {
     <p class="mb-4 text-ink type-caption">

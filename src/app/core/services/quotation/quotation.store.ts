@@ -1,75 +1,82 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, map, of, Subject, switchMap } from 'rxjs';
+import { inject } from '@angular/core';
+import { tapResponse } from '@ngrx/operators';
+import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
+import { rxMethod } from '@ngrx/signals/rxjs-interop';
+import { EMPTY, map, switchMap, type Observable } from 'rxjs';
+import { toAppError, type AppError } from '@core/models/errors/api-error.model';
 import type { Quotation, QuotationPage, QuotationView } from '@core/models/quotation/quotation';
+import {
+  setError,
+  setIdle,
+  setLoaded,
+  setLoading,
+  withRequestStatus,
+} from '@core/store/features/with-request-status';
 import { QuotationService } from './quotation.service';
 
-type Request = { kind: 'list'; view: QuotationView; page: number } | { kind: 'detail'; id: string };
-interface QuotationState {
+type QuotationRequest =
+  | { kind: 'list'; view: QuotationView; page: number }
+  | { kind: 'detail'; id: string };
+
+interface QuotationData {
   list: QuotationPage | null;
   selected: Quotation | null;
-  loading: boolean;
-  error: boolean;
 }
-const emptyState = (): QuotationState => ({
+
+const initialData: QuotationData = {
   list: null,
   selected: null,
-  loading: false,
-  error: false,
-});
+};
 
 /** Each route owns an instance so private requests are released when it closes. */
-@Injectable()
-export class QuotationStore {
-  private readonly api = inject(QuotationService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly requests = new Subject<Request | null>();
-  private readonly state = signal(emptyState());
-  private latest: Request | null = null;
-  readonly list = computed(() => this.state().list);
-  readonly selected = computed(() => this.state().selected);
-  readonly loading = computed(() => this.state().loading);
-  readonly error = computed(() => this.state().error);
+export const QuotationStore = signalStore(
+  withState(initialData),
+  withRequestStatus<AppError>(),
+  withMethods((store) => {
+    const api = inject(QuotationService);
+    let latestRequest: QuotationRequest | null = null;
 
-  constructor() {
-    this.requests
-      .pipe(
-        switchMap((request) => {
-          if (!request) return of(emptyState());
-          this.state.set({ ...emptyState(), loading: true });
-          const response =
-            request.kind === 'list'
-              ? this.api
-                  .list(request.view, request.page)
-                  .pipe(map((list): QuotationState => ({ ...emptyState(), list })))
-              : this.api
-                  .get(request.id)
-                  .pipe(map((selected): QuotationState => ({ ...emptyState(), selected })));
-          return response.pipe(catchError(() => of({ ...emptyState(), error: true })));
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((state) => this.state.set(state));
-  }
+    const load = rxMethod<QuotationRequest | null>(
+      switchMap((request) => {
+        latestRequest = request;
+        if (!request) {
+          patchState(store, initialData, setIdle());
+          return EMPTY;
+        }
 
-  loadList(view: QuotationView, page: number) {
-    this.load({ kind: 'list', view, page });
-  }
-  loadOne(id: string) {
-    this.load({ kind: 'detail', id });
-  }
-  retry() {
-    if (this.latest && !this.loading()) this.load(this.latest);
-  }
-  updateSelected(selected: Quotation) {
-    this.state.update((state) => ({ ...state, selected }));
-  }
-  clear(): void {
-    this.latest = null;
-    this.requests.next(null);
-  }
-  private load(request: Request) {
-    this.latest = request;
-    this.requests.next(request);
-  }
-}
+        patchState(store, initialData, setLoading());
+        const response: Observable<Partial<QuotationData>> =
+          request.kind === 'list'
+            ? api.list(request.view, request.page).pipe(map((list) => ({ list })))
+            : api.get(request.id).pipe(map((selected) => ({ selected })));
+
+        return response.pipe(
+          tapResponse({
+            next: (data) => patchState(store, data, setLoaded()),
+            error: (error) => patchState(store, setError(toAppError(error))),
+          }),
+        );
+      }),
+    );
+
+    return {
+      loadList(view: QuotationView, page: number): void {
+        load({ kind: 'list', view, page });
+      },
+      loadOne(id: string): void {
+        load({ kind: 'detail', id });
+      },
+      retry(): void {
+        if (latestRequest && !store.isLoading() && (store.error()?.retryable ?? true)) {
+          load(latestRequest);
+        }
+      },
+      updateSelected(selected: Quotation): void {
+        patchState(store, { selected });
+      },
+      clear(): void {
+        load(null);
+      },
+    };
+  }),
+);

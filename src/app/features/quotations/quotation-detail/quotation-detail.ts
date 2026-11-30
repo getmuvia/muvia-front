@@ -17,7 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '@core/auth/services/auth';
 import { Quotation, QUOTATION_STATUS_LABELS } from '@core/models/quotation/quotation';
-import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
 import { MarketService } from '@core/services/market/market';
 import { QuotationService } from '@core/services/quotation/quotation.service';
 import { QuotationStore } from '@core/services/quotation/quotation.store';
@@ -27,7 +27,7 @@ import { QuotationResponse } from '../components/quotation-response/quotation-re
 
 @Component({
   selector: 'app-quotation-detail',
-  imports: [RouterLink, TranslatePipe, ProductPrice, DimensionComparison, QuotationResponse],
+  imports: [RouterLink, TranslatePipe, UiTextPipe, ProductPrice, DimensionComparison, QuotationResponse],
   providers: [QuotationStore],
   templateUrl: './quotation-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,11 +38,12 @@ export class QuotationDetail {
   private readonly market = inject(MarketService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly answerHeading = viewChild<ElementRef<HTMLElement>>('answerHeading');
   readonly store = inject(QuotationStore);
   readonly id = input.required<string>();
-  readonly confirmed = inject(ActivatedRoute).snapshot.queryParamMap.get('created') === '1';
+  readonly confirmed = this.route.snapshot.queryParamMap.get('created') === '1';
   readonly responseSaved = signal(false);
   readonly statuses = QUOTATION_STATUS_LABELS;
   private readonly sessionUserId = computed(() => this.auth.currentUser()?.id ?? null);
@@ -51,7 +52,11 @@ export class QuotationDetail {
   readonly isSeller = computed(
     () => this.store.selected()?.sellerId === this.auth.currentUser()?.id,
   );
-  readonly backRoute = computed(() => (this.isSeller() ? '/seller/quotations' : '/quotations'));
+  readonly backRoute = computed(() =>
+    this.route.snapshot.data['view'] === 'received' || this.isSeller()
+      ? '/seller/quotations'
+      : '/quotations',
+  );
 
   constructor() {
     effect(() => {

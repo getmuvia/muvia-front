@@ -10,16 +10,18 @@ export type RequestStatus = 'idle' | 'loading' | 'success' | 'error';
  */
 export function withRequestStatus<TError = string>() {
     return signalStoreFeature(
-        withState<{ requestStatus: RequestStatus; error: TError | null }>({
-            requestStatus: 'idle',
-            error: null,
-        }),
+        withState<{ requestStatus: RequestStatus; error: TError | null }>(setIdle()),
 
         withComputed(({ requestStatus }) => ({
             isLoading: computed(() => requestStatus() === 'loading'),
             isError: computed(() => requestStatus() === 'error'),
         }))
     );
+}
+
+/** Helper to reset the request status and clear any error. */
+export function setIdle(): { requestStatus: RequestStatus; error: null } {
+    return { requestStatus: 'idle', error: null };
 }
 
 /** Helper to set state to Loading */
