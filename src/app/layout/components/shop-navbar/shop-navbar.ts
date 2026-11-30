@@ -7,7 +7,6 @@ import { filter } from 'rxjs/operators';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { ShopSearch } from '@features/shop/components/search/shop-search';
 import { MarketService } from '@core/services/market/market';
-import { UserService } from '@core/services/user/user';
 import { StoreAvatar } from '@shared/components/store-avatar/store-avatar';
 import { LanguageSelector } from '@shared/components/language-selector/language-selector';
 import { I18nService } from '@core/services/i18n/i18n';
@@ -28,7 +27,6 @@ export class ShopNavbar implements OnInit {
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly userService = inject(UserService);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly shopSearch = viewChild(ShopSearch);
   readonly marketService = inject(MarketService);
@@ -39,11 +37,10 @@ export class ShopNavbar implements OnInit {
   currentUser = this.authService.currentUser;
   accountRoute = computed(() => this.authService.getPostAuthRoute());
   vendorLogoUrl = computed(() =>
-    this.userService.vendorProfile()?.logoUrl || this.currentUser()?.vendorProfile?.logoUrl || ''
+    this.currentUser()?.vendorProfile?.logoUrl || ''
   );
   vendorDisplayName = computed(() =>
-    this.userService.vendorProfile()?.businessName
-      || this.currentUser()?.vendorProfile?.businessName
+    this.currentUser()?.vendorProfile?.businessName
       || this.currentUser()?.email
       || this.i18n.text('Mi Cuenta')
   );

@@ -8,7 +8,7 @@ import { authInterceptor } from '@core/auth/interceptors/auth.interceptor';
 import { errorInterceptor } from '@core/interceptors/error.interceptor';
 import { correlationInterceptor } from '@core/interceptors/correlation.interceptor';
 import { GlobalErrorHandler } from '@core/observability/global-error-handler';
-import { appInit } from '@core/auth/functions/app-init';
+import { appInit } from './app-init';
 
 export const appConfig: ApplicationConfig = {
   providers: [

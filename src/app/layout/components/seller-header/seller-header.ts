@@ -3,7 +3,6 @@ import { Component, computed, inject, signal, OnInit, DestroyRef } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { AuthService } from '@core/auth/services/auth';
-import { UserService } from '@core/services/user/user';
 import { StoreAvatar } from '@shared/components/store-avatar/store-avatar';
 import { filter } from 'rxjs/operators';
 import { LanguageSelector } from '@shared/components/language-selector/language-selector';
@@ -20,16 +19,14 @@ export class SellerHeader implements OnInit {
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly userService = inject(UserService);
   private readonly i18n = inject(I18nService);
 
   currentUser = this.authService.currentUser;
   vendorLogoUrl = computed(() =>
-    this.userService.vendorProfile()?.logoUrl || this.currentUser()?.vendorProfile?.logoUrl || ''
+    this.currentUser()?.vendorProfile?.logoUrl || ''
   );
   vendorDisplayName = computed(() =>
-    this.userService.vendorProfile()?.businessName
-      || this.currentUser()?.vendorProfile?.businessName
+    this.currentUser()?.vendorProfile?.businessName
       || this.currentUser()?.email
       || this.i18n.text('Mi Cuenta')
   );

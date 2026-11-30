@@ -5,7 +5,6 @@ import { By } from '@angular/platform-browser';
 import { AuthService } from '@core/auth/services/auth';
 import { I18nService } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
-import { UserService } from '@core/services/user/user';
 import { ShopSearch } from '@features/shop/components/search/shop-search';
 import { ShopNavbar } from './shop-navbar';
 
@@ -29,7 +28,6 @@ describe('ShopNavbar', () => {
             getPostAuthRoute: () => '/seller/profile', logout: vi.fn(),
           },
         },
-        { provide: UserService, useValue: { vendorProfile: signal(null) } },
       ],
     })
     .compileComponents();

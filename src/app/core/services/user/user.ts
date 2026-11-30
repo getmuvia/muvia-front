@@ -1,9 +1,10 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { computed, Injectable, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { finalize, Observable, Subscription, tap } from 'rxjs';
+import { defer, finalize, Observable, Subscription, tap } from 'rxjs';
+import { AuthStateService } from '@core/auth/services/auth-state';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import {
-  VendorProfile,
   VendorResponse,
   UpdateVendorProfilePayload,
 } from '../../models/user/vendor-profile';
@@ -18,33 +19,37 @@ import { getErrorMessage } from '@core/models/errors/api-error.model';
 export class UserService {
   private readonly http = inject(HttpClient);
   private readonly logger = inject(LoggerService);
+  private readonly authState = inject(AuthStateService);
   private vendorProfileRequest: Subscription | null = null;
 
-  private readonly _vendorProfile = signal<VendorProfile | null>(null);
-  readonly vendorProfile = this._vendorProfile.asReadonly();
+  readonly vendorProfile = computed(() => this.authState.currentUser()?.vendorProfile ?? null);
   private readonly _isVendorProfileLoading = signal(false);
   readonly isVendorProfileLoading = this._isVendorProfileLoading.asReadonly();
   private readonly _vendorProfileError = signal<string | null>(null);
   readonly vendorProfileError = this._vendorProfileError.asReadonly();
 
-  updateProfile(data: UpdateVendorProfilePayload): Observable<User> {
-    return this.http
-      .patch<User>(API_ENDPOINTS.USERS.ME, data, {
-        context: createHttpErrorFeedbackContext('local'),
-      })
-      .pipe(
-        tap((updatedUser) => {
-          if (updatedUser.vendorProfile) {
-            this._vendorProfile.set(updatedUser.vendorProfile);
-          }
-        }),
-      );
+  constructor() {
+    this.authState.sessionChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.resetProfileRefresh();
+    });
   }
 
-  getVendorProfile(userId: string): Observable<VendorResponse> {
-    return this.getPublicVendorProfile(userId).pipe(
-      tap((response) => this._vendorProfile.set(response.vendorProfile)),
-    );
+  updateProfile(data: UpdateVendorProfilePayload): Observable<User> {
+    return defer(() => {
+      const session = this.authState.getSession();
+      return this.http
+        .patch<User>(API_ENDPOINTS.USERS.ME, data, {
+          context: createHttpErrorFeedbackContext('local'),
+        })
+        .pipe(
+          tap(({ id, vendorProfile }) => {
+            if (session && vendorProfile !== undefined &&
+                this.authState.updateVendorProfile(session, id, vendorProfile)) {
+              this.resetProfileRefresh();
+            }
+          }),
+        );
+    });
   }
 
   getPublicVendorProfile(userId: string): Observable<VendorResponse> {
@@ -58,11 +63,14 @@ export class UserService {
    * Stale-While-Revalidate strategy for loading profile
    */
   loadVendorProfile(userId: string): void {
+    const session = this.authState.getSession();
+    if (!session || this.authState.currentUser()?.id !== userId) return;
+
     this.vendorProfileRequest?.unsubscribe();
     this._isVendorProfileLoading.set(true);
     this._vendorProfileError.set(null);
 
-    this.vendorProfileRequest = this.getVendorProfile(userId)
+    const request = this.getPublicVendorProfile(userId)
       .pipe(
         finalize(() => {
           this._isVendorProfileLoading.set(false);
@@ -70,23 +78,28 @@ export class UserService {
         }),
       )
       .subscribe({
+        next: ({ id, vendorProfile }) => {
+          this.authState.updateVendorProfile(session, id, { ...this.vendorProfile(), ...vendorProfile });
+        },
         error: (error: HttpErrorResponse) => {
+          if (!this.authState.isCurrentSession(session)) return;
+
           this.logger.error('Background profile refresh failed', error, 'UserService');
           this._vendorProfileError.set(
             getErrorMessage(error, 'No pudimos cargar la información de tu negocio.'),
           );
         },
       });
+    this.vendorProfileRequest = request.closed ? null : request;
   }
 
   getProfile(): Observable<User> {
     return this.http.get<User>(API_ENDPOINTS.USERS.ME);
   }
 
-  clearProfile(): void {
+  private resetProfileRefresh(): void {
     this.vendorProfileRequest?.unsubscribe();
     this.vendorProfileRequest = null;
-    this._vendorProfile.set(null);
     this._isVendorProfileLoading.set(false);
     this._vendorProfileError.set(null);
   }

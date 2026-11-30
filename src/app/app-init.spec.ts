@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { MarketService } from '@core/services/market/market';
 import { NewArrivalsStore } from '@core/services/product/new-arrivals.store';
-import { AuthService } from '../services/auth';
+import { AuthService } from '@core/auth/services/auth';
 import { appInit } from './app-init';
 
 describe('public application bootstrap', () => {
