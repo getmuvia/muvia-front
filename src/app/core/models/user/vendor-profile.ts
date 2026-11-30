@@ -1,4 +1,4 @@
-import type { UserRole } from '../../auth/models/auth.models';
+import type { UserRole } from './user-role';
 
 export interface BusinessHours {
     [day: string]: {

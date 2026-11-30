@@ -1,25 +1,27 @@
-import { PLATFORM_ID, signal } from '@angular/core';
+import { PLATFORM_ID, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import type { UserRole } from '@core/models/user/user-role';
 import { AuthService } from '../services/auth';
-import { USER_ROLES } from '../models/auth.models';
 import { authGuard, guestGuard, vendorGuard } from './auth.guard';
 
 describe('session-aware route guards', () => {
   let verifySession: ReturnType<typeof vi.fn>;
+  let currentUser: WritableSignal<{ role: UserRole }>;
   let router: { createUrlTree: ReturnType<typeof vi.fn>; parseUrl: ReturnType<typeof vi.fn> };
   const route = {} as ActivatedRouteSnapshot;
   const state = { url: '/seller/products/create' } as RouterStateSnapshot;
 
   beforeEach(() => {
     verifySession = vi.fn();
+    currentUser = signal({ role: 'vendor' });
     router = { createUrlTree: vi.fn().mockReturnValue('login'), parseUrl: vi.fn().mockReturnValue('home') };
     TestBed.configureTestingModule({ providers: [
       { provide: PLATFORM_ID, useValue: 'browser' },
       { provide: Router, useValue: router },
       { provide: AuthService, useValue: {
         verifySession,
-        currentUser: signal({ role: USER_ROLES.VENDOR }),
+        currentUser,
         getPostAuthRoute: () => '/seller',
       } },
     ] });
@@ -47,6 +49,24 @@ describe('session-aware route guards', () => {
     verifySession.mockResolvedValue(false);
     await expect(TestBed.runInInjectionContext(() => vendorGuard(route, state))).resolves.toBe('login');
   });
+
+  it('allows a verified account with the API vendor role to access seller pages', async () => {
+    verifySession.mockResolvedValue(true);
+
+    await expect(TestBed.runInInjectionContext(() => vendorGuard(route, state))).resolves.toBe(true);
+  });
+
+  it.each(['consumer', 'admin'] as const)(
+    'redirects a verified %s account away from seller pages',
+    async (role) => {
+      verifySession.mockResolvedValue(true);
+      currentUser.set({ role });
+      router.createUrlTree.mockReturnValueOnce('home');
+
+      await expect(TestBed.runInInjectionContext(() => vendorGuard(route, state))).resolves.toBe('home');
+      expect(router.createUrlTree).toHaveBeenCalledWith(['/home']);
+    },
+  );
 
   it('allows login when verification rejects the restored session', async () => {
     verifySession.mockResolvedValue(false);

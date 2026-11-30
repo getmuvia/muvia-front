@@ -1,12 +1,6 @@
+import type { USER_ROLES, UserRole } from '@core/models/user/user-role';
 import type { VendorProfile } from '@core/models/user/vendor-profile';
 
-export const USER_ROLES = {
-    ADMIN: 'admin',
-    VENDOR: 'vendor',
-    CONSUMER: 'consumer',
-} as const;
-
-export type UserRole = typeof USER_ROLES[keyof typeof USER_ROLES];
 export type RegistrationRole = typeof USER_ROLES.VENDOR | typeof USER_ROLES.CONSUMER;
 
 /**

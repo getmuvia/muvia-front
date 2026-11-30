@@ -1,13 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
-import {
-  AuthResponse,
-  LoginData,
-  RegisterData,
-  USER_ROLES,
-  User,
-} from '../models/auth.models';
+import { USER_ROLES } from '@core/models/user/user-role';
+import type { AuthResponse, LoginData, RegisterData, User } from '../models/auth.models';
 import { AuthStorageService } from './storage';
 import { AuthStateService } from './auth-state';
 import { parseAuthError } from './auth-error';

@@ -4,7 +4,8 @@ import { NEVER, Subject, of, throwError } from 'rxjs';
 
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { UserService } from '@core/services/user/user';
-import { USER_ROLES, User } from '../models/auth.models';
+import { USER_ROLES } from '@core/models/user/user-role';
+import type { User } from '../models/auth.models';
 import { AuthStateService } from './auth-state';
 import { AuthStorageService } from './storage';
 import { AuthService } from './auth';
