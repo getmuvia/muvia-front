@@ -1,8 +1,8 @@
 import { inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { CanActivateFn, Router } from '@angular/router';
+import { USER_ROLES } from '@core/models/user/user-role';
 import { AuthService } from '../services/auth';
-import { USER_ROLES } from '../models/auth.models';
 
 /**
  * Guard that protects routes requiring authentication.

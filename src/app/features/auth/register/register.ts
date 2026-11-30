@@ -11,11 +11,8 @@ import {
     validate,
 } from '@angular/forms/signals';
 import { AuthService } from '@core/auth/services/auth';
-import {
-    RegisterData,
-    USER_ROLES,
-    VendorRegisterFormData,
-} from '@core/auth/models/auth.models';
+import type { RegisterData, VendorRegisterFormData } from '@core/auth/models/auth.models';
+import { USER_ROLES } from '@core/models/user/user-role';
 
 @Component({
     selector: 'app-register',
