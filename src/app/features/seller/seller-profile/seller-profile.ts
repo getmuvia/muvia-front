@@ -2,10 +2,8 @@ import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { SellerInventoryStore } from '@core/services/product/seller-inventory.store';
 import { UserService } from '@core/services/user/user';
-import { UploadFileService } from '@core/services/uploadFile/upload-file';
 import { LoggerService } from '@core/services/logger/logger';
 import { AuthService } from '@core/auth/services/auth';
-import { ImageOptimizerService } from '@core/services/image-optimizer/image-optimizer.service';
 import { STORE_CONFIG } from '@core/store/store.config';
 import { Skeleton } from '@shared/components/loaders/skeleton/skeleton';
 import { Pagination } from '@shared/components/pagination/pagination';
@@ -20,7 +18,8 @@ import {
 } from '../components/modals/profile-metadata-edit-modal/profile-metadata-edit-modal';
 import { SidebarEditModal, SidebarFormData } from '../components/modals/sidebar-edit-modal/sidebar-edit-modal';
 import { firstValueFrom } from 'rxjs';
-import { getErrorMessage, toAppError } from '@core/models/errors/api-error.model';
+import { getErrorMessage } from '@core/models/errors/api-error.model';
+import { SellerProfileImageService, type ProfileImageField } from './seller-profile-image';
 
 @Component({
   selector: 'app-seller-profile',
@@ -45,9 +44,8 @@ export class SellerProfile implements OnInit {
   private readonly logger = inject(LoggerService);
   private readonly inventoryStore = inject(SellerInventoryStore);
   private readonly userService = inject(UserService);
-  private readonly uploadFileService = inject(UploadFileService);
   private readonly auth = inject(AuthService);
-  private readonly imageOptimizer = inject(ImageOptimizerService);
+  private readonly profileImages = inject(SellerProfileImageService);
   readonly vendorProfile = this.userService.vendorProfile;
 
   coverImageUrl = computed(() => this.userService.vendorProfile()?.coverImage || '');
@@ -82,7 +80,7 @@ export class SellerProfile implements OnInit {
 
   isModalOpen = signal(false);
   modalTitle = signal('');
-  activeField = signal<'coverImage' | 'logoUrl' | null>(null);
+  activeField = signal<ProfileImageField | null>(null);
   isSaving = signal(false);
   imageSaveError = signal<string | null>(null);
   metadataSaveError = signal<string | null>(null);
@@ -158,52 +156,19 @@ export class SellerProfile implements OnInit {
     this.isSidebarModalOpen.set(true);
   }
 
-  async onSaveImage(file: File) {
+  async onSaveImage(file: File): Promise<void> {
     const field = this.activeField();
-    const userId = this.auth.currentUser()?.id;
-    if (!field || !userId) return;
+    if (!field || !this.auth.currentUser()?.id || this.isSaving()) return;
 
     this.isSaving.set(true);
     this.imageSaveError.set(null);
-    let uploadedKey: string | null = null;
-
-    // 0. Optimize Image
-    let fileToUpload = file;
-    if (file.type.startsWith('image/')) {
-      try {
-        fileToUpload = await this.imageOptimizer.compressImage(file);
-      } catch (error) {
-        this.logger.warn('Image optimization failed; using the original file', error, 'SellerProfile');
-      }
-    }
-
     try {
-      const response = await firstValueFrom(
-        this.uploadFileService.uploadFile(fileToUpload, 'profile_image', 'local')
-      );
-      uploadedKey = response.key;
-      const payload = { vendorProfile: { [field]: response.url } };
-      await firstValueFrom(this.userService.updateProfile(payload));
-      this.isModalOpen.set(false);
-    } catch (error) {
-      this.logger.error('Failed to save profile image', error, 'SellerProfile');
-      if (uploadedKey) {
-        try {
-          await firstValueFrom(this.uploadFileService.deleteFile(uploadedKey));
-        } catch (cleanupError) {
-          this.logger.error('Failed to clean up profile image upload', cleanupError, 'SellerProfile');
-        }
+      const result = await this.profileImages.save(field, file);
+      if (result.saved) {
+        this.isModalOpen.set(false);
+      } else {
+        this.imageSaveError.set(result.message);
       }
-      const imageError = toAppError(error, {
-        codeMessages: {
-          FILE_INVALID: 'No pudimos procesar la imagen. Inténtalo nuevamente.',
-          FILE_TYPE_NOT_ALLOWED: 'Usa una imagen PNG, JPG o WEBP.',
-          FILE_SIZE_INVALID: 'Selecciona una imagen válida de hasta 5 MB.',
-        },
-      });
-      this.imageSaveError.set(imageError.kind === 'unknown'
-        ? 'No pudimos guardar la imagen. Inténtalo nuevamente.'
-        : imageError.message);
     } finally {
       this.isSaving.set(false);
     }

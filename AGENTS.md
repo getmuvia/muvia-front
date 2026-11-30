@@ -81,6 +81,7 @@ La configuración local está en `src/environments/environment.development.ts`.
 
 ## Convenciones de Angular
 
+- Seguir las convenciones de la versión de Angular utilizada en el proyecto.
 - Seguir los patrones del módulo para inyección de dependencias, signals,
   valores derivados e inputs y outputs.
 - Mantener los componentes centrados en la presentación y la interacción.

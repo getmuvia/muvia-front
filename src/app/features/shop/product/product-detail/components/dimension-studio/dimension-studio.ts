@@ -1,5 +1,4 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,7 +16,6 @@ import {
 } from '@angular/core';
 import { FormField, form, maxLength, submit, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
 import { AuthService } from '@core/auth/services/auth';
 import type { Product } from '@core/models/product/product';
 import { resolveProductPrice } from '@core/models/product/product-price';
@@ -34,7 +32,7 @@ import {
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
-import { QuotationService } from '@core/services/quotation/quotation.service';
+import { QuotationSubmissionService } from '@core/services/quotation/quotation-submission';
 import { ProductPrice } from '@shared/components/product-price/product-price';
 import { DimensionComparison } from '@shared/components/dimension-comparison/dimension-comparison';
 
@@ -48,12 +46,13 @@ interface DimensionDraft {
 @Component({
   selector: 'app-dimension-studio',
   imports: [NgTemplateOutlet, FormField, TranslatePipe, ProductPrice, DimensionComparison],
+  providers: [QuotationSubmissionService],
   templateUrl: './dimension-studio.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block scroll-mt-6', id: 'dimension-studio' },
 })
 export class DimensionStudio {
-  private readonly api = inject(QuotationService);
+  private readonly submission = inject(QuotationSubmissionService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -83,7 +82,6 @@ export class DimensionStudio {
   readonly reviewOpen = signal(false);
   readonly sending = signal(false);
   readonly error = signal<TranslationKey | null>(null);
-  private attempt: { fingerprint: string; requestId: string } | null = null;
 
   readonly fields = form(this.draft, (path) => {
     for (const { key } of QUOTATION_AXES) {
@@ -112,7 +110,7 @@ export class DimensionStudio {
         untracked(() => {
           this.draft.update((draft) => ({ ...draft, notes: '' }));
           this.reviewOpen.set(false);
-          this.attempt = null;
+          this.submission.clearRequest();
         });
       }
     });
@@ -157,36 +155,32 @@ export class DimensionStudio {
   }
 
   async send(): Promise<void> {
+    const customerId = this.user()?.id;
     if (
       this.sending() ||
       !this.reviewOpen() ||
-      !this.user() ||
+      !customerId ||
       this.fields().invalid() ||
       this.ownProduct()
     )
       return;
-    const details = {
-      productId: this.product().id,
-      marketCode: this.market.selectedMarket().code,
-      dimensions: this.requested(),
-      notes: this.draft().notes.trim(),
-    };
-    const fingerprint = JSON.stringify(details);
-    if (this.attempt?.fingerprint !== fingerprint)
-      this.attempt = { fingerprint, requestId: crypto.randomUUID() };
     this.sending.set(true);
     this.error.set(null);
     try {
-      const quotation = await firstValueFrom(
-        this.api.create({ ...details, requestId: this.attempt!.requestId }),
-      );
-      await this.router.navigate(['/quotations', quotation.id], { queryParams: { created: '1' } });
-    } catch (error) {
-      this.error.set(
-        error instanceof HttpErrorResponse && error.status === 409
-          ? 'quotations.productChanged'
-          : 'quotations.sendFailed',
-      );
+      const result = await this.submission.create(customerId, {
+        productId: this.product().id,
+        marketCode: this.market.selectedMarket().code,
+        dimensions: this.requested(),
+        notes: this.draft().notes,
+      });
+      if (this.user()?.id !== customerId) return;
+      if (result.status === 'saved') {
+        await this.router.navigate(['/quotations', result.quotation.id], { queryParams: { created: '1' } });
+      } else if (result.status === 'failed') {
+        this.error.set(result.message);
+      }
+    } catch {
+      this.error.set('quotations.sendFailed');
     } finally {
       this.sending.set(false);
     }

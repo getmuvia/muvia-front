@@ -1,0 +1,73 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
+import { QuotationSubmissionService } from './quotation-submission';
+
+describe('QuotationSubmissionService', () => {
+  const endpoint = API_ENDPOINTS.QUOTATIONS.BASE;
+  const details = {
+    productId: 'desk',
+    marketCode: 'BO',
+    dimensions: { width: 160, depth: 60, height: 75, unit: 'cm' },
+    notes: '  More room  ',
+  };
+  let submission: QuotationSubmissionService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [QuotationSubmissionService, provideHttpClient(), provideHttpClientTesting()],
+    });
+    submission = TestBed.inject(QuotationSubmissionService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('reuses the request identifier for a retry and assigns a new one after a measurement changes', async () => {
+    const first = submission.create('customer', details);
+    const failed = http.expectOne({ url: endpoint, method: 'POST' });
+    const requestId = failed.request.body.requestId;
+    expect(requestId).toBeTruthy();
+    expect(failed.request.body.notes).toBe('More room');
+    failed.flush({}, { status: 503, statusText: 'Service Unavailable' });
+    expect(await first).toEqual({ status: 'failed', message: 'quotations.sendFailed' });
+
+    const retry = submission.create('customer', { ...details, notes: 'More room' });
+    const retried = http.expectOne({ url: endpoint, method: 'POST' });
+    expect(retried.request.body).toEqual(failed.request.body);
+    retried.flush({}, { status: 503, statusText: 'Service Unavailable' });
+    await retry;
+
+    const edited = submission.create('customer', {
+      ...details,
+      dimensions: { ...details.dimensions, width: 170 },
+    });
+    const changed = http.expectOne({ url: endpoint, method: 'POST' });
+    expect(changed.request.body.requestId).not.toBe(requestId);
+    expect(changed.request.body.dimensions.width).toBe(170);
+    const saved = quotationFixture({ requestedDimensions: { ...details.dimensions, width: 170 } });
+    changed.flush(saved);
+    expect(await edited).toEqual({ status: 'saved', quotation: saved });
+  });
+
+  it('returns the appropriate conflict state for a request and for a seller response', async () => {
+    const request = submission.create('customer', details);
+    http.expectOne(endpoint).flush({}, { status: 409, statusText: 'Conflict' });
+    expect(await request).toEqual({ status: 'failed', message: 'quotations.productChanged' });
+
+    const response = submission.respond('quotation-1', {
+      status: 'DECLINED',
+      price: 0,
+      minDays: 0,
+      maxDays: 0,
+      message: '  That size is unavailable.  ',
+    });
+    const answer = http.expectOne({ url: `${endpoint}/quotation-1/response`, method: 'PATCH' });
+    expect(answer.request.body).toEqual({ status: 'DECLINED', message: 'That size is unavailable.' });
+    answer.flush({}, { status: 409, statusText: 'Conflict' });
+    expect(await response).toEqual({ status: 'failed', message: 'quotations.alreadyAnswered' });
+  });
+});
