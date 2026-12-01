@@ -8,7 +8,7 @@
   <button
     type="button"
     (click)="closeModel3dViewer()"
-    class="absolute top-4 right-4 z-10 flex items-center justify-center size-12 bg-mist backdrop-blur-md border border-line text-ink hover:bg-mist transition-all duration-300"
+    class="absolute top-4 right-4 z-10 flex items-center justify-center size-12 bg-mist backdrop-blur-md border border-line text-ink hover:border-link transition-colors duration-300"
     [attr.aria-label]="'common.close' | translate"
   >
     <span class="material-symbols-outlined icon-xl" aria-hidden="true">close</span>
@@ -26,7 +26,7 @@
       type="button"
       (click)="toggleDimensions()"
       [attr.aria-pressed]="showDimensions()"
-      class="absolute top-14 left-4 z-10 flex items-center gap-2 px-4 py-3 bg-canvas backdrop-blur-md border border-line text-ink hover:bg-canvas transition-colors font-body sm:top-auto sm:bottom-4"
+      class="absolute top-14 left-4 z-10 flex items-center gap-2 px-4 py-3 bg-canvas backdrop-blur-md border border-line text-ink hover:border-link transition-colors font-body sm:top-auto sm:bottom-4"
       [attr.title]="
         showDimensions()
           ? ('common.hideDimensions' | translate)

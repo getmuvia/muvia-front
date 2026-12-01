@@ -17,7 +17,7 @@
 }
 
 .seller-brand:hover h2 {
-    color: var(--color-ink);
+    color: var(--color-link);
 }
 
 .seller-search {
@@ -67,7 +67,7 @@
 }
 
 .seller-account.seller-account--avatar-only:hover {
-    background: transparent;
+    border-color: var(--color-link);
 }
 
 .seller-logout:hover {
