@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { FormField, type FieldTree } from '@angular/forms/signals';
 import { ProductAvailabilityMode } from '@core/models/product/product-availability';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+import { isFieldInvalid } from '../../product-field-errors';
 
 @Component({
   selector: 'app-availability-section',
@@ -23,7 +24,5 @@ export class AvailabilitySection {
       .find((error) => error.kind === 'productionLimit')?.message ?? null,
   );
 
-  invalid(field: FieldTree<unknown>): boolean {
-    return field().touched() && field().invalid();
-  }
+  readonly invalid = isFieldInvalid;
 }

@@ -2,10 +2,11 @@ import { provideHttpClient, type HttpRequest } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { AuthService } from '@core/auth/services/auth';
 import type { User } from '@core/auth/models/auth.models';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
 import { MarketService } from '@core/services/market/market';
 import { of } from 'rxjs';
 import { QuotationList } from './quotation-list';
@@ -83,5 +84,35 @@ describe('Quotation list request feedback', () => {
     expect(page.querySelector('header button')).toBeNull();
     window.dispatchEvent(new Event('focus'));
     http.expectNone(receivedPageTwo);
+  });
+
+  it('marks the current page and navigates back from the last page', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(QuotationList);
+    fixture.detectChanges();
+    http.expectOne(receivedPageTwo).flush({
+      data: [quotationFixture()],
+      total: 21,
+      page: 2,
+      limit: 20,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const pagination = page.querySelector('app-pagination nav')!;
+    const next = pagination.querySelector<HTMLButtonElement>('[aria-label="Ir a la página siguiente"]')!;
+    const previous = pagination.querySelector<HTMLButtonElement>('[aria-label="Ir a la página anterior"]')!;
+    expect(pagination.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('2');
+    expect(next.disabled).toBe(true);
+    expect(previous.disabled).toBe(false);
+
+    next.click();
+    expect(navigate).not.toHaveBeenCalled();
+    previous.click();
+    expect(navigate).toHaveBeenCalledWith([], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+      queryParams: { page: 1 },
+    });
   });
 });

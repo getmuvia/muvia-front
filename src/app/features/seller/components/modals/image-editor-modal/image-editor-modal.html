@@ -1,0 +1,83 @@
+<app-seller-edit-dialog
+  titleId="image-editor-title"
+  [title]="mode() === 'cover' ? 'common.editCover' : 'common.editLogo'"
+  [isOpen]="isOpen()"
+  [isSaving]="isLoading()"
+  [canSave]="!!selectedFile()"
+  [errorMessage]="displayedError()"
+  saveIcon="check"
+  (save)="onSave()"
+  (dismiss)="cancel.emit()"
+>
+  @if (isOpen()) {
+    <div class="flex flex-col items-center gap-6">
+      <div
+        class="relative w-full aspect-video bg-paper rounded-panel overflow-hidden border-2 border-dashed border-line flex items-center justify-center group cursor-pointer transition-colors hover:bg-paper hover:border-ink"
+        role="button"
+        [attr.aria-label]="'seller.selectImage' | translate"
+        [attr.aria-describedby]="
+          displayedError() ? 'profile-image-help image-editor-title-error' : 'profile-image-help'
+        "
+        [attr.aria-disabled]="isLoading()"
+        [attr.tabindex]="isLoading() ? -1 : 0"
+        (click)="!isLoading() && fileInput.click()"
+        (keydown.enter)="!isLoading() && fileInput.click()"
+        (keydown.space)="!isLoading() && fileInput.click(); $event.preventDefault()"
+      >
+        @if (previewUrl()) {
+          <img
+            [src]="previewUrl()"
+            class="w-full h-full object-cover"
+            [alt]="'seller.preview' | translate"
+          />
+
+          <!-- Avatar Pro Stencil Overlay -->
+          @if (mode() === 'avatar') {
+            <div
+              class="absolute inset-0 pointer-events-none flex items-center justify-center"
+            >
+              <!-- Circular Guide: Fixed size relative to container height -->
+              <div
+                class="crop-guide relative box-content aspect-square h-5/6 rounded-full border-2 border-canvas"
+              ></div>
+            </div>
+          }
+
+          <div
+            class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+          >
+            <div
+              class="bg-ink backdrop-blur-md px-4 py-2 rounded-control text-canvas font-medium text-sm flex items-center gap-2 border border-canvas"
+            >
+              <span class="material-symbols-outlined icon-md">edit</span>
+              {{ 'seller.change' | translate }}
+            </div>
+          </div>
+        } @else {
+          <div class="flex flex-col items-center gap-3 text-ink">
+            <span class="material-symbols-outlined icon-2xl">add_photo_alternate</span>
+            <span class="text-sm font-medium">{{
+              'seller.clickToUploadAnImage' | translate
+            }}</span>
+          </div>
+        }
+      </div>
+
+      <input
+        #fileInput
+        type="file"
+        class="hidden"
+        [disabled]="isLoading()"
+        (change)="onFileSelected(fileInput)"
+        [attr.aria-describedby]="
+          displayedError() ? 'profile-image-help image-editor-title-error' : 'profile-image-help'
+        "
+        accept="image/png, image/jpeg, image/webp"
+      />
+
+      <p id="profile-image-help" class="text-center text-ink px-4 type-body">
+        {{ 'seller.supportedFormatsPngJpgOrWebpMaximum5Mb' | translate }}
+      </p>
+    </div>
+  }
+</app-seller-edit-dialog>

@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { stubDialogMethods } from '../seller-edit-dialog/testing/dialog-fixture';
 import { ProfileMetadataEditModal, ProfileMetadataFormData } from './profile-metadata-edit-modal';
 
 describe('ProfileMetadataEditModal repair configuration', () => {
+    beforeAll(stubDialogMethods);
+
     let fixture: ComponentFixture<ProfileMetadataEditModal>;
     let component: ProfileMetadataEditModal;
     const initial: ProfileMetadataFormData = {

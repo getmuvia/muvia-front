@@ -1,7 +1,7 @@
-<nav [attr.aria-label]="'common.pagination' | translate" class="mt-8 flex items-center justify-center gap-2">
-  <button type="button" (click)="previousPage()" [disabled]="currentPage() === 1"
+<nav [attr.aria-label]="'common.pagination' | translate" class="mt-8 flex flex-wrap items-center justify-center gap-2">
+  <button type="button" (click)="previousPage()" [disabled]="currentPage() <= 1"
     [attr.aria-label]="'common.goToThePreviousPage' | translate"
-    [class]="currentPage() === 1
+    [class]="currentPage() <= 1
       ? 'inline-flex h-10 w-10 cursor-not-allowed items-center justify-center bg-paper text-ink'
       : 'inline-flex h-10 w-10 cursor-pointer items-center justify-center bg-paper text-ink transition-colors hover:bg-paper'">
     <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
@@ -21,9 +21,9 @@
     }
   }
 
-  <button type="button" (click)="nextPage()" [disabled]="currentPage() === totalPages()"
+  <button type="button" (click)="nextPage()" [disabled]="currentPage() >= totalPages()"
     [attr.aria-label]="'common.goToTheNextPage' | translate"
-    [class]="currentPage() === totalPages()
+    [class]="currentPage() >= totalPages()
       ? 'inline-flex h-10 w-10 cursor-not-allowed items-center justify-center bg-paper text-ink'
       : 'inline-flex h-10 w-10 cursor-pointer items-center justify-center bg-paper text-ink transition-colors hover:bg-paper'">
     <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>

@@ -17,10 +17,11 @@ import {
 } from '@core/models/quotation/quotation';
 import { QuotationStore } from '@core/services/quotation/quotation.store';
 import { AuthService } from '@core/auth/services/auth';
+import { Pagination } from '@shared/components/pagination/pagination';
 
 @Component({
   selector: 'app-quotation-list',
-  imports: [RouterLink, TranslatePipe, UiTextPipe],
+  imports: [RouterLink, TranslatePipe, UiTextPipe, Pagination],
   providers: [QuotationStore],
   templateUrl: './quotation-list.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,171 +1,99 @@
-<div>
-  <div class="flex justify-between items-center mb-6">
-    <h3 class="uppercase tracking-wider text-ink type-control">
-      {{ 'seller.3dModels' | translate }}
-    </h3>
-    <span class="material-symbols-outlined text-ink">view_in_ar</span>
-  </div>
-
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-    <!-- GLB/GLTF Upload (Web Viewer) -->
-    <div
-      class="relative w-full aspect-video flex flex-col items-center justify-center rounded-panel border border-dashed bg-mist transition-all cursor-pointer group"
-      [class.border-ink]="isDraggingGlb()"
-      [class.border-line]="!isDraggingGlb()"
-      [attr.aria-disabled]="disabled()"
-      [class.cursor-not-allowed]="disabled()"
-      role="button"
-      tabindex="0"
-      aria-describedby="product-glb-help product-glb-error"
-      (dragover)="onDragOverGlb($event)"
-      (dragleave)="onDragLeaveGlb()"
-      (drop)="onDropGlb($event)"
-      (click)="!disabled() && glbFileInput.click()"
-      (keydown.enter)="!disabled() && glbFileInput.click()"
-      (keydown.space)="!disabled() && glbFileInput.click(); $event.preventDefault()"
-    >
-      @if (glbAsset()) {
-        <div class="flex flex-col items-center justify-center h-full">
-          <span class="material-symbols-outlined icon-xl text-ink mb-2">3d_rotation</span>
-          <p class="font-body font-medium text-ink type-body">
-            {{ 'seller.glbUploaded' | translate }}
-          </p>
-          <p class="text-ink font-body mt-1 type-body">
-            {{
-              glbAsset()!.metadata['originalName'] ||
-                (glbAsset()!.metadata['format'] ?? 'GLB').toString().toUpperCase()
-            }}
-          </p>
-        </div>
-        <div
-          class="absolute inset-0 scrim opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
-        >
-          <button
-            type="button"
-            (click)="removeGlbModel(); $event.stopPropagation()"
-            [attr.aria-label]="'seller.removeGlbOrGltfModel' | translate"
-            [disabled]="disabled()"
-            class="bg-error text-canvas p-2 hover:bg-canvas hover:text-error transition-colors"
-          >
-            <span class="material-symbols-outlined">delete</span>
-          </button>
-        </div>
-      } @else {
-        <span class="material-symbols-outlined icon-xl text-ink mb-2">deployed_code</span>
-        <p class="font-body font-medium text-ink text-center px-2 type-body">
-          .GLB / .GLTF
-        </p>
-        <p class="font-body text-ink mt-1 type-body">
-          {{ 'seller.webViewer' | translate }}
-        </p>
-      }
-
-      <div
-        class="absolute top-2 right-2 bg-ink text-canvas text-sm px-2 py-0.5 uppercase font-bold font-body"
-      >
-        {{ 'seller.website' | translate }}
-      </div>
-
-      <input
-        #glbFileInput
-        type="file"
-        accept=".glb,.gltf"
-        class="hidden"
-        [disabled]="disabled()"
-        aria-describedby="product-glb-help product-glb-error"
-        (change)="onFileSelectGlb($event)"
-      />
-    </div>
-
-    <p id="product-glb-help" class="sr-only type-body">
-      {{ 'seller.glbOrGltfFilesUpTo50Mb' | translate }}
-    </p>
-    @if (glbFileError()) {
-      <p id="product-glb-error" class="font-medium text-error md:col-span-2 type-body" role="alert">
-        {{ glbFileError() | uiText }}
-      </p>
-    }
-
-    <!-- USDZ Upload (iOS AR) -->
-    <div
-      class="relative w-full aspect-video flex flex-col items-center justify-center rounded-panel border border-dashed bg-mist transition-all cursor-pointer group"
-      [class.border-ink]="isDraggingUsdz()"
-      [class.border-line]="!isDraggingUsdz()"
-      [attr.aria-disabled]="disabled()"
-      [class.cursor-not-allowed]="disabled()"
-      role="button"
-      tabindex="0"
-      aria-describedby="product-usdz-help product-usdz-error"
-      (dragover)="onDragOverUsdz($event)"
-      (dragleave)="onDragLeaveUsdz()"
-      (drop)="onDropUsdz($event)"
-      (click)="!disabled() && usdzFileInput.click()"
-      (keydown.enter)="!disabled() && usdzFileInput.click()"
-      (keydown.space)="!disabled() && usdzFileInput.click(); $event.preventDefault()"
-    >
-      @if (usdzAsset()) {
-        <div class="flex flex-col items-center justify-center h-full">
-          <span class="material-symbols-outlined icon-xl text-ink mb-2">view_in_ar</span>
-          <p class="font-body font-medium text-ink type-body">
-            {{ 'seller.usdzUploaded' | translate }}
-          </p>
-          <p class="text-ink font-body mt-1 type-body">
-            {{ usdzAsset()!.metadata['originalName'] || 'iOS AR' }}
-          </p>
-        </div>
-        <div
-          class="absolute inset-0 scrim opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
-        >
-          <button
-            type="button"
-            (click)="removeUsdzModel(); $event.stopPropagation()"
-            [attr.aria-label]="'seller.removeUsdzModel' | translate"
-            [disabled]="disabled()"
-            class="bg-error text-canvas p-2 hover:bg-canvas hover:text-error transition-colors"
-          >
-            <span class="material-symbols-outlined">delete</span>
-          </button>
-        </div>
-      } @else {
-        <span class="material-symbols-outlined icon-xl text-ink mb-2">phone_iphone</span>
-        <p class="font-body font-medium text-ink text-center px-2 type-body">.USDZ</p>
-        <p class="font-body text-ink mt-1 type-body">
-          {{ 'seller.arOnIos' | translate }}
-        </p>
-      }
-
-      <div
-        class="absolute top-2 right-2 bg-ink text-canvas text-sm px-2 py-0.5 uppercase font-bold font-body"
-      >
-        iOS
-      </div>
-
-      <input
-        #usdzFileInput
-        type="file"
-        accept=".usdz"
-        class="hidden"
-        [disabled]="disabled()"
-        aria-describedby="product-usdz-help product-usdz-error"
-        (change)="onFileSelectUsdz($event)"
-      />
-    </div>
-
-    <p id="product-usdz-help" class="sr-only type-body">
-      {{ 'seller.usdzFilesUpTo50Mb' | translate }}
-    </p>
-    @if (usdzFileError()) {
-      <p
-        id="product-usdz-error"
-        class="font-medium text-error md:col-span-2 type-body"
-        role="alert"
-      >
-        {{ usdzFileError() | uiText }}
-      </p>
-    }
-  </div>
-
-  <p class="mt-4 text-center text-ink font-body type-body">
-    {{ 'seller.glbGltfOrUsdzMaximum50MbPerFile' | translate }}
-  </p>
+<div class="mb-6 flex items-center justify-between">
+  <h3 class="uppercase tracking-wider text-ink type-control">
+    {{ 'seller.3dModels' | translate }}
+  </h3>
+  <span class="material-symbols-outlined text-ink" aria-hidden="true">view_in_ar</span>
 </div>
+
+<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+  @for (picker of pickers; track picker.id) {
+    @let asset = picker.asset();
+    @let error = picker.error();
+    @let helpId = 'product-' + picker.id + '-help';
+    @let errorId = 'product-' + picker.id + '-error';
+    <div class="min-w-0">
+      <div
+        class="group relative aspect-video w-full rounded-panel border border-dashed bg-mist transition-all"
+        [class.border-ink]="picker.dragging()"
+        [class.border-line]="!picker.dragging()"
+        (dragover)="onDragOver(picker, $event)"
+        (dragleave)="picker.dragging.set(false)"
+        (drop)="onDrop(picker, $event)"
+      >
+        <button
+          #chooseFile
+          type="button"
+          class="flex h-full w-full cursor-pointer flex-col items-center justify-center rounded-panel px-2 disabled:cursor-not-allowed"
+          [disabled]="disabled()"
+          [attr.aria-describedby]="error ? helpId + ' ' + errorId : helpId"
+          (click)="fileInput.click()"
+        >
+          <span class="material-symbols-outlined icon-xl mb-2 text-ink" aria-hidden="true">
+            {{ asset ? picker.uploadedIcon : picker.emptyIcon }}
+          </span>
+          @if (asset) {
+            <span class="font-body font-medium text-ink type-body">
+              {{ picker.uploadedLabel | translate }}
+            </span>
+            <span class="mt-1 max-w-full truncate font-body text-ink type-body">
+              {{
+                asset.metadata['originalName'] ||
+                  (picker.id === 'glb'
+                    ? (asset.metadata['format'] ?? 'GLB').toString().toUpperCase()
+                    : 'iOS AR')
+              }}
+            </span>
+          } @else {
+            <span class="text-center font-body font-medium text-ink type-body">
+              {{ picker.extensions.join(' / ').toUpperCase() }}
+            </span>
+            <span class="mt-1 font-body text-ink type-body">{{ picker.label | translate }}</span>
+          }
+        </button>
+
+        @if (asset) {
+          <div
+            class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 scrim"
+          >
+            <button
+              type="button"
+              class="pointer-events-none bg-error p-2 text-canvas transition-colors group-hover:pointer-events-auto hover:bg-canvas hover:text-error focus:pointer-events-auto disabled:cursor-not-allowed"
+              [attr.aria-label]="picker.removeLabel | translate"
+              [disabled]="disabled()"
+              (click)="removeModel(picker); chooseFile.focus()"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+            </button>
+          </div>
+        }
+
+        <span
+          class="pointer-events-none absolute top-2 right-2 bg-ink px-2 py-0.5 font-body text-sm font-bold uppercase text-canvas"
+          aria-hidden="true"
+        >
+          {{ picker.id === 'glb' ? ('seller.website' | translate) : 'iOS' }}
+        </span>
+
+        <input
+          #fileInput
+          type="file"
+          class="hidden"
+          [accept]="picker.extensions.join(',')"
+          [disabled]="disabled()"
+          (change)="onFileSelect(picker, fileInput)"
+        />
+      </div>
+
+      <p [id]="helpId" class="sr-only type-body">{{ picker.help | translate }}</p>
+      @if (error) {
+        <p [id]="errorId" class="mt-2 font-medium text-error type-body" role="alert">
+          {{ error.key | translate: { file: error.file } }}
+        </p>
+      }
+    </div>
+  }
+</div>
+
+<p class="mt-4 text-center font-body text-ink type-body">
+  {{ 'seller.glbGltfOrUsdzMaximum50MbPerFile' | translate }}
+</p>

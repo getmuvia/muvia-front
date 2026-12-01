@@ -94,30 +94,11 @@
       }
     </ul>
     @if (result.totalPages > 1) {
-      <nav
-        class="mt-7 flex flex-wrap items-center justify-between gap-4"
-        [attr.aria-label]="'quotations.pagination' | translate"
-      >
-        <button
-          type="button"
-          (click)="goTo(result.page - 1)"
-          [disabled]="result.page <= 1"
-          class="min-h-11 cursor-pointer px-3 text-ink disabled:opacity-40 type-control"
-        >
-          {{ 'quotations.previous' | translate }}
-        </button>
-        <p class="text-ink type-caption">
-          {{ 'quotations.page' | translate: { page: result.page, total: result.totalPages } }}
-        </p>
-        <button
-          type="button"
-          (click)="goTo(result.page + 1)"
-          [disabled]="result.page >= result.totalPages"
-          class="min-h-11 cursor-pointer px-3 text-ink disabled:opacity-40 type-control"
-        >
-          {{ 'quotations.next' | translate }}
-        </button>
-      </nav>
+      <app-pagination
+        [currentPage]="result.page"
+        [totalPages]="result.totalPages"
+        (pageChange)="goTo($event)"
+      />
     }
   }
 </main>

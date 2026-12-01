@@ -1,10 +1,11 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
 import { Component, input } from '@angular/core';
-import { FormField, FieldTree } from '@angular/forms/signals';
+import { FormField, type FieldTree } from '@angular/forms/signals';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+import { injectFieldErrorMessages, isFieldInvalid } from '../../product-field-errors';
 
 @Component({
     selector: 'app-specifications-section',
-    imports: [TranslatePipe, UiTextPipe, FormField],
+    imports: [TranslatePipe, FormField],
     templateUrl: './specifications-section.html',
     styleUrl: './specifications-section.css',
 })
@@ -18,14 +19,6 @@ export class SpecificationsSection {
     readonly dimensionDepthField = input.required<FieldTree<number>>();
     readonly dimensionUnitField = input.required<FieldTree<string>>();
 
-    isFieldInvalid(field: FieldTree<unknown>): boolean {
-        const state = field();
-        return state.touched() && state.errors().length > 0;
-    }
-    
-    getFieldErrors(field: FieldTree<unknown>): { message: string }[] {
-        return field().errors().map(error => ({
-            message: error.message ?? 'Campo inválido'
-        }));
-    }
+    readonly isFieldInvalid = isFieldInvalid;
+    readonly getFieldErrors = injectFieldErrorMessages();
 }

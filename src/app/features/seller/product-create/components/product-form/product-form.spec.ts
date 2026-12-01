@@ -85,6 +85,26 @@ describe('ProductForm validation recovery', () => {
     expect(fixture.nativeElement.textContent).toContain('Revisa 4 secciones');
   });
 
+  it.each([
+    { section: 'basic', field: 'product-title', message: 'El título es requerido' },
+    { section: 'specifications', field: 'product-material', message: 'El material es requerido' },
+  ] as const)('shows $section errors when an invalid field loses focus', ({ section, field, message }) => {
+    component.openSection.set(section);
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const input = page.querySelector<HTMLInputElement>(`#${field}`)!;
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(page.querySelector(`#${field}-error`)).toBeNull();
+
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe(`${field}-error`);
+    expect(page.querySelector(`#${field}-error`)?.textContent).toContain(message);
+  });
+
   it('preselects NEW and updates the form when the seller chooses USED', () => {
     const select = fixture.nativeElement.querySelector('#product-condition') as HTMLSelectElement;
     expect(select.value).toBe(ProductCondition.NEW);
