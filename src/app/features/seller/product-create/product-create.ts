@@ -15,6 +15,7 @@ import { CreateProductDto, CreateProductAsset } from '@core/models/product/creat
 import { UpdateProductDto } from '@core/models/product/update-product.dto';
 import { toAppError } from '@core/models/errors/api-error.model';
 import { ProductForm } from './components';
+import type { Model3dFileSelection, Model3dSlot } from './components/model-3d-upload/model-3d-upload';
 import {
     DraftFileUploadError,
     DraftSubmissionCancelledError,
@@ -29,7 +30,8 @@ import {
     extract3dAsset,
     checkAssetsChanged,
     buildAssetsForUpdate,
-    combineAssets
+    combineAssets,
+    MAX_PRODUCT_IMAGES,
 } from './utils';
 
 interface ProductSubmission {
@@ -137,9 +139,12 @@ export class ProductCreate {
         this.formData.set(mapProductToFormData(product));
         this.keywords.set(product.keywords || []);
         this.originalAssets.set([...product.assets]);
-        this.imageAssets.set(extractImageAssets(product));
-        this.model3dGlbAsset.set(extract3dAsset(product, 'glb'));
-        this.model3dUsdzAsset.set(extract3dAsset(product, 'usdz'));
+        this.setAssets({
+            images: extractImageAssets(product),
+            glb: extract3dAsset(product, 'glb'),
+            usdz: extract3dAsset(product, 'usdz'),
+        });
+        this.draftFiles.retain(new Set());
     }
 
     retryProductLoad(): void {
@@ -175,31 +180,67 @@ export class ProductCreate {
     }
 
     onImagesChange(assets: CreateProductAsset[]): void {
-        if (this.isSubmitting()) return;
+        if (this.isSubmitting() || this.isDestroyed) return;
         this.imageAssets.set(assets);
-        this.draftFiles.retain(new Set(combineAssets(
-            assets, this.model3dGlbAsset(), this.model3dUsdzAsset(),
-        ).map(asset => asset.url)));
+        this.retainDraftPreviews();
     }
 
-    onGlbAssetChange(asset: CreateProductAsset | null): void {
-        if (this.isSubmitting()) return;
-        const previousUrl = this.model3dGlbAsset()?.url;
-        if (previousUrl && previousUrl !== asset?.url) this.draftFiles.remove(previousUrl);
-        this.model3dGlbAsset.set(asset);
-    }
+    onImageFilesSelected(files: readonly File[]): void {
+        if (this.isSubmitting() || this.isDestroyed) return;
 
-    onUsdzAssetChange(asset: CreateProductAsset | null): void {
-        if (this.isSubmitting()) return;
-        const previousUrl = this.model3dUsdzAsset()?.url;
-        if (previousUrl && previousUrl !== asset?.url) this.draftFiles.remove(previousUrl);
-        this.model3dUsdzAsset.set(asset);
-    }
+        const current = this.imageAssets();
+        const available = Math.max(0, MAX_PRODUCT_IMAGES - current.length);
+        const selected = files.slice(0, available);
+        if (!selected.length) return;
 
-    onFileSelected(event: { url: string; file: File }): void {
-        if (this.isSubmitting()) return;
+        const needsPrimary = !current.some(asset => asset.isPrimary);
+        const added = selected.map((file, index): CreateProductAsset => ({
+            url: this.draftFiles.createPreview(file, 'image'),
+            type: 'image',
+            isPrimary: needsPrimary && index === 0,
+            metadata: { alt: file.name.replace(/\.[^/.]+$/, '') },
+        }));
+        this.imageAssets.set([...current, ...added]);
         this.submissionError.set(null);
-        this.draftFiles.register(event);
+    }
+
+    onModelFileSelected({ slot, file, extension }: Model3dFileSelection): void {
+        if (this.isSubmitting() || this.isDestroyed) return;
+
+        this.setModelAsset(slot, {
+            url: this.draftFiles.createPreview(file, 'model_3d'),
+            type: 'model_3d',
+            isPrimary: false,
+            metadata: {
+                format: extension.slice(1),
+                originalName: file.name,
+                scale: '1:1',
+                arPlacement: 'floor',
+            },
+        });
+        this.submissionError.set(null);
+    }
+
+    onModelRemoved(slot: Model3dSlot): void {
+        if (this.isSubmitting() || this.isDestroyed) return;
+        this.setModelAsset(slot, null);
+    }
+
+    private setModelAsset(slot: Model3dSlot, asset: CreateProductAsset | null): void {
+        const target = slot === 'glb' ? this.model3dGlbAsset : this.model3dUsdzAsset;
+        target.set(asset);
+        this.retainDraftPreviews();
+    }
+
+    private retainDraftPreviews(): void {
+        const assets = combineAssets(this.imageAssets(), this.model3dGlbAsset(), this.model3dUsdzAsset());
+        this.draftFiles.retain(new Set(assets.map(asset => asset.url)));
+    }
+
+    private setAssets(assets: ProductDraftAssets): void {
+        this.imageAssets.set(assets.images);
+        this.model3dGlbAsset.set(assets.glb);
+        this.model3dUsdzAsset.set(assets.usdz);
     }
 
     async onFormSubmit(formValue: ProductFormData): Promise<void> {
@@ -211,7 +252,10 @@ export class ProductCreate {
         this.submissionError.set(null);
 
         try {
-            await this.draftFiles.save(submission.assets, assets => this.persistProduct(submission, assets));
+            await this.draftFiles.save(submission.assets, async assets => {
+                await this.persistProduct(submission, assets);
+                if (this.isCurrentEditor(version)) this.setAssets(assets);
+            });
             if (!this.isCurrentEditor(version)) return;
             await this.router.navigate(['/seller/profile']);
         } catch (error) {
@@ -227,7 +271,6 @@ export class ProductCreate {
     async onCancel(): Promise<void> {
         if (this.isSubmitting()) return;
 
-        this.draftFiles.reset();
         await this.router.navigate(['/seller/profile']);
     }
 
@@ -242,9 +285,7 @@ export class ProductCreate {
         this.formData.set(null);
         this.keywords.set([]);
         this.originalAssets.set([]);
-        this.imageAssets.set([]);
-        this.model3dGlbAsset.set(null);
-        this.model3dUsdzAsset.set(null);
+        this.setAssets({ images: [], glb: null, usdz: null });
         this.submissionError.set(null);
     }
 

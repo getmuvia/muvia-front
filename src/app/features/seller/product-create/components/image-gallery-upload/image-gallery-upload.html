@@ -131,7 +131,7 @@
     class="hidden"
     [disabled]="disabled()"
     aria-describedby="product-image-upload-help product-image-upload-errors"
-    (change)="onFileSelect($event)"
+    (change)="onFileSelect(fileInput)"
   />
 
   <p id="product-image-upload-help" class="text-ink mt-4 text-center font-body type-body">

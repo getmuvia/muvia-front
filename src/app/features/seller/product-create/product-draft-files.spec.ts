@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
+import type { Mock } from 'vitest';
 
 import { CreateProductAsset } from '@core/models/product/create-product.dto';
 import { ImageOptimizerService } from '@core/services/image-optimizer/image-optimizer.service';
@@ -17,6 +18,8 @@ describe('ProductDraftFiles', () => {
     let uploadFile: ReturnType<typeof vi.fn>;
     let deleteFile: ReturnType<typeof vi.fn>;
     let compressImage: ReturnType<typeof vi.fn>;
+    let createObjectURL: Mock<typeof URL.createObjectURL>;
+    let revokeObjectURL: Mock<typeof URL.revokeObjectURL>;
     let logger: { error: ReturnType<typeof vi.fn>; warn: ReturnType<typeof vi.fn> };
     const uploaded: UploadResponse = { key: 'products/seller/image.webp', url: 'https://storage.example/image.webp' };
     const localFile = new File(['image'], 'image.webp', { type: 'image/webp' });
@@ -26,7 +29,13 @@ describe('ProductDraftFiles', () => {
         deleteFile = vi.fn().mockReturnValue(of(undefined));
         compressImage = vi.fn((file: File) => Promise.resolve(file));
         logger = { error: vi.fn(), warn: vi.fn() };
-        Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+        let nextUrl = 0;
+        createObjectURL = vi.fn<typeof URL.createObjectURL>(() => `blob:preview-${++nextUrl}`);
+        revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>();
+        vi.stubGlobal('URL', class extends URL {
+            static override createObjectURL = createObjectURL;
+            static override revokeObjectURL = revokeObjectURL;
+        });
         TestBed.configureTestingModule({
             providers: [
                 ProductDraftFiles,
@@ -36,6 +45,11 @@ describe('ProductDraftFiles', () => {
             ],
         });
         draft = TestBed.inject(ProductDraftFiles);
+    });
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.unstubAllGlobals();
     });
 
     it('preserves existing remote assets without uploading or deleting them', async () => {
@@ -48,19 +62,35 @@ describe('ProductDraftFiles', () => {
         expect(persist).toHaveBeenCalledWith(assets);
         expect(uploadFile).not.toHaveBeenCalled();
         expect(deleteFile).not.toHaveBeenCalled();
+        expect(createObjectURL).not.toHaveBeenCalled();
+        expect(revokeObjectURL).not.toHaveBeenCalled();
+    });
+
+    it('keeps a preview alive while retained and revokes each preview once', () => {
+        const first = draft.createPreview(localFile, 'image');
+        const second = draft.createPreview(localFile, 'image');
+        expect(createObjectURL).toHaveBeenNthCalledWith(1, localFile);
+        expect(createObjectURL).toHaveBeenNthCalledWith(2, localFile);
+        expect(first).not.toBe(second);
+        expect(revokeObjectURL).not.toHaveBeenCalled();
+
+        draft.retain(new Set([second]));
+        draft.retain(new Set([second]));
+        expect(revokeObjectURL.mock.calls).toEqual([[first]]);
+        expect(draft.pendingCount()).toBe(1);
+
+        draft.reset();
+        expect(revokeObjectURL.mock.calls).toEqual([[first], [second]]);
     });
 
     it('resolves images and both model formats using their upload purposes', async () => {
-        const assets: ProductDraftAssets = {
-            images: images('blob:image').images,
-            glb: model('blob:glb', 'glb'),
-            usdz: model('blob:usdz', 'usdz'),
-        };
         const glb = new File(['glb'], 'model.glb', { type: 'model/gltf-binary' });
         const usdz = new File(['usdz'], 'model.usdz', { type: 'model/vnd.usdz+zip' });
-        draft.register({ url: 'blob:image', file: localFile });
-        draft.register({ url: 'blob:glb', file: glb });
-        draft.register({ url: 'blob:usdz', file: usdz });
+        const assets: ProductDraftAssets = {
+            images: images(draft.createPreview(localFile, 'image')).images,
+            glb: model(draft.createPreview(glb, 'model_3d'), 'glb'),
+            usdz: model(draft.createPreview(usdz, 'model_3d'), 'usdz'),
+        };
         uploadFile.mockImplementation((file: File) => of({ key: file.name, url: `https://storage.example/${file.name}` }));
         const persist = vi.fn().mockResolvedValue(undefined);
 
@@ -78,16 +108,18 @@ describe('ProductDraftFiles', () => {
             usdz: { ...assets.usdz, url: 'https://storage.example/model.usdz' },
         });
         expect(draft.pendingCount()).toBe(0);
-        expect(URL.revokeObjectURL).toHaveBeenCalledTimes(3);
+        expect(revokeObjectURL.mock.calls).toEqual([
+            [assets.images[0].url],
+            [assets.glb?.url],
+            [assets.usdz?.url],
+        ]);
         expect(deleteFile).not.toHaveBeenCalled();
     });
 
     it('rolls back an earlier upload when a later file fails and keeps local files for retry', async () => {
         const failure = new Error('Storage unavailable');
         const second = new File(['image'], 'second.webp', { type: 'image/webp' });
-        draft.register({ url: 'blob:first', file: localFile });
-        draft.register({ url: 'blob:second', file: second });
-        const assets = images('blob:first', 'blob:second');
+        const assets = images(draft.createPreview(localFile, 'image'), draft.createPreview(second, 'image'));
         uploadFile.mockReturnValueOnce(of(uploaded)).mockReturnValueOnce(throwError(() => failure));
         const persist = vi.fn().mockResolvedValue(undefined);
 
@@ -98,7 +130,7 @@ describe('ProductDraftFiles', () => {
         expect(persist).not.toHaveBeenCalled();
         expect(deleteFile).toHaveBeenCalledWith(uploaded.key);
         expect(draft.pendingCount()).toBe(2);
-        expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+        expect(revokeObjectURL).not.toHaveBeenCalled();
         await draft.save(assets, persist);
         expect(uploadFile).toHaveBeenCalledTimes(4);
         expect(draft.pendingCount()).toBe(0);
@@ -106,9 +138,9 @@ describe('ProductDraftFiles', () => {
 
     it('uses the original image if compression fails', async () => {
         compressImage.mockRejectedValue(new Error('Worker failed'));
-        draft.register({ url: 'blob:image', file: localFile });
+        const url = draft.createPreview(localFile, 'image');
 
-        await draft.save(images('blob:image'), vi.fn().mockResolvedValue(undefined));
+        await draft.save(images(url), vi.fn().mockResolvedValue(undefined));
 
         expect(uploadFile).toHaveBeenCalledWith(localFile, 'product_image', 'local');
         expect(logger.warn).toHaveBeenCalledOnce();
@@ -117,35 +149,35 @@ describe('ProductDraftFiles', () => {
     it('invalidates pending compression on reset without uploading files from the old product', async () => {
         const compression = deferred<File>();
         compressImage.mockReturnValue(compression.promise);
-        draft.register({ url: 'blob:old', file: localFile });
+        const oldUrl = draft.createPreview(localFile, 'image');
         const persist = vi.fn();
-        const submission = draft.save(images('blob:old'), persist);
+        const submission = draft.save(images(oldUrl), persist);
         const cancelled = expect(submission).rejects.toBeInstanceOf(DraftSubmissionCancelledError);
 
         draft.reset();
         compressImage.mockResolvedValue(localFile);
-        draft.register({ url: 'blob:new', file: localFile });
+        const newUrl = draft.createPreview(localFile, 'image');
         compression.resolve(localFile);
         await cancelled;
 
         expect(uploadFile).not.toHaveBeenCalled();
         expect(persist).not.toHaveBeenCalled();
         expect(draft.pendingCount()).toBe(1);
-        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:old');
-        expect(URL.revokeObjectURL).not.toHaveBeenCalledWith('blob:new');
+        expect(revokeObjectURL).toHaveBeenCalledWith(oldUrl);
+        expect(revokeObjectURL).not.toHaveBeenCalledWith(newUrl);
     });
 
     it('cleans a late upload after reset without changing the new product session', async () => {
         const upload = new Subject<UploadResponse>();
         uploadFile.mockReturnValue(upload);
-        draft.register({ url: 'blob:old', file: localFile });
+        const oldUrl = draft.createPreview(localFile, 'image');
         const persist = vi.fn();
-        const submission = draft.save(images('blob:old'), persist);
+        const submission = draft.save(images(oldUrl), persist);
         const cancelled = expect(submission).rejects.toBeInstanceOf(DraftSubmissionCancelledError);
         await vi.waitFor(() => expect(uploadFile).toHaveBeenCalledOnce());
 
         draft.reset();
-        draft.register({ url: 'blob:new', file: localFile });
+        draft.createPreview(localFile, 'image');
         upload.next(uploaded);
         upload.complete();
         await cancelled;
@@ -158,14 +190,14 @@ describe('ProductDraftFiles', () => {
 
     it('waits for persistence before cleaning uploads from a discarded session', async () => {
         const persistence = deferred<void>();
-        draft.register({ url: 'blob:old', file: localFile });
+        const oldUrl = draft.createPreview(localFile, 'image');
         const persist = vi.fn().mockReturnValue(persistence.promise);
-        const submission = draft.save(images('blob:old'), persist);
+        const submission = draft.save(images(oldUrl), persist);
         const failed = expect(submission).rejects.toThrow('Save failed');
         await vi.waitFor(() => expect(persist).toHaveBeenCalledOnce());
 
         draft.reset();
-        draft.register({ url: 'blob:new', file: localFile });
+        draft.createPreview(localFile, 'image');
         expect(deleteFile).not.toHaveBeenCalled();
         persistence.reject(new Error('Save failed'));
         await failed;
@@ -177,9 +209,9 @@ describe('ProductDraftFiles', () => {
     it('cleans a late upload when the editor is destroyed', async () => {
         const upload = new Subject<UploadResponse>();
         uploadFile.mockReturnValue(upload);
-        draft.register({ url: 'blob:destroyed', file: localFile });
+        const url = draft.createPreview(localFile, 'image');
         const persist = vi.fn();
-        const submission = draft.save(images('blob:destroyed'), persist);
+        const submission = draft.save(images(url), persist);
         const cancelled = expect(submission).rejects.toBeInstanceOf(DraftSubmissionCancelledError);
         await vi.waitFor(() => expect(uploadFile).toHaveBeenCalledOnce());
 
@@ -190,17 +222,17 @@ describe('ProductDraftFiles', () => {
 
         expect(persist).not.toHaveBeenCalled();
         expect(deleteFile).toHaveBeenCalledWith(uploaded.key);
-        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:destroyed');
+        expect(revokeObjectURL.mock.calls).toEqual([[url]]);
     });
 
     it('preserves the upload error when rollback deletion fails and retries with the retained upload', async () => {
         const saveError = new Error('Save failed');
         deleteFile.mockReturnValue(throwError(() => new Error('Deletion failed')));
-        draft.register({ url: 'blob:image', file: localFile });
+        const url = draft.createPreview(localFile, 'image');
 
-        await expect(draft.save(images('blob:image'), vi.fn().mockRejectedValue(saveError))).rejects.toBe(saveError);
+        await expect(draft.save(images(url), vi.fn().mockRejectedValue(saveError))).rejects.toBe(saveError);
         expect(logger.error).toHaveBeenCalledOnce();
-        await draft.save(images('blob:image'), vi.fn().mockResolvedValue(undefined));
+        await draft.save(images(url), vi.fn().mockResolvedValue(undefined));
 
         expect(uploadFile).toHaveBeenCalledOnce();
         expect(draft.pendingCount()).toBe(0);
@@ -209,9 +241,9 @@ describe('ProductDraftFiles', () => {
     it('does not upload an image removed while it is being prepared', async () => {
         const compression = deferred<File>();
         compressImage.mockReturnValue(compression.promise);
-        draft.register({ url: 'blob:removed', file: localFile });
+        const url = draft.createPreview(localFile, 'image');
         const persist = vi.fn();
-        const submission = draft.save(images('blob:removed'), persist);
+        const submission = draft.save(images(url), persist);
         const cancelled = expect(submission).rejects.toBeInstanceOf(DraftSubmissionCancelledError);
 
         draft.retain(new Set());
@@ -226,9 +258,9 @@ describe('ProductDraftFiles', () => {
     it('identifies the file and original cause when an upload fails', async () => {
         const cause = new Error('Upload failed');
         uploadFile.mockReturnValue(throwError(() => cause));
-        draft.register({ url: 'blob:image', file: localFile });
+        const url = draft.createPreview(localFile, 'image');
 
-        await expect(draft.save(images('blob:image'), vi.fn())).rejects.toBeInstanceOf(DraftFileUploadError);
+        await expect(draft.save(images(url), vi.fn())).rejects.toBeInstanceOf(DraftFileUploadError);
         expect(deleteFile).not.toHaveBeenCalled();
     });
 });

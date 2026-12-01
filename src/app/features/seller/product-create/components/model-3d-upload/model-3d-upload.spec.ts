@@ -9,14 +9,8 @@ describe('Model3dUpload', () => {
   let component: Model3dUpload;
   let fixture: ComponentFixture<Model3dUpload>;
   let page: HTMLElement;
-  const createObjectURL = vi.fn(() => 'blob:local-model');
 
   beforeEach(() => {
-    createObjectURL.mockClear();
-    vi.stubGlobal('URL', class extends URL {
-      static override createObjectURL = createObjectURL;
-    });
-
     TestBed.configureTestingModule({ imports: [Model3dUpload] });
     fixture = TestBed.createComponent(Model3dUpload);
     component = fixture.componentInstance;
@@ -24,45 +18,30 @@ describe('Model3dUpload', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => vi.unstubAllGlobals());
-
   it.each([
-    { name: 'desk.GLB', accept: WEB_FORMATS, format: 'glb' },
-    { name: 'desk.gltf', accept: WEB_FORMATS, format: 'gltf' },
-    { name: 'desk.USDZ', accept: IOS_FORMATS, format: 'usdz' },
-  ])('emits only the matching selection for $name', ({ name, accept, format }) => {
-    const glbSelection = vi.fn();
-    const usdzSelection = vi.fn();
-    component.glbFileSelected.subscribe(glbSelection);
-    component.usdzFileSelected.subscribe(usdzSelection);
+    { name: 'desk.GLB', accept: WEB_FORMATS, slot: 'glb', extension: '.glb' },
+    { name: 'desk.gltf', accept: WEB_FORMATS, slot: 'glb', extension: '.gltf' },
+    { name: 'desk.USDZ', accept: IOS_FORMATS, slot: 'usdz', extension: '.usdz' },
+  ])('emits the validated file and format for $name', ({ name, accept, slot, extension }) => {
+    const selected = vi.fn();
+    component.fileSelected.subscribe(selected);
     const file = new File(['model'], name);
 
     pickFile(accept, file);
 
-    const isUsdz = format === 'usdz';
-    const selected = isUsdz ? usdzSelection : glbSelection;
-    const other = isUsdz ? glbSelection : usdzSelection;
-    const asset = isUsdz ? component.usdzAsset() : component.glbAsset();
-    expect(selected).toHaveBeenCalledWith({ url: 'blob:local-model', file });
-    expect(other).not.toHaveBeenCalled();
-    expect(asset?.metadata).toEqual({
-      format,
-      originalName: name,
-      scale: '1:1',
-      arPlacement: 'floor',
-    });
+    expect(selected).toHaveBeenCalledExactlyOnceWith({ slot, extension, file });
   });
 
   it.each([
     { name: 'desk.usdz', accept: WEB_FORMATS, message: 'GLB o GLTF' },
     { name: 'desk.glb', accept: IOS_FORMATS, message: 'USDZ' },
   ])('rejects $name in the $accept picker', ({ name, accept, message }) => {
+    const selected = vi.fn();
+    component.fileSelected.subscribe(selected);
     pickFile(accept, new File(['model'], name));
     fixture.detectChanges();
 
-    expect(component.glbAsset()).toBeNull();
-    expect(component.usdzAsset()).toBeNull();
-    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(selected).not.toHaveBeenCalled();
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(name);
     expect(page.querySelector('[role="alert"]')?.textContent).toContain(message);
   });
@@ -74,7 +53,10 @@ describe('Model3dUpload', () => {
       isPrimary: false,
       metadata: { format: 'usdz' },
     };
-    component.usdzAsset.set(existing);
+    fixture.componentRef.setInput('usdzAsset', existing);
+    fixture.detectChanges();
+    const selected = vi.fn();
+    component.fileSelected.subscribe(selected);
     const file = new File(['content'], 'room.usdz');
     Object.defineProperty(file, 'size', { value: 50 * 1024 * 1024 + 1 });
 
@@ -82,12 +64,17 @@ describe('Model3dUpload', () => {
     fixture.detectChanges();
 
     expect(component.usdzAsset()).toEqual(existing);
+    expect(selected).not.toHaveBeenCalled();
     expect(page.querySelector('#product-usdz-error')?.textContent).toContain(file.name);
     expect(page.querySelector('#product-usdz-error')?.textContent).toContain('50 MB');
   });
 
   it('validates dropped files and removes a model independently of the file input', () => {
     const file = new File(['model'], 'desk.glb');
+    const selected = vi.fn();
+    const removed = vi.fn();
+    component.fileSelected.subscribe(selected);
+    component.modelRemoved.subscribe(removed);
     const input = page.querySelector<HTMLInputElement>('input[accept=".glb,.gltf"]')!;
     const chooseFile = vi.spyOn(input, 'click');
     const drop = new Event('drop', { bubbles: true, cancelable: true });
@@ -96,11 +83,18 @@ describe('Model3dUpload', () => {
     fixture.detectChanges();
 
     expect(drop.defaultPrevented).toBe(true);
-    expect(component.glbAsset()?.metadata['originalName']).toBe(file.name);
+    expect(selected).toHaveBeenCalledExactlyOnceWith({ slot: 'glb', extension: '.glb', file });
+    fixture.componentRef.setInput('glbAsset', {
+      url: 'https://storage.example/desk.glb',
+      type: 'model_3d',
+      isPrimary: false,
+      metadata: { originalName: file.name, format: 'glb' },
+    });
+    fixture.detectChanges();
     const remove = page.querySelector<HTMLButtonElement>('button[aria-label="Eliminar modelo GLB o GLTF"]')!;
     remove.click();
 
-    expect(component.glbAsset()).toBeNull();
+    expect(removed).toHaveBeenCalledExactlyOnceWith('glb');
     expect(chooseFile).not.toHaveBeenCalled();
   });
 

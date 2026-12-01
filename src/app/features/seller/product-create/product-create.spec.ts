@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
+import type { Mock } from 'vitest';
 
 import { AuthService } from '@core/auth/services/auth';
 import type { AppError } from '@core/models/errors/api-error.model';
@@ -26,6 +27,8 @@ describe('ProductCreate', () => {
   let createProduct: ReturnType<typeof vi.fn>;
   let updateProduct: ReturnType<typeof vi.fn>;
   let compressImage: ReturnType<typeof vi.fn>;
+  let createObjectURL: Mock<typeof URL.createObjectURL>;
+  let revokeObjectURL: Mock<typeof URL.revokeObjectURL>;
   let draftFiles: ProductDraftFiles;
   let loadProduct: ReturnType<typeof vi.fn>;
   let selectedProduct: WritableSignal<Product | null>;
@@ -81,9 +84,12 @@ describe('ProductCreate', () => {
       productError.set(null);
     });
 
-    Object.defineProperty(URL, 'revokeObjectURL', {
-      configurable: true,
-      value: vi.fn(),
+    let nextUrl = 0;
+    createObjectURL = vi.fn<typeof URL.createObjectURL>(() => `blob:preview-${++nextUrl}`);
+    revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>();
+    vi.stubGlobal('URL', class extends URL {
+      static override createObjectURL = createObjectURL;
+      static override revokeObjectURL = revokeObjectURL;
     });
 
     await TestBed.configureTestingModule({
@@ -143,6 +149,11 @@ describe('ProductCreate', () => {
     draftFiles = fixture.debugElement.injector.get(ProductDraftFiles);
     fixture.detectChanges();
     await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
   });
 
   it('shows a loading state instead of an empty edit form', () => {
@@ -249,23 +260,16 @@ describe('ProductCreate', () => {
   });
 
   it('removes uploaded files and preserves the local form assets after persistence fails', async () => {
-    const localUrl = 'blob:local-silla';
-    const file = new File(['image'], 'silla.webp', { type: 'image/webp' });
-    component.imageAssets.set([
-      {
-        url: localUrl,
-        type: 'image',
-        isPrimary: true,
-        metadata: { alt: 'Silla' },
-      },
-    ]);
-    await component.onFileSelected({ url: localUrl, file });
+    const file = image('silla.webp');
+    component.onImageFilesSelected([file]);
+    const localUrl = component.imageAssets()[0].url;
 
     await component.onFormSubmit(validForm);
 
     expect(uploadFile).toHaveBeenCalledWith(file, 'product_image', 'local');
     expect(deleteFile).toHaveBeenCalledWith('products/seller-id/silla.webp');
     expect(component.imageAssets()[0]?.url).toBe(localUrl);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
     expect(draftFiles.pendingCount()).toBe(1);
     expect(component.submissionError()).toContain('Tus datos siguen guardados en el formulario.');
     expect(component.isSubmitting()).toBe(false);
@@ -280,10 +284,11 @@ describe('ProductCreate', () => {
     );
     const file = new File(['original'], 'silla.png', { type: 'image/png' });
     const optimized = new File(['optimized'], 'silla.webp', { type: 'image/webp' });
-    component.imageAssets.set([imageAsset('blob:compressing')]);
-    component.onFileSelected({ url: 'blob:compressing', file });
+    component.onImageFilesSelected([file]);
 
     const submission = component.onFormSubmit(validForm);
+    component.onImageFilesSelected([image('discarded.webp')]);
+    expect(createObjectURL).toHaveBeenCalledOnce();
     expect(uploadFile).not.toHaveBeenCalled();
     expect(createProduct).not.toHaveBeenCalled();
     finishCompression(optimized);
@@ -304,8 +309,8 @@ describe('ProductCreate', () => {
     const keywords = ['silla'];
     const metadata = { alt: 'Side view of the chair', width: 800, height: 600 };
     component.keywords.set(keywords);
-    component.imageAssets.set([{ ...imageAsset('blob:snapshot'), metadata }]);
-    component.onFileSelected({ url: 'blob:snapshot', file });
+    component.onImageFilesSelected([file]);
+    component.imageAssets.update(([asset]) => [{ ...asset, metadata }]);
 
     const submission = component.onFormSubmit(form);
     form.title = 'Changed during preparation';
@@ -328,8 +333,8 @@ describe('ProductCreate', () => {
     fixture.componentRef.setInput('id', 'first-id');
     fixture.detectChanges();
     const file = new File(['image'], 'draft.webp', { type: 'image/webp' });
-    component.imageAssets.set([imageAsset('blob:first-draft')]);
-    component.onFileSelected({ url: 'blob:first-draft', file });
+    component.onImageFilesSelected([file]);
+    const firstUrl = component.imageAssets()[0].url;
     expect(component.hasAssetsChanged()).toBe(true);
 
     fixture.componentRef.setInput('id', 'second-id');
@@ -338,18 +343,14 @@ describe('ProductCreate', () => {
 
     expect(draftFiles.pendingCount()).toBe(0);
     expect(component.hasAssetsChanged()).toBe(false);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:first-draft');
+    expect(revokeObjectURL).toHaveBeenCalledWith(firstUrl);
   });
 
   it('does not redirect or delete committed files after the route changes during persistence', async () => {
     const persistence = new Subject<Product>();
     createProduct.mockReturnValue(persistence);
     const navigate = TestBed.inject(Router).navigate;
-    component.imageAssets.set([imageAsset('blob:saving')]);
-    component.onFileSelected({
-      url: 'blob:saving',
-      file: new File(['image'], 'silla.webp', { type: 'image/webp' }),
-    });
+    component.onImageFilesSelected([image('silla.webp')]);
     const submission = component.onFormSubmit(validForm);
     await vi.waitFor(() => expect(createProduct).toHaveBeenCalledOnce());
 
@@ -379,12 +380,8 @@ describe('ProductCreate', () => {
     component.originalAssets.set([existing]);
     component.imageAssets.set([
       { ...existing, type: 'image', isPrimary: false },
-      imageAsset('blob:new-image'),
     ]);
-    component.onFileSelected({
-      url: 'blob:new-image',
-      file: new File(['image'], 'silla.webp', { type: 'image/webp' }),
-    });
+    component.onImageFilesSelected([image('silla.webp')]);
 
     await component.onFormSubmit(validForm);
     fixture.destroy();
@@ -408,6 +405,94 @@ describe('ProductCreate', () => {
     expect(deleteFile).not.toHaveBeenCalled();
   });
 
+  it('keeps gallery previews across panel changes and releases removed and discarded images', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const mediaToggle = page.querySelector<HTMLButtonElement>('button[aria-controls="product-media-panel"]')!;
+    mediaToggle.click();
+    fixture.detectChanges();
+
+    const front = image('front.webp');
+    const side = image('side.webp');
+    selectFiles(page, 'app-image-gallery-upload input', front, side);
+    fixture.detectChanges();
+    const [first, second] = component.imageAssets();
+    expect(first).toMatchObject({ isPrimary: true, metadata: { alt: 'front' } });
+    expect(second).toMatchObject({ isPrimary: false, metadata: { alt: 'side' } });
+    expect(createObjectURL.mock.calls).toEqual([[front], [side]]);
+
+    mediaToggle.click();
+    fixture.detectChanges();
+    mediaToggle.click();
+    fixture.detectChanges();
+    expect(page.querySelector('app-image-gallery-upload img')?.getAttribute('src')).toBe(first.url);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="Eliminar imagen principal"]')!.click();
+    fixture.detectChanges();
+    expect(component.imageAssets()).toEqual([{ ...second, isPrimary: true }]);
+    expect(page.querySelector('app-image-gallery-upload img')?.getAttribute('src')).toBe(second.url);
+    expect(revokeObjectURL.mock.calls).toEqual([[first.url]]);
+
+    fixture.destroy();
+    expect(revokeObjectURL.mock.calls).toEqual([[first.url], [second.url]]);
+  });
+
+  it('releases the replaced or removed model preview independently per format', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLButtonElement>('button[aria-controls="product-media-panel"]')!.click();
+    fixture.detectChanges();
+
+    const webPicker = 'input[accept=".glb,.gltf"]';
+    const iosPicker = 'input[accept=".usdz"]';
+    selectFiles(page, webPicker, new File(['model'], 'chair.GLB'));
+    selectFiles(page, iosPicker, new File(['model'], 'chair.usdz'));
+    fixture.detectChanges();
+    const glb = component.model3dGlbAsset()!;
+    const usdz = component.model3dUsdzAsset()!;
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    selectFiles(page, webPicker, new File(['model'], 'chair.gltf'));
+    fixture.detectChanges();
+    const replacement = component.model3dGlbAsset()!;
+    expect(replacement.metadata['format']).toBe('gltf');
+    expect(component.model3dUsdzAsset()).toBe(usdz);
+    expect(revokeObjectURL.mock.calls).toEqual([[glb.url]]);
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="Eliminar modelo USDZ"]')!.click();
+    fixture.detectChanges();
+    expect(component.model3dUsdzAsset()).toBeNull();
+    expect(revokeObjectURL.mock.calls).toEqual([[glb.url], [usdz.url]]);
+
+    fixture.destroy();
+    expect(revokeObjectURL.mock.calls).toEqual([[glb.url], [usdz.url], [replacement.url]]);
+  });
+
+  it('keeps previews when leaving the editor is cancelled', async () => {
+    vi.mocked(TestBed.inject(Router).navigate).mockResolvedValueOnce(false);
+    component.onImageFilesSelected([image('silla.webp')]);
+    const url = component.imageAssets()[0].url;
+
+    await component.onCancel();
+
+    expect(component.imageAssets()[0].url).toBe(url);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    fixture.destroy();
+    expect(revokeObjectURL.mock.calls).toEqual([[url]]);
+  });
+
+  it('shows the stored image after a successful save if the editor stays open', async () => {
+    createProduct.mockReturnValue(of({}));
+    vi.mocked(TestBed.inject(Router).navigate).mockResolvedValueOnce(false);
+    component.onImageFilesSelected([image('silla.webp')]);
+    const preview = component.imageAssets()[0].url;
+
+    await component.onFormSubmit(validForm);
+
+    expect(component.imageAssets()[0].url).toBe('https://storage.example/silla.webp');
+    expect(revokeObjectURL.mock.calls).toEqual([[preview]]);
+    expect(draftFiles.pendingCount()).toBe(0);
+  });
+
   it('preserves the localized product limit error after the persistence refactor', async () => {
     createProduct.mockReturnValue(
       throwError(
@@ -426,6 +511,12 @@ describe('ProductCreate', () => {
   });
 });
 
-function imageAsset(url: string) {
-  return { url, type: 'image' as const, isPrimary: true, metadata: {} };
+function image(name: string): File {
+  return new File(['image'], name, { type: 'image/webp' });
+}
+
+function selectFiles(page: HTMLElement, selector: string, ...files: File[]): void {
+  const input = page.querySelector<HTMLInputElement>(selector)!;
+  Object.defineProperty(input, 'files', { configurable: true, value: files });
+  input.dispatchEvent(new Event('change', { bubbles: true }));
 }
