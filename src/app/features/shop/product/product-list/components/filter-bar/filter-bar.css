@@ -23,8 +23,10 @@
     border-color 150ms ease,
     box-shadow 150ms ease;
 }
-.catalog-search:hover {
-  border-color: var(--color-line);
+@media (hover: hover) {
+  .catalog-search:hover {
+    border-color: var(--color-link);
+  }
 }
 .catalog-search:focus-within {
   border-color: var(--color-ink);

@@ -93,6 +93,7 @@
   "seller.progress": "Progreso",
   "seller.removeGlbOrGltfModel": "Eliminar modelo GLB o GLTF",
   "seller.removeImage": "Eliminar {image}",
+  "seller.removeKeyword": "Eliminar palabra clave {keyword}",
   "seller.removeMainImage": "Eliminar imagen principal",
   "seller.removeSocialLink": "Eliminar enlace social {index}",
   "seller.removeUsdzModel": "Eliminar modelo USDZ",

@@ -1,1 +1,24 @@
-/* Shared pagination styles */
+.pagination-button {
+  border-color: transparent;
+  cursor: pointer;
+}
+
+.pagination-button[aria-current='page'] {
+  background-color: var(--color-ink);
+  color: var(--color-canvas);
+  font-weight: var(--font-weight-bold);
+  cursor: default;
+}
+
+.pagination-button:disabled {
+  border-color: currentColor;
+  background-color: transparent;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .pagination-button:enabled:not([aria-current='page']):hover {
+    border-color: var(--color-link);
+    background-color: var(--color-paper);
+  }
+}

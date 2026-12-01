@@ -36,7 +36,7 @@
           />
         } @else {
           <span
-            class="material-symbols-outlined icon-2xl text-ink group-hover:text-ink mb-2"
+            class="material-symbols-outlined icon-2xl text-ink group-hover:text-link transition-colors mb-2"
           >
             add_photo_alternate
           </span>
@@ -112,7 +112,7 @@
     @for (i of emptySlots(); track i) {
       <button
         type="button"
-        class="aspect-square bg-paper flex items-center justify-center rounded-panel border border-line cursor-pointer hover:bg-paper transition-colors disabled:cursor-not-allowed"
+        class="aspect-square bg-paper flex items-center justify-center rounded-panel border border-line cursor-pointer enabled:hover:border-link transition-colors disabled:cursor-not-allowed"
         [attr.aria-label]="'seller.addImages' | translate"
         [disabled]="disabled()"
         aria-describedby="product-image-upload-help product-image-upload-errors"

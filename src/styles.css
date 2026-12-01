@@ -257,8 +257,10 @@
       box-shadow 150ms ease;
   }
 
-  .muvia-select-field:hover {
-    border-color: var(--color-line);
+  @media (hover: hover) {
+    .muvia-select-field:hover {
+      border-color: var(--color-link);
+    }
   }
 
   .muvia-select-field:focus-within {

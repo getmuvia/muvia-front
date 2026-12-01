@@ -105,6 +105,27 @@ describe('ProductForm validation recovery', () => {
     expect(page.querySelector(`#${field}-error`)?.textContent).toContain(message);
   });
 
+  it('labels the keyword removal control in both languages and removes the selected keyword', () => {
+    fixture.componentRef.setInput('keywords', ['madera', 'roble']);
+    component.openSection.set('keywords');
+    const i18n = TestBed.inject(I18nService);
+    i18n.selectLanguage('es');
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const remove = page.querySelector<HTMLButtonElement>('button[aria-label="Eliminar palabra clave madera"]')!;
+    expect(remove).not.toBeNull();
+
+    i18n.selectLanguage('en');
+    fixture.detectChanges();
+    expect(remove.getAttribute('aria-label')).toBe('Remove keyword madera');
+
+    const change = vi.fn();
+    component.keywordsChange.subscribe(change);
+    remove.click();
+    expect(change).toHaveBeenCalledExactlyOnceWith(['roble']);
+  });
+
   it('preselects NEW and updates the form when the seller chooses USED', () => {
     const select = fixture.nativeElement.querySelector('#product-condition') as HTMLSelectElement;
     expect(select.value).toBe(ProductCondition.NEW);

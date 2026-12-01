@@ -13,9 +13,10 @@
         <button
           type="button"
           (click)="removeKeyword(keyword)"
-          class="hover:text-ink transition-colors"
+          [attr.aria-label]="'seller.removeKeyword' | translate: { keyword: keyword }"
+          class="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-control text-canvas transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-canvas focus-visible:outline-offset-0"
         >
-          <span class="material-symbols-outlined icon-xs">close</span>
+          <span class="material-symbols-outlined icon-xs" aria-hidden="true">close</span>
         </button>
       </span>
     }

@@ -36,7 +36,7 @@
             <button
               type="button"
               (click)="startEditing()"
-              class="rounded-control px-2 py-1 font-semibold text-ink transition-colors hover:bg-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink type-control"
+              class="rounded-control px-2 py-1 font-semibold text-ink underline-offset-4 transition-colors hover:bg-canvas hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink type-control"
             >
               {{ 'catalog.refineSearch' | translate }}
             </button>
@@ -79,7 +79,7 @@
                 <button
                   type="button"
                   (click)="cancelEditing()"
-                  class="h-11 flex-1 rounded-control border border-line px-4 font-semibold text-ink transition-colors hover:border-line hover:text-ink sm:flex-none type-control"
+                  class="h-11 flex-1 rounded-control border border-line px-4 font-semibold text-ink transition-colors hover:border-link sm:flex-none type-control"
                 >
                   {{ 'common.cancel' | translate }}
                 </button>
