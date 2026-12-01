@@ -1,20 +1,22 @@
 import {
   Component,
   input,
-  model,
   output,
   signal,
-  type ModelSignal,
-  type OutputEmitterRef,
+  type Signal,
   type WritableSignal,
 } from '@angular/core';
 import type { CreateProductAsset } from '@core/models/product/create-product.dto';
 import type { TranslationKey } from '@core/services/i18n/i18n';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 
-interface ModelFileSelection {
-  url: string;
+export type Model3dSlot = 'glb' | 'usdz';
+type Model3dExtension = '.glb' | '.gltf' | '.usdz';
+
+export interface Model3dFileSelection {
+  slot: Model3dSlot;
   file: File;
+  extension: Model3dExtension;
 }
 
 type InvalidModelTypeKey = 'files.modelType' | 'files.usdzType';
@@ -25,10 +27,9 @@ interface ModelFileError {
 }
 
 interface ModelPicker {
-  id: 'glb' | 'usdz';
-  asset: ModelSignal<CreateProductAsset | null>;
-  fileSelected: OutputEmitterRef<ModelFileSelection>;
-  extensions: readonly string[];
+  id: Model3dSlot;
+  asset: Signal<CreateProductAsset | null>;
+  extensions: readonly Model3dExtension[];
   label: TranslationKey;
   uploadedLabel: TranslationKey;
   help: TranslationKey;
@@ -49,18 +50,17 @@ const MAX_MODEL_SIZE = 50 * 1024 * 1024;
   styleUrl: './model-3d-upload.css',
 })
 export class Model3dUpload {
-  readonly glbAsset = model<CreateProductAsset | null>(null);
-  readonly usdzAsset = model<CreateProductAsset | null>(null);
+  readonly glbAsset = input<CreateProductAsset | null>(null);
+  readonly usdzAsset = input<CreateProductAsset | null>(null);
   readonly disabled = input(false);
 
-  readonly glbFileSelected = output<ModelFileSelection>();
-  readonly usdzFileSelected = output<ModelFileSelection>();
+  readonly fileSelected = output<Model3dFileSelection>();
+  readonly modelRemoved = output<Model3dSlot>();
 
   readonly pickers: readonly ModelPicker[] = [
     {
       id: 'glb',
       asset: this.glbAsset,
-      fileSelected: this.glbFileSelected,
       extensions: ['.glb', '.gltf'],
       label: 'seller.webViewer',
       uploadedLabel: 'seller.glbUploaded',
@@ -75,7 +75,6 @@ export class Model3dUpload {
     {
       id: 'usdz',
       asset: this.usdzAsset,
-      fileSelected: this.usdzFileSelected,
       extensions: ['.usdz'],
       label: 'seller.arOnIos',
       uploadedLabel: 'seller.usdzUploaded',
@@ -107,15 +106,16 @@ export class Model3dUpload {
 
   removeModel(picker: ModelPicker): void {
     if (this.disabled()) return;
-    picker.asset.set(null);
     picker.error.set(null);
+    this.modelRemoved.emit(picker.id);
   }
 
   private selectFile(picker: ModelPicker, file: File | undefined): void {
     if (!file || this.disabled()) return;
 
-    const extension = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
-    if (!picker.extensions.includes(extension)) {
+    const suffix = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+    const extension = picker.extensions.find(allowed => allowed === suffix);
+    if (!extension) {
       picker.error.set({ key: picker.invalidType, file: file.name });
       return;
     }
@@ -124,19 +124,7 @@ export class Model3dUpload {
       return;
     }
 
-    const url = URL.createObjectURL(file);
-    picker.asset.set({
-      url,
-      type: 'model_3d',
-      isPrimary: false,
-      metadata: {
-        format: extension.slice(1),
-        originalName: file.name,
-        scale: '1:1',
-        arPlacement: 'floor',
-      },
-    });
     picker.error.set(null);
-    picker.fileSelected.emit({ url, file });
+    this.fileSelected.emit({ slot: picker.id, file, extension });
   }
 }

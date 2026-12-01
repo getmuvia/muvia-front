@@ -54,33 +54,30 @@ export class ProductDraftFiles {
         });
     }
 
-    register({ url, file }: { url: string; file: File }): void {
-        if (this.destroyed) return;
+    createPreview(file: File, type: CreateProductAsset['type']): string {
+        const session = this.session;
+        this.assertCurrent(session);
 
-        this.remove(url);
-        this.session.files.set(url, {
+        const url = URL.createObjectURL(file);
+        session.files.set(url, {
             url,
-            prepared: file.type.startsWith('image/') ? this.prepareImage(file) : Promise.resolve(file),
+            prepared: type === 'image' ? this.prepareImage(file) : Promise.resolve(file),
             upload: null,
             inUse: false,
             removed: false,
             revoked: false,
         });
         this.updatePendingCount();
+        return url;
     }
 
     retain(urls: ReadonlySet<string>): void {
-        for (const url of this.session.files.keys()) {
-            if (!urls.has(url)) this.remove(url);
+        const files = this.session.files;
+        for (const [url, file] of files) {
+            if (urls.has(url)) continue;
+            files.delete(url);
+            this.retire(file);
         }
-    }
-
-    remove(url: string): void {
-        const file = this.session.files.get(url);
-        if (!file) return;
-
-        this.session.files.delete(url);
-        this.retire(file);
         this.updatePendingCount();
     }
 
@@ -186,7 +183,8 @@ export class ProductDraftFiles {
     }
 
     private revokePreview(file: DraftFile): void {
-        if (!file.revoked && file.url.startsWith('blob:')) URL.revokeObjectURL(file.url);
+        if (file.revoked) return;
+        URL.revokeObjectURL(file.url);
         file.revoked = true;
     }
 

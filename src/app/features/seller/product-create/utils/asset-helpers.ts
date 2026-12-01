@@ -2,6 +2,8 @@ import { Product, ProductAsset } from '@core/models/product/product';
 import { CreateProductAsset } from '@core/models/product/create-product.dto';
 import { UpdateProductAsset } from '@core/models/product/update-product.dto';
 
+export const MAX_PRODUCT_IMAGES = 5;
+
 /**
  * Extracts image assets from a product
  */

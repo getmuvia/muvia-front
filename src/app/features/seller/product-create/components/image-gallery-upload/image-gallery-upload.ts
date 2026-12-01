@@ -1,6 +1,7 @@
 import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
 import { Component, computed, input, model, output, signal } from '@angular/core';
 import { CreateProductAsset } from '@core/models/product/create-product.dto';
+import { MAX_PRODUCT_IMAGES } from '../../utils/asset-helpers';
 
 @Component({
     selector: 'app-image-gallery-upload',
@@ -11,11 +12,11 @@ import { CreateProductAsset } from '@core/models/product/create-product.dto';
 export class ImageGalleryUpload {
     readonly assets = model<CreateProductAsset[]>([]);
     readonly disabled = input(false);
-    readonly fileSelected = output<{ url: string; file: File }>();
+    readonly filesSelected = output<readonly File[]>();
 
     isDragging = signal(false);
     fileErrors = signal<string[]>([]);
-    readonly maxImages = 5;
+    readonly maxImages = MAX_PRODUCT_IMAGES;
     readonly maxFileSize = 5 * 1024 * 1024;
     readonly acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -46,8 +47,7 @@ export class ImageGalleryUpload {
         }
     }
 
-    onFileSelect(event: Event): void {
-        const input = event.target as HTMLInputElement;
+    onFileSelect(input: HTMLInputElement): void {
         if (!this.disabled() && input.files && input.files.length > 0) {
             this.handleFiles(input.files);
         }
@@ -55,13 +55,12 @@ export class ImageGalleryUpload {
     }
 
     private handleFiles(files: FileList): void {
-        const updated = [...this.assets()];
-        const initialCount = updated.length;
-        let assignPrimary = !updated.some(asset => asset.isPrimary);
+        const existingCount = this.assets().length;
+        const selected: File[] = [];
         const errors: string[] = [];
 
         for (const file of Array.from(files)) {
-            if (updated.length >= this.maxImages) {
+            if (existingCount + selected.length >= this.maxImages) {
                 errors.push(`No agregamos “${file.name}”: el máximo es de ${this.maxImages} imágenes. Elimina una imagen antes de intentarlo nuevamente.`);
                 continue;
             }
@@ -74,19 +73,11 @@ export class ImageGalleryUpload {
                 continue;
             }
 
-            const url = URL.createObjectURL(file);
-            updated.push({
-                url,
-                type: 'image',
-                isPrimary: assignPrimary,
-                metadata: { alt: file.name.replace(/\.[^/.]+$/, '') }
-            });
-            this.fileSelected.emit({ url, file });
-            assignPrimary = false;
+            selected.push(file);
         }
 
-        if (updated.length > initialCount) this.assets.set(updated);
         this.fileErrors.set(errors);
+        if (selected.length > 0) this.filesSelected.emit(selected);
     }
 
     removeImage(url: string): void {

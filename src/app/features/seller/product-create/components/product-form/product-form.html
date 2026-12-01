@@ -313,7 +313,7 @@
                   [assets]="imageAssets()"
                   [disabled]="isSubmitting()"
                   (assetsChange)="onImagesChange($event)"
-                  (fileSelected)="onFileSelected($event)"
+                  (filesSelected)="onImageFilesSelected($event)"
                 >
                 </app-image-gallery-upload>
                 @if (imagesError()) {
@@ -332,10 +332,8 @@
                 [glbAsset]="model3dGlbAsset()"
                 [usdzAsset]="model3dUsdzAsset()"
                 [disabled]="isSubmitting()"
-                (glbAssetChange)="onGlbAssetChange($event)"
-                (usdzAssetChange)="onUsdzAssetChange($event)"
-                (glbFileSelected)="onFileSelected($event)"
-                (usdzFileSelected)="onFileSelected($event)"
+                (fileSelected)="modelFileSelected.emit($event)"
+                (modelRemoved)="modelRemoved.emit($event)"
               >
               </app-model-3d-upload>
             </div>

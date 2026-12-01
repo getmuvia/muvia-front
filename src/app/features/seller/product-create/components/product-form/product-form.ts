@@ -35,7 +35,11 @@ import { BasicInfoSection } from '../basic-info-section/basic-info-section';
 import { SpecificationsSection } from '../specifications-section/specifications-section';
 import { KeywordsSection } from '../keywords-section/keywords-section';
 import { ImageGalleryUpload } from '../image-gallery-upload/image-gallery-upload';
-import { Model3dUpload } from '../model-3d-upload/model-3d-upload';
+import {
+  Model3dUpload,
+  type Model3dFileSelection,
+  type Model3dSlot,
+} from '../model-3d-upload/model-3d-upload';
 import { AvailabilitySection } from '../availability-section/availability-section';
 import {
   configureAvailability,
@@ -93,9 +97,9 @@ export class ProductForm {
   readonly formCancel = output<void>();
   readonly keywordsChange = output<string[]>();
   readonly imagesChange = output<CreateProductAsset[]>();
-  readonly glbAssetChange = output<CreateProductAsset | null>();
-  readonly usdzAssetChange = output<CreateProductAsset | null>();
-  readonly fileSelected = output<{ url: string; file: File }>();
+  readonly imageFilesSelected = output<readonly File[]>();
+  readonly modelFileSelected = output<Model3dFileSelection>();
+  readonly modelRemoved = output<Model3dSlot>();
   readonly formChange = output<void>();
 
   readonly openSection = signal<ProductFormSection | null>('basic');
@@ -285,16 +289,9 @@ export class ProductForm {
     this.imagesError.set(null);
   }
 
-  onGlbAssetChange(asset: CreateProductAsset | null): void {
-    this.glbAssetChange.emit(asset);
-  }
-
-  onUsdzAssetChange(asset: CreateProductAsset | null): void {
-    this.usdzAssetChange.emit(asset);
-  }
-
-  onFileSelected(event: { url: string; file: File }): void {
-    this.fileSelected.emit(event);
+  onImageFilesSelected(files: readonly File[]): void {
+    this.imageFilesSelected.emit(files);
+    this.imagesError.set(null);
   }
 
   async onSubmit(event: Event): Promise<void> {
