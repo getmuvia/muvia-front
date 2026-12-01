@@ -1,139 +1,142 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
-import { Component, input, model, output, signal } from '@angular/core';
-import { CreateProductAsset } from '@core/models/product/create-product.dto';
+import {
+  Component,
+  input,
+  model,
+  output,
+  signal,
+  type ModelSignal,
+  type OutputEmitterRef,
+  type WritableSignal,
+} from '@angular/core';
+import type { CreateProductAsset } from '@core/models/product/create-product.dto';
+import type { TranslationKey } from '@core/services/i18n/i18n';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+
+interface ModelFileSelection {
+  url: string;
+  file: File;
+}
+
+type InvalidModelTypeKey = 'files.modelType' | 'files.usdzType';
+
+interface ModelFileError {
+  key: InvalidModelTypeKey | 'files.modelSize';
+  file: string;
+}
+
+interface ModelPicker {
+  id: 'glb' | 'usdz';
+  asset: ModelSignal<CreateProductAsset | null>;
+  fileSelected: OutputEmitterRef<ModelFileSelection>;
+  extensions: readonly string[];
+  label: TranslationKey;
+  uploadedLabel: TranslationKey;
+  help: TranslationKey;
+  removeLabel: TranslationKey;
+  invalidType: InvalidModelTypeKey;
+  emptyIcon: string;
+  uploadedIcon: string;
+  dragging: WritableSignal<boolean>;
+  error: WritableSignal<ModelFileError | null>;
+}
+
+const MAX_MODEL_SIZE = 50 * 1024 * 1024;
 
 @Component({
-    selector: 'app-model-3d-upload',
-    imports: [TranslatePipe, UiTextPipe],
-    templateUrl: './model-3d-upload.html',
-    styleUrl: './model-3d-upload.css',
+  selector: 'app-model-3d-upload',
+  imports: [TranslatePipe],
+  templateUrl: './model-3d-upload.html',
+  styleUrl: './model-3d-upload.css',
 })
 export class Model3dUpload {
-    // Separate inputs for GLB and USDZ
-    readonly glbAsset = model<CreateProductAsset | null>(null);
-    readonly usdzAsset = model<CreateProductAsset | null>(null);
-    readonly disabled = input(false);
+  readonly glbAsset = model<CreateProductAsset | null>(null);
+  readonly usdzAsset = model<CreateProductAsset | null>(null);
+  readonly disabled = input(false);
 
-    readonly glbFileSelected = output<{ url: string; file: File }>();
-    readonly usdzFileSelected = output<{ url: string; file: File }>();
+  readonly glbFileSelected = output<ModelFileSelection>();
+  readonly usdzFileSelected = output<ModelFileSelection>();
 
-    isDraggingGlb = signal(false);
-    isDraggingUsdz = signal(false);
-    glbFileError = signal<string | null>(null);
-    usdzFileError = signal<string | null>(null);
-    readonly maxModelSize = 50 * 1024 * 1024;
+  readonly pickers: readonly ModelPicker[] = [
+    {
+      id: 'glb',
+      asset: this.glbAsset,
+      fileSelected: this.glbFileSelected,
+      extensions: ['.glb', '.gltf'],
+      label: 'seller.webViewer',
+      uploadedLabel: 'seller.glbUploaded',
+      help: 'seller.glbOrGltfFilesUpTo50Mb',
+      removeLabel: 'seller.removeGlbOrGltfModel',
+      invalidType: 'files.modelType',
+      emptyIcon: 'deployed_code',
+      uploadedIcon: '3d_rotation',
+      dragging: signal(false),
+      error: signal(null),
+    },
+    {
+      id: 'usdz',
+      asset: this.usdzAsset,
+      fileSelected: this.usdzFileSelected,
+      extensions: ['.usdz'],
+      label: 'seller.arOnIos',
+      uploadedLabel: 'seller.usdzUploaded',
+      help: 'seller.usdzFilesUpTo50Mb',
+      removeLabel: 'seller.removeUsdzModel',
+      invalidType: 'files.usdzType',
+      emptyIcon: 'phone_iphone',
+      uploadedIcon: 'view_in_ar',
+      dragging: signal(false),
+      error: signal(null),
+    },
+  ];
 
-    // GLB/GLTF handlers
-    onDragOverGlb(event: DragEvent): void {
-        event.preventDefault();
-        if (this.disabled()) return;
-        this.isDraggingGlb.set(true);
+  onDragOver(picker: ModelPicker, event: DragEvent): void {
+    event.preventDefault();
+    if (!this.disabled()) picker.dragging.set(true);
+  }
+
+  onDrop(picker: ModelPicker, event: DragEvent): void {
+    event.preventDefault();
+    picker.dragging.set(false);
+    this.selectFile(picker, event.dataTransfer?.files[0]);
+  }
+
+  onFileSelect(picker: ModelPicker, input: HTMLInputElement): void {
+    this.selectFile(picker, input.files?.[0]);
+    input.value = '';
+  }
+
+  removeModel(picker: ModelPicker): void {
+    if (this.disabled()) return;
+    picker.asset.set(null);
+    picker.error.set(null);
+  }
+
+  private selectFile(picker: ModelPicker, file: File | undefined): void {
+    if (!file || this.disabled()) return;
+
+    const extension = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+    if (!picker.extensions.includes(extension)) {
+      picker.error.set({ key: picker.invalidType, file: file.name });
+      return;
+    }
+    if (file.size > MAX_MODEL_SIZE) {
+      picker.error.set({ key: 'files.modelSize', file: file.name });
+      return;
     }
 
-    onDragLeaveGlb(): void {
-        this.isDraggingGlb.set(false);
-    }
-
-    onDropGlb(event: DragEvent): void {
-        event.preventDefault();
-        this.isDraggingGlb.set(false);
-        if (this.disabled()) return;
-        const files = event.dataTransfer?.files;
-        if (files && files.length > 0) {
-            this.handleGlbFile(files[0]);
-        }
-    }
-
-    onFileSelectGlb(event: Event): void {
-        const input = event.target as HTMLInputElement;
-        if (!this.disabled() && input.files && input.files.length > 0) {
-            this.handleGlbFile(input.files[0]);
-        }
-        input.value = '';
-    }
-
-    private handleGlbFile(file: File): void {
-        const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
-        if (!['.glb', '.gltf'].includes(ext)) {
-            this.glbFileError.set(`No agregamos “${file.name}”: usa un archivo GLB o GLTF.`);
-            return;
-        }
-        if (file.size > this.maxModelSize) {
-            this.glbFileError.set(`No agregamos “${file.name}”: supera el límite de 50 MB. Optimiza el modelo e inténtalo nuevamente.`);
-            return;
-        }
-
-        const url = URL.createObjectURL(file);
-        this.glbAsset.set({
-            url,
-            type: 'model_3d',
-            isPrimary: false,
-            metadata: { format: ext.replace('.', ''), originalName: file.name, scale: '1:1', arPlacement: 'floor' }
-        });
-        this.glbFileError.set(null);
-        this.glbFileSelected.emit({ url, file });
-    }
-
-    removeGlbModel(): void {
-        if (this.disabled()) return;
-        this.glbAsset.set(null);
-        this.glbFileError.set(null);
-    }
-
-    // USDZ handlers
-    onDragOverUsdz(event: DragEvent): void {
-        event.preventDefault();
-        if (this.disabled()) return;
-        this.isDraggingUsdz.set(true);
-    }
-
-    onDragLeaveUsdz(): void {
-        this.isDraggingUsdz.set(false);
-    }
-
-    onDropUsdz(event: DragEvent): void {
-        event.preventDefault();
-        this.isDraggingUsdz.set(false);
-        if (this.disabled()) return;
-        const files = event.dataTransfer?.files;
-        if (files && files.length > 0) {
-            this.handleUsdzFile(files[0]);
-        }
-    }
-
-    onFileSelectUsdz(event: Event): void {
-        const input = event.target as HTMLInputElement;
-        if (!this.disabled() && input.files && input.files.length > 0) {
-            this.handleUsdzFile(input.files[0]);
-        }
-        input.value = '';
-    }
-
-    private handleUsdzFile(file: File): void {
-        const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
-        if (ext !== '.usdz') {
-            this.usdzFileError.set(`No agregamos “${file.name}”: usa un archivo USDZ.`);
-            return;
-        }
-        if (file.size > this.maxModelSize) {
-            this.usdzFileError.set(`No agregamos “${file.name}”: supera el límite de 50 MB. Optimiza el modelo e inténtalo nuevamente.`);
-            return;
-        }
-
-        const url = URL.createObjectURL(file);
-        this.usdzAsset.set({
-            url,
-            type: 'model_3d',
-            isPrimary: false,
-            metadata: { format: 'usdz', originalName: file.name, scale: '1:1', arPlacement: 'floor' }
-        });
-        this.usdzFileError.set(null);
-        this.usdzFileSelected.emit({ url, file });
-    }
-
-    removeUsdzModel(): void {
-        if (this.disabled()) return;
-        this.usdzAsset.set(null);
-        this.usdzFileError.set(null);
-    }
+    const url = URL.createObjectURL(file);
+    picker.asset.set({
+      url,
+      type: 'model_3d',
+      isPrimary: false,
+      metadata: {
+        format: extension.slice(1),
+        originalName: file.name,
+        scale: '1:1',
+        arPlacement: 'floor',
+      },
+    });
+    picker.error.set(null);
+    picker.fileSelected.emit({ url, file });
+  }
 }

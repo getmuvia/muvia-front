@@ -1,12 +1,13 @@
-import { TranslatePipe, UiTextPipe, CategoryNamePipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe, CategoryNamePipe } from '@core/services/i18n/translation-pipes';
 import { Component, input } from '@angular/core';
 import { FormField, FieldTree } from '@angular/forms/signals';
 import { Category } from '@core/models/category/category';
 import { ProductCondition } from '@core/models/product/product-condition';
+import { injectFieldErrorMessages, isFieldInvalid } from '../../product-field-errors';
 
 @Component({
   selector: 'app-basic-info-section',
-  imports: [CategoryNamePipe, TranslatePipe, UiTextPipe, FormField],
+  imports: [CategoryNamePipe, TranslatePipe, FormField],
   templateUrl: './basic-info-section.html',
   styleUrl: './basic-info-section.css',
 })
@@ -22,16 +23,6 @@ export class BasicInfoSection {
   readonly isLoadingCategories = input(false);
   readonly hasCategoryLoadError = input(false);
 
-  isFieldInvalid(field: FieldTree<unknown>): boolean {
-    const state = field();
-    return state.touched() && state.errors().length > 0;
-  }
-
-  getFieldErrors(field: FieldTree<unknown>): { message: string }[] {
-    return field()
-      .errors()
-      .map((error) => ({
-        message: error.message ?? 'Campo inválido',
-      }));
-  }
+  readonly isFieldInvalid = isFieldInvalid;
+  readonly getFieldErrors = injectFieldErrorMessages();
 }

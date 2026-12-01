@@ -275,14 +275,6 @@ export class ProductForm {
     this.openSection.update((current) => (current === section ? null : section));
   }
 
-  isFieldInvalid(fieldName: keyof ProductFormData): boolean {
-    const fieldSignal = this.productForm[fieldName];
-    if (!fieldSignal) return false;
-
-    const field = fieldSignal();
-    return field && field.touched() && field.errors().length > 0;
-  }
-
   onKeywordsChange(keywords: string[]): void {
     this.keywordsChange.emit(keywords);
     this.keywordsError.set(null);

@@ -95,7 +95,7 @@
       >
         <span class="material-symbols-outlined icon-xs">error</span>
         @for (error of getFieldErrors(weightField()); track $index) {
-          <span>{{ error.message | uiText }}</span>
+          <span>{{ error }}</span>
         }
       </p>
     }
@@ -123,7 +123,7 @@
       >
         <span class="material-symbols-outlined icon-xs">error</span>
         @for (error of getFieldErrors(materialField()); track $index) {
-          <span>{{ error.message | uiText }}</span>
+          <span>{{ error }}</span>
         }
       </p>
     }
@@ -151,7 +151,7 @@
       >
         <span class="material-symbols-outlined icon-xs">error</span>
         @for (error of getFieldErrors(colorField()); track $index) {
-          <span>{{ error.message | uiText }}</span>
+          <span>{{ error }}</span>
         }
       </p>
     }

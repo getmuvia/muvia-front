@@ -50,7 +50,7 @@ export class Pagination {
   }
 
   previousPage(): void {
-    this.goToPage(this.currentPage() - 1);
+    this.goToPage(Math.min(this.currentPage() - 1, this.totalPages()));
   }
 
   nextPage(): void {

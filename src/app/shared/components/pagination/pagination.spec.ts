@@ -32,4 +32,16 @@ describe('Pagination', () => {
 
     expect(emittedPages).toEqual([5]);
   });
+
+  it('returns to the last available page after the number of pages decreases', () => {
+    fixture.componentRef.setInput('totalPages', 2);
+    fixture.detectChanges();
+    const change = vi.fn();
+    component.pageChange.subscribe(change);
+
+    component.nextPage();
+    expect(change).not.toHaveBeenCalled();
+    component.previousPage();
+    expect(change).toHaveBeenCalledExactlyOnceWith(2);
+  });
 });

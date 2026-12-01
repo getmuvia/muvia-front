@@ -23,7 +23,7 @@
       >
         <span class="material-symbols-outlined icon-xs">error</span>
         @for (error of getFieldErrors(titleField()); track $index) {
-          <span>{{ error.message | uiText }}</span>
+          <span>{{ error }}</span>
         }
       </p>
     }
@@ -61,7 +61,7 @@
     @if (isFieldInvalid(conditionField())) {
       <p id="product-condition-error" class="text-error font-medium type-body" role="alert">
         @for (error of getFieldErrors(conditionField()); track $index) {
-          <span>{{ error.message | uiText }}</span>
+          <span>{{ error }}</span>
         }
       </p>
     }
@@ -98,7 +98,7 @@
       >
         <span class="material-symbols-outlined icon-xs">error</span>
         @for (error of getFieldErrors(descriptionField()); track $index) {
-          <span>{{ error.message | uiText }}</span>
+          <span>{{ error }}</span>
         }
       </p>
     }
@@ -133,7 +133,7 @@
         >
           <span class="material-symbols-outlined icon-xs">error</span>
           @for (error of getFieldErrors(priceField()); track $index) {
-            <span>{{ error.message | uiText }}</span>
+            <span>{{ error }}</span>
           }
         </p>
       }
@@ -192,7 +192,7 @@
         >
           <span class="material-symbols-outlined icon-xs">error</span>
           @for (error of getFieldErrors(categoryIdField()); track $index) {
-            <span>{{ error.message | uiText }}</span>
+            <span>{{ error }}</span>
           }
         </p>
       }

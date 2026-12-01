@@ -79,7 +79,6 @@ export class SellerProfile implements OnInit {
   canRetryProducts = computed(() => this.inventoryStore.error()?.retryable ?? false);
 
   isModalOpen = signal(false);
-  modalTitle = signal('');
   activeField = signal<ProfileImageField | null>(null);
   isSaving = signal(false);
   imageSaveError = signal<string | null>(null);
@@ -134,15 +133,9 @@ export class SellerProfile implements OnInit {
     }
   }
 
-  openEditModal(type: 'cover' | 'avatar') {
+  openEditModal(type: 'cover' | 'avatar'): void {
     this.imageSaveError.set(null);
-    if (type === 'cover') {
-      this.modalTitle.set('Editar Portada');
-      this.activeField.set('coverImage');
-    } else {
-      this.modalTitle.set('Editar Logo');
-      this.activeField.set('logoUrl');
-    }
+    this.activeField.set(type === 'cover' ? 'coverImage' : 'logoUrl');
     this.isModalOpen.set(true);
   }
 
@@ -175,6 +168,8 @@ export class SellerProfile implements OnInit {
   }
 
   async onSaveSidebarInfo(data: SidebarFormData): Promise<void> {
+    if (this.isSaving()) return;
+
     this.isSaving.set(true);
     this.sidebarSaveError.set(null);
     const payload = { vendorProfile: data };
@@ -193,6 +188,8 @@ export class SellerProfile implements OnInit {
   }
 
   async onSaveMetadata(data: ProfileMetadataFormData): Promise<void> {
+    if (this.isSaving()) return;
+
     this.isSaving.set(true);
     this.metadataSaveError.set(null);
     try {

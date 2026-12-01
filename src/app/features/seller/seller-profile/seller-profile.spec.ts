@@ -2,7 +2,7 @@ import { signal, WritableSignal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { Product } from '@core/models/product/product';
 import { ProductCondition } from '@core/models/product/product-condition';
@@ -14,9 +14,12 @@ import { UserService } from '@core/services/user/user';
 import { MarketService } from '@core/services/market/market';
 import { ImageOptimizerService } from '@core/services/image-optimizer/image-optimizer.service';
 import { UploadFileService } from '@core/services/uploadFile/upload-file';
+import { stubDialogMethods } from '../components/modals/seller-edit-dialog/testing/dialog-fixture';
 import { SellerProfile } from './seller-profile';
 
 describe('SellerProfile', () => {
+  beforeAll(stubDialogMethods);
+
   let component: SellerProfile;
   let fixture: ComponentFixture<SellerProfile>;
   let productsState: WritableSignal<Product[]>;
@@ -220,6 +223,49 @@ describe('SellerProfile', () => {
     });
     expect(component.isMetadataModalOpen()).toBe(false);
     expect(component.isSaving()).toBe(false);
+  });
+
+  it('blocks dismissal during a save and preserves the sidebar draft for retry', async () => {
+    const pendingSave = new Subject<unknown>();
+    updateProfile.mockReturnValueOnce(pendingSave);
+    vendorProfileState.set(vendorProfileFixture());
+    profileLoadingState.set(false);
+    component.openSidebarModal();
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const dialog = page.querySelector<HTMLDialogElement>('app-sidebar-edit-modal dialog')!;
+    const about = dialog.querySelector<HTMLTextAreaElement>('#seller-about-me')!;
+    const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    about.value = 'Updated description';
+    about.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    submit.click();
+    submit.click();
+    fixture.detectChanges();
+
+    const escape = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(escape);
+    dialog.click();
+    dialog.querySelector<HTMLButtonElement>('header button')!.click();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(dialog.open).toBe(true);
+    expect(submit.disabled).toBe(true);
+    expect(dialog.getAttribute('aria-busy')).toBe('true');
+    expect(updateProfile).toHaveBeenCalledOnce();
+
+    pendingSave.error(new Error('backend failure'));
+    await fixture.whenStable();
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('No pudimos guardar');
+    expect(about.value).toBe('Updated description');
+    expect(submit.disabled).toBe(false);
+
+    submit.click();
+    await fixture.whenStable();
+    expect(updateProfile).toHaveBeenCalledTimes(2);
+    expect(updateProfile.mock.calls[1]).toEqual(updateProfile.mock.calls[0]);
+    expect(dialog.open).toBe(false);
   });
 
   it('should remove a newly uploaded image when saving the profile fails', async () => {

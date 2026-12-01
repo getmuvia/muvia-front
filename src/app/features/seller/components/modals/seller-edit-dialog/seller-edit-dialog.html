@@ -1,0 +1,73 @@
+<dialog
+  #dialog
+  class="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-transparent p-4 open:flex backdrop:bg-ink/60 backdrop:backdrop-blur-sm"
+  [attr.aria-labelledby]="titleId()"
+  [attr.aria-busy]="isSaving()"
+  (cancel)="onCancel($event)"
+  (click)="onBackdropClick($event)"
+  (keydown)="keepTabInside($event)"
+>
+  <form
+    novalidate
+    class="flex max-h-full w-full flex-col overflow-hidden rounded-dialog bg-canvas animate-fade-in-up"
+    [class.max-w-lg]="!wide()"
+    [class.max-w-2xl]="wide()"
+    (submit)="onSubmit($event)"
+  >
+    <header class="flex shrink-0 items-center justify-between gap-3 border-b border-line px-6 py-4">
+      <h3 #heading [id]="titleId()" class="text-ink type-card-title" tabindex="-1" autofocus>
+        {{ title() | translate }}
+      </h3>
+      <button
+        type="button"
+        class="rounded-full p-1 text-ink transition-colors hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50"
+        [attr.aria-label]="'common.close' | translate"
+        [disabled]="isSaving()"
+        (click)="requestClose()"
+      >
+        <span class="material-symbols-outlined icon-lg" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <div class="flex min-h-0 flex-col gap-5 overflow-y-auto p-6">
+      @if (errorMessage(); as error) {
+        <p
+          [id]="titleId() + '-error'"
+          class="rounded-control border border-error/20 bg-error/5 p-3 font-medium text-error type-body"
+          role="alert"
+        >
+          {{ error | uiText }}
+        </p>
+      }
+      @if (validationMessage(); as message) {
+        <p class="rounded-control border border-error/20 bg-error/5 p-3 font-bold text-error type-body" role="alert">
+          {{ message | translate }}
+        </p>
+      }
+      <ng-content />
+    </div>
+
+    <footer class="flex shrink-0 justify-end gap-3 border-t border-line bg-paper p-4">
+      <button
+        type="button"
+        class="rounded-control px-4 py-2 font-medium text-ink transition-colors hover:bg-mist disabled:cursor-not-allowed disabled:opacity-50 type-control"
+        [disabled]="isSaving()"
+        (click)="requestClose()"
+      >
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button
+        type="submit"
+        class="flex items-center gap-2 rounded-control bg-ink px-6 py-2 font-bold text-canvas transition-colors hover:bg-sand hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 type-control"
+        [disabled]="isSaving() || !canSave()"
+      >
+        <span
+          class="material-symbols-outlined icon-md"
+          [class.animate-spin]="isSaving()"
+          aria-hidden="true"
+        >{{ isSaving() ? 'refresh' : saveIcon() }}</span>
+        {{ 'common.save' | translate }}
+      </button>
+    </footer>
+  </form>
+</dialog>

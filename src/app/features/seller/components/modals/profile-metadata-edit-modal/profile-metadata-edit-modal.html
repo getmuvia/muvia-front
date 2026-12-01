@@ -1,0 +1,142 @@
+<app-seller-edit-dialog
+  titleId="profile-metadata-title"
+  title="seller.editProfile"
+  [isOpen]="isOpen()"
+  [isSaving]="isLoading()"
+  [canSave]="form.dirty"
+  [errorMessage]="errorMessage()"
+  [validationMessage]="form.invalid && form.touched ? 'seller.reviewTheHighlightedFieldsBeforeSaving' : null"
+  (save)="onSubmit()"
+  (dismiss)="closeModal.emit()"
+>
+  @if (isOpen()) {
+    <div class="flex flex-col gap-5" [formGroup]="form" (input)="formChange.emit()">
+      <div class="flex flex-col gap-2">
+        <label for="business-name" class="text-sm font-bold text-ink">
+          {{ 'seller.sellerName' | translate }}
+        </label>
+        <input
+          id="business-name"
+          type="text"
+          formControlName="businessName"
+          maxlength="255"
+          autocomplete="organization"
+          class="w-full rounded-control border border-line bg-paper px-4 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-ink type-control"
+          [attr.aria-invalid]="businessName.invalid && businessName.touched"
+          aria-describedby="business-name-help"
+        />
+        <div id="business-name-help" class="min-h-5 text-sm">
+          @if (businessName.touched && businessName.hasError('required')) {
+            <span class="text-error">{{
+              'seller.theSellerNameIsRequired' | translate
+            }}</span>
+          } @else if (businessName.touched && businessName.hasError('pattern')) {
+            <span class="text-error">{{
+              'seller.theNameCannotContainOnlySpaces' | translate
+            }}</span>
+          } @else if (businessName.touched && businessName.hasError('maxlength')) {
+            <span class="text-error">{{
+              'seller.theNameCannotExceed255Characters' | translate
+            }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <label for="seller-description" class="text-sm font-bold text-ink">
+          {{ 'common.description' | translate }}
+        </label>
+        <textarea
+          id="seller-description"
+          formControlName="description"
+          rows="4"
+          class="w-full resize-none rounded-control border border-line bg-paper px-4 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-ink type-control"
+          [placeholder]="'seller.brieflyDescribeYourBusiness' | translate"
+        ></textarea>
+        <p class="text-ink type-body">
+          {{ 'seller.youCanLeaveItEmptyIfYouDoNot' | translate }}
+        </p>
+      </div>
+      <div class="border-t border-line pt-5">
+        <label
+          for="offers-repairs"
+          class="flex cursor-pointer items-center justify-between gap-4 text-sm font-bold text-ink"
+        >
+          {{ 'seller.offerRepairServices' | translate }}
+          <input
+            id="offers-repairs"
+            type="checkbox"
+            role="switch"
+            formControlName="offersRepairs"
+            [attr.aria-checked]="form.controls.offersRepairs.value"
+            class="size-5 shrink-0 accent-ink"
+          />
+        </label>
+      </div>
+      @if (form.controls.offersRepairs.value) {
+        <div class="flex flex-col gap-2">
+          <label for="repair-scope" class="text-sm font-bold text-ink">{{
+            'seller.repairScope' | translate
+          }}</label>
+          <input
+            id="repair-scope"
+            type="text"
+            formControlName="repairScope"
+            maxlength="160"
+            [placeholder]="'seller.repairScopeExample' | translate"
+            [attr.aria-invalid]="repairScope.invalid && repairScope.touched"
+            aria-describedby="repair-scope-help"
+            class="w-full rounded-control border border-line bg-paper px-4 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-ink type-control"
+          />
+          <p id="repair-scope-help" class="min-h-5 type-body">
+            @if (
+              repairScope.touched &&
+              (repairScope.hasError('required') || repairScope.hasError('pattern'))
+            ) {
+              <span class="text-error">{{ 'seller.repairScopeRequired' | translate }}</span>
+            } @else if (repairScope.touched && repairScope.hasError('maxlength')) {
+              <span class="text-error">{{
+                'seller.repairScopeMaxLength' | translate
+              }}</span>
+            } @else {
+              <span class="text-ink">{{
+                'seller.repairScopeHelp' | translate
+              }}</span>
+            }
+          </p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <label for="repair-details" class="text-sm font-bold text-ink">{{
+            'seller.repairDetails' | translate
+          }}</label>
+          <textarea
+            id="repair-details"
+            rows="3"
+            maxlength="500"
+            formControlName="repairDetails"
+            [attr.aria-invalid]="
+              form.controls.repairDetails.invalid && form.controls.repairDetails.touched
+            "
+            aria-describedby="repair-details-help"
+            class="w-full resize-none rounded-control border border-line bg-paper px-4 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-ink type-control"
+          ></textarea>
+          <p id="repair-details-help" class="text-ink type-body">
+            {{ 'seller.repairDetailsHelp' | translate }}
+          </p>
+        </div>
+        <label
+          for="external-repairs"
+          class="flex cursor-pointer items-start gap-3 text-sm text-ink"
+        >
+          <input
+            id="external-repairs"
+            type="checkbox"
+            formControlName="repairsExternalProducts"
+            class="mt-0.5 size-5 shrink-0 accent-ink"
+          />
+          {{ 'seller.repairsExternalProductsLabel' | translate }}
+        </label>
+      }
+    </div>
+  }
+</app-seller-edit-dialog>

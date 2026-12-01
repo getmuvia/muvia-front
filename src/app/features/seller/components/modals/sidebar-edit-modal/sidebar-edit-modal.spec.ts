@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { stubDialogMethods } from '../seller-edit-dialog/testing/dialog-fixture';
 import { SidebarEditModal } from './sidebar-edit-modal';
 
 describe('SidebarEditModal validation', () => {
+  beforeAll(stubDialogMethods);
+
   let component: SidebarEditModal;
   let fixture: ComponentFixture<SidebarEditModal>;
 
@@ -25,12 +28,12 @@ describe('SidebarEditModal validation', () => {
   it('allows saving without social links and omits an untouched empty row', () => {
     const saveSpy = vi.spyOn(component.save, 'emit');
     component.addSocialLink();
-    component.form.get('aboutMe')?.setValue('Diseño y fabricación de muebles.');
+    component.form.controls.aboutMe.setValue('Furniture design and fabrication.');
 
     component.onSubmit();
 
     expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({
-      aboutMe: 'Diseño y fabricación de muebles.',
+      aboutMe: 'Furniture design and fabrication.',
       socialLinks: [],
     }));
   });
@@ -43,7 +46,9 @@ describe('SidebarEditModal validation', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    expect(component.isSocialFieldInvalid(0, 'url')).toBe(true);
+    expect(fixture.nativeElement.querySelector('#social-url-0').getAttribute('aria-invalid')).toBe(
+      'true',
+    );
     expect(fixture.nativeElement.textContent).toContain('http:// o https://');
   });
 
@@ -76,7 +81,7 @@ describe('SidebarEditModal validation', () => {
     fixture.componentRef.setInput('initialData', { aboutMe: '', businessHours: {}, socialLinks: [] });
     fixture.detectChanges();
     const save = vi.spyOn(component.save, 'emit');
-    const tuesday = component.form.controls.businessHours.controls['tuesday'];
+    const tuesday = component.form.controls.businessHours.controls.tuesday;
     expect(tuesday.getRawValue()).toEqual({ open: '09:00', close: '18:00', isClosed: false });
 
     tuesday.controls.isClosed.setValue(true);
@@ -87,6 +92,44 @@ describe('SidebarEditModal validation', () => {
       aboutMe: '',
       businessHours: { tuesday: { open: '00:00', close: '00:00', isClosed: true } },
       socialLinks: [],
+    });
+  });
+
+  it('keeps the remaining links bound to the correct controls after deleting a row', () => {
+    fixture.componentRef.setInput('initialData', {
+      aboutMe: '',
+      businessHours: {},
+      socialLinks: [
+        { name: 'Store', url: 'https://store.example', icon: 'language' },
+        { name: 'Instagram', url: 'https://instagram.com/store', icon: 'instagram' },
+      ],
+    });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    component.addSocialLink();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('button[aria-label="Eliminar enlace social 1"]')!.click();
+    fixture.detectChanges();
+
+    const name = page.querySelector<HTMLInputElement>('#social-name-1')!;
+    const url = page.querySelector<HTMLInputElement>('#social-url-1')!;
+    name.value = ' Catalog ';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    url.value = ' https://catalog.example ';
+    url.dispatchEvent(new Event('input', { bubbles: true }));
+    const save = vi.fn();
+    component.save.subscribe(save);
+
+    page.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+
+    expect(save).toHaveBeenCalledWith({
+      aboutMe: '',
+      businessHours: {},
+      socialLinks: [
+        { name: 'Instagram', url: 'https://instagram.com/store', icon: 'instagram' },
+        { name: 'Catalog', url: 'https://catalog.example', icon: 'language' },
+      ],
     });
   });
 });

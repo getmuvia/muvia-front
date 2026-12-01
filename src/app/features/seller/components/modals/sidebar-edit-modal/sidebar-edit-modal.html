@@ -1,0 +1,149 @@
+<app-seller-edit-dialog
+  titleId="sidebar-edit-title"
+  title="seller.editInformation"
+  [isOpen]="isOpen()"
+  [isSaving]="isLoading()"
+  [canSave]="form.dirty"
+  [errorMessage]="errorMessage()"
+  [validationMessage]="form.invalid && form.touched ? 'seller.reviewTheHighlightedSocialLinksBeforeSaving' : null"
+  [wide]="true"
+  (save)="onSubmit()"
+  (dismiss)="closeModal.emit()"
+>
+  @if (isOpen()) {
+    <div class="flex flex-col gap-6" (input)="formChange.emit()" (change)="formChange.emit()">
+      <div class="flex flex-col gap-2">
+        <label for="seller-about-me" class="text-sm font-bold text-ink">
+          {{ 'seller.aboutUs' | translate }}
+        </label>
+        <textarea
+          id="seller-about-me"
+          [formControl]="form.controls.aboutMe"
+          rows="4"
+          class="w-full resize-none rounded-control border border-line bg-paper px-4 py-2 text-ink focus:outline-none focus:ring-2 focus:ring-ink type-control"
+          [placeholder]="'seller.yourBusinessDescription' | translate"
+        ></textarea>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <p class="text-sm font-bold text-ink">{{ 'seller.businessHours' | translate }}</p>
+        <div class="flex flex-col gap-2 rounded-panel border border-line bg-paper p-4">
+          @for (day of weekDays; track day.key) {
+            @let dayControls = form.controls.businessHours.controls[day.key].controls;
+            <div
+              class="flex flex-wrap items-center gap-3 rounded-panel border-b border-line px-2 py-1 transition-colors last:border-0 hover:bg-canvas"
+            >
+              <span class="w-24 text-sm font-medium text-ink">{{ day.label | translate }}</span>
+
+              <label class="flex cursor-pointer select-none items-center gap-2">
+                <input
+                  type="checkbox"
+                  [formControl]="dayControls.isClosed"
+                  class="h-4 w-4 rounded-control accent-ink"
+                />
+                <span class="text-sm text-ink">{{ 'seller.closed' | translate }}</span>
+              </label>
+
+              @if (!dayControls.isClosed.value) {
+                <div class="ml-auto flex items-center gap-2 sm:ml-0">
+                  <input
+                    type="time"
+                    [formControl]="dayControls.open"
+                    class="rounded-control border border-line bg-paper px-2 py-1 text-ink type-control"
+                  />
+                  <span class="text-ink">-</span>
+                  <input
+                    type="time"
+                    [formControl]="dayControls.close"
+                    class="rounded-control border border-line bg-paper px-2 py-1 text-ink type-control"
+                  />
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-bold text-ink">{{ 'seller.socialLinks' | translate }}</p>
+          <button
+            type="button"
+            (click)="addSocialLink()"
+            class="flex items-center gap-1 font-bold text-ink hover:text-ink type-control"
+          >
+            <span class="material-symbols-outlined icon-md" aria-hidden="true">add</span>
+            {{ 'seller.add' | translate }}
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          @for (link of socialLinks.controls; track link) {
+            @let nameInvalid = link.touched && link.hasError('nameRequired');
+            @let urlRequired = link.hasError('urlRequired');
+            @let urlInvalid = link.touched && (urlRequired || link.hasError('urlPattern'));
+            <div class="flex flex-col gap-1 animate-fade-in-up">
+              <div class="grid grid-cols-2 items-center gap-2 sm:flex">
+                <select
+                  [formControl]="link.controls.icon"
+                  [attr.aria-label]="'seller.socialType' | translate: { index: $index + 1 }"
+                  class="min-w-0 rounded-control border border-line bg-paper px-3 py-2 text-ink sm:max-w-32 type-control"
+                >
+                  <option value="language">{{ 'seller.website' | translate }}</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="facebook">Facebook</option>
+                  <option value="twitter">Twitter</option>
+                  <option value="pinterest">Pinterest</option>
+                </select>
+                <input
+                  [id]="'social-name-' + $index"
+                  type="text"
+                  [formControl]="link.controls.name"
+                  [attr.aria-label]="'seller.socialName' | translate: { index: $index + 1 }"
+                  [attr.aria-invalid]="nameInvalid"
+                  [attr.aria-describedby]="nameInvalid ? 'social-name-error-' + $index : null"
+                  [placeholder]="'seller.nameEGInstagram' | translate"
+                  class="min-w-0 rounded-control border border-line bg-paper px-3 py-2 text-ink placeholder:text-ink sm:flex-1 type-control"
+                />
+                <div class="col-span-2 flex min-w-0 items-center gap-2 sm:flex-2">
+                  <input
+                    [id]="'social-url-' + $index"
+                    type="url"
+                    [formControl]="link.controls.url"
+                    [attr.aria-label]="'seller.socialAddress' | translate: { index: $index + 1 }"
+                    [attr.aria-invalid]="urlInvalid"
+                    [attr.aria-describedby]="urlInvalid ? 'social-url-error-' + $index : null"
+                    [placeholder]="'seller.urlHttps' | translate"
+                    class="min-w-0 flex-1 rounded-control border border-line bg-paper px-3 py-2 text-ink placeholder:text-ink type-control"
+                  />
+                  <button
+                    type="button"
+                    (click)="removeSocialLink($index)"
+                    [attr.aria-label]="'seller.removeSocialLink' | translate: { index: $index + 1 }"
+                    class="shrink-0 rounded-control p-2 text-error hover:bg-error/5"
+                  >
+                    <span class="material-symbols-outlined icon-md" aria-hidden="true">delete</span>
+                  </button>
+                </div>
+              </div>
+              @if (nameInvalid) {
+                <p [id]="'social-name-error-' + $index" class="font-medium text-error type-body" role="alert">
+                  {{ 'seller.enterANameForThisLink' | translate }}
+                </p>
+              }
+              @if (urlInvalid) {
+                <p [id]="'social-url-error-' + $index" class="font-medium text-error type-body" role="alert">
+                  {{
+                    (urlRequired
+                      ? 'common.enterTheLinkAddress'
+                      : 'common.useAFullAddressStartingWithHttpOrHttps') | translate
+                  }}
+                </p>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</app-seller-edit-dialog>
