@@ -1,7 +1,9 @@
 <div
-  class="w-full h-48 md:h-64 lg:h-[450px] flex flex-col justify-end overflow-hidden relative group/banner bg-canvas"
+  class="group/banner relative h-48 w-full overflow-hidden bg-canvas md:h-64 lg:h-112"
 >
-  @if (coverImageUrl()) {
+  @if (isLoading()) {
+    <div class="absolute inset-0 animate-pulse bg-mist" aria-hidden="true"></div>
+  } @else if (coverImageUrl()) {
     <img
       [src]="coverImageUrl()"
       [alt]="'seller.coverImage' | translate"
@@ -18,7 +20,7 @@
   }
 
   <!-- Edit Button -->
-  @if (editable()) {
+  @if (editable() && !isLoading()) {
     <app-edit-trigger-button
       (click)="edit.emit()"
       tooltip="Cambiar portada"

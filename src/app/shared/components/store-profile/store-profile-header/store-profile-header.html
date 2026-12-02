@@ -1,17 +1,24 @@
+@let profileRepairs = isLoading() ? null : repairSettings();
+@let hasRepairs = !!(profileRepairs?.offersRepairs && profileRepairs?.repairScope);
 <div class="flex p-4 z-10 relative group/header">
   <div class="flex w-full flex-col gap-4 lg:flex-row lg:justify-between lg:items-start">
     <div class="flex min-w-0 flex-col gap-4 items-start sm:flex-row lg:flex-1">
       <div
-        class="relative flex shrink-0 items-center justify-center bg-center bg-no-repeat aspect-square bg-cover rounded-full size-20 sm:size-32 ring-4 ring-canvas bg-paper"
-        [class.-mt-12]="hasCoverImage()"
-        [style.background-image]="avatarUrl() ? 'url(' + avatarUrl() + ')' : null"
+        class="relative -mt-12 flex size-20 shrink-0 items-center justify-center rounded-full bg-cover bg-center bg-no-repeat ring-4 ring-canvas sm:size-32"
+        [class.bg-paper]="!isLoading()"
+        [style.background-image]="!isLoading() && avatarUrl() ? 'url(' + avatarUrl() + ')' : null"
       >
-        @if (!avatarUrl()) {
+        @if (isLoading()) {
+          <span
+            class="absolute inset-0 animate-pulse rounded-full bg-mist"
+            aria-hidden="true"
+          ></span>
+        } @else if (!avatarUrl()) {
           <span class="material-symbols-outlined icon-2xl text-ink">storefront</span>
         }
 
         <!-- Edit Avatar Button -->
-        @if (editable()) {
+        @if (editable() && !isLoading()) {
           <app-edit-trigger-button
             (click)="editAvatar.emit()"
             tooltip="Cambiar logo"
@@ -21,41 +28,61 @@
           </app-edit-trigger-button>
         }
       </div>
-      <div class="flex min-w-0 flex-col justify-center pb-2">
-        <h1
-          class="break-words tracking-[-0.015em] text-ink type-section-title md:type-page-title"
-        >
-          {{ sellerName() || ('common.sellerName' | translate) }}
-        </h1>
-        @if (editable() || description()) {
-          <p
-            class="break-words whitespace-pre-line font-body font-normal leading-normal text-ink type-body"
+      <div class="flex w-full min-w-0 flex-col justify-center pb-2 sm:flex-1">
+        @if (isLoading()) {
+          <div
+            class="flex min-h-lh items-center type-section-title md:type-page-title"
+            aria-hidden="true"
           >
-            {{ description() || ('common.sellerDescription' | translate) }}
-          </p>
+            <span class="h-4 w-2/3 max-w-56 animate-pulse bg-mist"></span>
+          </div>
+          <div class="flex min-h-lh items-center type-body" aria-hidden="true">
+            <span class="h-3 w-full max-w-80 animate-pulse bg-mist"></span>
+          </div>
+        } @else {
+          <h1
+            class="break-words tracking-[-0.015em] text-ink type-section-title md:type-page-title"
+          >
+            {{ sellerName() || ('common.sellerName' | translate) }}
+          </h1>
+          @if (editable() || description()) {
+            <p
+              class="break-words whitespace-pre-line font-body font-normal leading-normal text-ink type-body"
+            >
+              {{ description() || ('common.sellerDescription' | translate) }}
+            </p>
+          }
         }
       </div>
     </div>
-    @if (editable() || (repairSettings()?.offersRepairs && repairSettings()?.repairScope)) {
+    @if (editable() || hasRepairs) {
       <div class="flex w-full flex-col items-end gap-3 lg:w-80 lg:shrink-0">
-        <app-vendor-repair-badge [profile]="repairSettings()" class="block w-full max-w-sm" />
         @if (editable()) {
           <div class="flex w-full flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               (click)="editProfile.emit()"
-              class="inline-flex items-center gap-2 rounded-control border border-line px-4 py-2 font-bold uppercase tracking-wider text-ink transition-colors hover:border-ink hover:bg-mist hover:text-ink type-control"
+              class="inline-flex items-center gap-2 rounded-control border border-line px-4 py-2 font-bold uppercase tracking-wider text-ink transition-colors enabled:hover:border-ink enabled:hover:bg-mist disabled:animate-pulse disabled:bg-mist disabled:text-transparent type-control"
               [attr.aria-label]="'seller.editProfile' | translate"
+              [attr.aria-hidden]="isLoading() || null"
+              [disabled]="isLoading()"
             >
               <span class="material-symbols-outlined icon-sm" aria-hidden="true">edit</span>
               {{ 'seller.editProfile' | translate }}
             </button>
             <span
-              class="inline-flex items-center rounded-control bg-sand px-4 py-2 text-sm font-bold uppercase tracking-wider text-ink"
+              class="inline-flex items-center rounded-control bg-sand px-4 py-2 text-sm font-bold uppercase tracking-wider"
+              [class.text-ink]="!isLoading()"
+              [class.text-transparent]="isLoading()"
+              [class.animate-pulse]="isLoading()"
+              [attr.aria-hidden]="isLoading() || null"
             >
               {{ 'seller.pilotDashboard' | translate }}
             </span>
           </div>
+        }
+        @if (hasRepairs) {
+          <app-vendor-repair-badge [profile]="profileRepairs" class="block w-full max-w-sm" />
         }
       </div>
     }

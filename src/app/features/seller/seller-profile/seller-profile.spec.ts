@@ -110,6 +110,36 @@ describe('SellerProfile', () => {
     expect(loadUserProducts).toHaveBeenCalledOnce();
   });
 
+  it('keeps the cover and avatar containers when the profile finishes loading', () => {
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const cover = page.querySelector('app-store-cover-banner > div');
+    const avatar = page.querySelector('app-store-profile-header .size-20');
+    const editProfile = page.querySelector<HTMLButtonElement>('button[aria-label="Editar perfil"]')!;
+    expect(cover?.querySelector('.animate-pulse')).not.toBeNull();
+    expect(avatar?.querySelector('.animate-pulse')).not.toBeNull();
+    expect(editProfile.disabled).toBe(true);
+    expect(page.querySelector('app-store-cover-banner button')).toBeNull();
+
+    vendorProfileState.set({
+      ...vendorProfileFixture(),
+      coverImage: 'https://storage.example/cover.webp',
+      logoUrl: 'https://storage.example/logo.webp',
+    });
+    profileLoadingState.set(false);
+    fixture.detectChanges();
+
+    expect(page.querySelector('app-store-cover-banner > div')).toBe(cover);
+    expect(page.querySelector('app-store-profile-header .size-20')).toBe(avatar);
+    expect(cover?.querySelector('img')?.getAttribute('src')).toBe('https://storage.example/cover.webp');
+    expect(avatar?.querySelector('.animate-pulse')).toBeNull();
+    expect(editProfile.disabled).toBe(false);
+    const repairBadge = page.querySelector('[data-repair-badge]')!;
+    expect(
+      editProfile.compareDocumentPosition(repairBadge) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('shows the store and connects its editing controls in the seller panel', () => {
     vendorProfileState.set(vendorProfileFixture());
     profileLoadingState.set(false);

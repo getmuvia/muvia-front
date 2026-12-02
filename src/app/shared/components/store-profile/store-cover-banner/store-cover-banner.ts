@@ -9,6 +9,7 @@ import { EditTriggerButton } from '@shared/components/buttons/edit-trigger-butto
 })
 export class StoreCoverBanner {
     readonly coverImage = input<string | null>(null);
+    readonly isLoading = input(false);
     readonly editable = input(false);
     private readonly failedImage = signal<string | null>(null);
     readonly edit = output<void>();

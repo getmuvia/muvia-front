@@ -1,30 +1,7 @@
-@if (isProfileLoading()) {
-  <!-- Cover Skeleton -->
-  <div class="store-profile-shell">
-    <app-skeleton height="16rem" className="w-full mb-8 rounded-control"></app-skeleton>
-  </div>
-
-  <!-- Header Skeleton -->
+@let profileLoading = isProfileLoading();
+@if (!profileLoading && isProfileError()) {
   <div
-    class="store-profile-shell relative z-10 -mt-20 mb-8 flex flex-col items-end gap-6 px-4 md:flex-row md:px-8"
-  >
-    <app-skeleton
-      shape="circle"
-      width="160px"
-      height="160px"
-      className="border-4 border-line"
-    ></app-skeleton>
-    <div class="flex-1 w-full pb-4 space-y-3">
-      <app-skeleton width="40%" height="2.5rem"></app-skeleton>
-      <app-skeleton width="60%" height="1.25rem"></app-skeleton>
-    </div>
-    <div class="pb-4">
-      <app-skeleton width="140px" height="42px" className="rounded-control"></app-skeleton>
-    </div>
-  </div>
-} @else if (isProfileError()) {
-  <div
-    class="store-profile-shell rounded-panel border border-error/20 bg-error/5 p-8 text-center"
+    class="rounded-panel border border-error/20 bg-error/5 p-8 text-center"
     role="alert"
   >
     <span class="material-symbols-outlined icon-2xl text-error/60" aria-hidden="true"
@@ -45,9 +22,14 @@
     </button>
   </div>
 } @else {
-  <div class="store-profile-shell store-profile-hero overflow-hidden rounded-control bg-canvas">
+  <div
+    class="overflow-hidden rounded-control border border-line bg-canvas"
+    [attr.aria-busy]="profileLoading || null"
+    [attr.aria-label]="profileLoading ? ('seller.loadingStore' | translate) : null"
+  >
     <app-store-cover-banner
       [coverImage]="coverImageUrl()"
+      [isLoading]="profileLoading"
       [editable]="true"
       (edit)="openEditModal('cover')"
     />
@@ -56,7 +38,7 @@
       [avatarUrl]="avatarUrl()"
       [sellerName]="sellerName()"
       [description]="sellerDescription()"
-      [hasCoverImage]="!!coverImageUrl()"
+      [isLoading]="profileLoading"
       [repairSettings]="vendorProfile()"
       [editable]="true"
       (editAvatar)="openEditModal('avatar')"
@@ -87,10 +69,10 @@
 >
 </app-profile-metadata-edit-modal>
 
-<div class="store-profile-shell mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
-  @if (isProfileLoading()) {
+<div class="mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
+  @if (profileLoading) {
     <!-- Sidebar Skeleton -->
-    <div class="w-full lg:w-80 space-y-6">
+    <div class="w-full space-y-6 lg:w-64 lg:shrink-0">
       <div class="space-y-4 rounded-panel bg-paper p-6">
         <app-skeleton width="50%" height="1.5rem"></app-skeleton>
         <div class="space-y-2">
