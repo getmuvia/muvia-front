@@ -1,3 +1,6 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
@@ -11,6 +14,26 @@ import { Category } from '@core/models/category/category';
 import { MarketService } from '@core/services/market/market';
 import { ProductList } from './product-list';
 import { I18nService } from '@core/services/i18n/i18n';
+
+describe('ProductList prerendering', () => {
+  it('renders the catalog loading state without fetching live data', async () => {
+    TestBed.configureTestingModule({
+      imports: [ProductList],
+      providers: [
+        { provide: PLATFORM_ID, useValue: 'server' },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    const fixture = TestBed.createComponent(ProductList);
+    await fixture.whenStable();
+
+    TestBed.inject(HttpTestingController).verify();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('.catalog-results')?.getAttribute('aria-busy')).toBe('true');
+    expect(page.querySelector('app-product-grid app-skeleton')).not.toBeNull();
+  });
+});
 
 describe('ProductList', () => {
   afterEach(() => localStorage.removeItem('muvia.language'));
