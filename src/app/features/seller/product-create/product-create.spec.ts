@@ -36,6 +36,17 @@ describe('ProductCreate', () => {
   let isStoreError: WritableSignal<boolean>;
   let productError: WritableSignal<AppError | null>;
 
+  const category = {
+    id: 'category-id',
+    code: 'CHAIR',
+    name: 'Sillas',
+    parentId: null,
+    description: '',
+    imageUrl: '',
+    level: 1,
+    isSelectable: true,
+  };
+
   const validForm: ProductFormData = {
     ...INITIAL_PRODUCT_FORM,
     condition: ProductCondition.NEW,
@@ -43,7 +54,7 @@ describe('ProductCreate', () => {
     description: 'Silla de madera para comedor contemporáneo.',
     price: 850,
     stock: 2,
-    categoryId: 'category-id',
+    categoryId: category.id,
     weight: '8 kg',
     material: 'Madera',
     color: 'Natural',
@@ -51,6 +62,39 @@ describe('ProductCreate', () => {
     dimensionHeight: 82,
     dimensionDepth: 52,
     dimensionUnit: 'cm',
+  };
+
+  const existingProduct: Product = {
+    id: 'product-id',
+    condition: validForm.condition,
+    sellerId: 'seller-id',
+    categoryId: category.id,
+    title: validForm.title,
+    description: validForm.description,
+    price: '850.00',
+    stock: validForm.stock,
+    specifications: {
+      weight: validForm.weight,
+      material: validForm.material,
+      color: validForm.color,
+      dimensions: {
+        width: validForm.dimensionWidth,
+        height: validForm.dimensionHeight,
+        depth: validForm.dimensionDepth,
+        unit: validForm.dimensionUnit,
+      },
+    },
+    keywords: ['silla'],
+    createdAt: '2026-09-23T00:00:00.000Z',
+    assets: [{
+      id: 'saved-image',
+      productId: 'product-id',
+      type: 'image',
+      url: 'https://storage.example/silla.webp',
+      isPrimary: true,
+      metadata: null,
+    }],
+    category,
   };
 
   beforeEach(async () => {
@@ -101,7 +145,7 @@ describe('ProductCreate', () => {
         },
         {
           provide: CategoryService,
-          useValue: { getCategories: vi.fn().mockReturnValue(of([])) },
+          useValue: { getCategories: vi.fn().mockReturnValue(of([category])) },
         },
         {
           provide: UploadFileService,
@@ -227,35 +271,14 @@ describe('ProductCreate', () => {
   });
 
   it('shows the populated form only after the requested product loads', () => {
-    fixture.componentRef.setInput('id', 'product-id');
+    fixture.componentRef.setInput('id', existingProduct.id);
     fixture.detectChanges();
 
-    selectedProduct.set({
-      id: 'product-id',
-      condition: ProductCondition.NEW,
-      sellerId: 'seller-id',
-      categoryId: 'category-id',
-      title: 'Silla Nórdica',
-      description: 'Silla de madera para comedor contemporáneo.',
-      price: '850.00',
-      stock: 2,
-      specifications: {},
-      keywords: ['silla'],
-      createdAt: '2026-09-23T00:00:00.000Z',
-      assets: [],
-      category: {
-        id: 'category-id',
-        parentId: null,
-        name: 'Sillas',
-        description: '',
-        imageUrl: '',
-        level: 1,
-      },
-    });
+    selectedProduct.set(existingProduct);
     isStoreLoading.set(false);
     fixture.detectChanges();
 
-    expect(component.formData()?.title).toBe('Silla Nórdica');
+    expect(component.formData()?.title).toBe(existingProduct.title);
     expect(fixture.nativeElement.querySelector('app-product-form')).not.toBeNull();
   });
 
@@ -403,6 +426,55 @@ describe('ProductCreate', () => {
     );
     expect(createProduct).not.toHaveBeenCalled();
     expect(deleteFile).not.toHaveBeenCalled();
+  });
+
+  it('shows a localized update conflict and keeps the edited values for the next save', async () => {
+    const conflict = new HttpErrorResponse({
+      status: 409,
+      error: {
+        code: 'PRODUCT_LIMIT_REACHED',
+        message: 'Internal limit details',
+        correlationId: 'edit-request-id',
+      },
+    });
+    updateProduct.mockReturnValueOnce(throwError(() => conflict));
+    const navigate = TestBed.inject(Router).navigate;
+    const logger = TestBed.inject(LoggerService);
+
+    fixture.componentRef.setInput('id', existingProduct.id);
+    fixture.detectChanges();
+    selectedProduct.set(existingProduct);
+    isStoreLoading.set(false);
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const title = page.querySelector<HTMLInputElement>('#product-title')!;
+    const save = page.querySelector<HTMLButtonElement>('app-product-form button[type="submit"]')!;
+    const editedTitle = 'Silla Nórdica restaurada';
+    title.value = editedTitle;
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    save.click();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const alert = page.querySelector('app-product-form [role="alert"]');
+      expect(alert?.textContent).toContain('Alcanzaste el límite de productos permitidos.');
+      expect(alert?.textContent).not.toContain('Internal limit details');
+      expect(save.disabled).toBe(false);
+    });
+
+    const dto = expect.objectContaining({ title: editedTitle });
+    const feedback = expect.objectContaining({ errorFeedback: 'local' });
+    expect(updateProduct).toHaveBeenCalledExactlyOnceWith(existingProduct.id, dto, feedback);
+    expect(logger.error).toHaveBeenCalledWith('Failed to save product', conflict, 'ProductCreate');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(title.value).toBe(editedTitle);
+
+    save.click();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['/seller/profile']));
+    expect(updateProduct).toHaveBeenCalledTimes(2);
+    expect(updateProduct).toHaveBeenLastCalledWith(existingProduct.id, dto, feedback);
   });
 
   it('keeps gallery previews across panel changes and releases removed and discarded images', () => {
