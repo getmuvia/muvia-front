@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-export type ToastType = 'success' | 'error' | 'info' | 'warning';
+export type ToastType = 'success' | 'error' | 'warning';
 
 export interface Toast {
     readonly id: number;
@@ -17,7 +17,7 @@ export class ToastService {
 
     readonly toasts = this.activeToasts.asReadonly();
 
-    show(message: string, type: ToastType = 'info', duration = 3000): void {
+    private show(message: string, type: ToastType, duration: number): void {
         const normalizedMessage = message.trim();
         if (!normalizedMessage) return;
 
@@ -42,10 +42,6 @@ export class ToastService {
 
     error(message: string, duration = 6000): void {
         this.show(message, 'error', duration);
-    }
-
-    info(message: string, duration = 4000): void {
-        this.show(message, 'info', duration);
     }
 
     warning(message: string, duration = 6000): void {

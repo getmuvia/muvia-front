@@ -23,8 +23,8 @@ describe('ToastService', () => {
     });
 
     it('assigns stable unique identifiers without relying on timestamps', () => {
-        service.info('Primer mensaje', 0);
-        service.info('Segundo mensaje', 0);
+        service.success('Primer mensaje', 0);
+        service.success('Segundo mensaje', 0);
 
         const [firstToast, secondToast] = service.toasts();
         expect(firstToast.id).not.toBe(secondToast.id);

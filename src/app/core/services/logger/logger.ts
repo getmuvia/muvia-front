@@ -3,7 +3,7 @@ import { Injectable, isDevMode } from '@angular/core';
 import { isAppError } from '@core/models/errors/api-error.model';
 import { ErrorTelemetryService } from '@core/observability/error-telemetry';
 
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+export type LogLevel = 'info' | 'warn' | 'error';
 
 export interface LogEntry {
     level: LogLevel;
@@ -27,18 +27,10 @@ export class LoggerService {
     constructor(private readonly telemetry: ErrorTelemetryService) {}
 
     private readonly levelColors: Record<LogLevel, string> = {
-        debug: '#9E9E9E',
         info: '#2196F3',
         warn: '#FF9800',
         error: '#F44336'
     };
-
-    /**
-     * Log a debug message (only in development)
-     */
-    debug(message: string, data?: unknown, context?: string): void {
-        this.log('debug', message, data, context);
-    }
 
     /**
      * Log an info message
@@ -89,11 +81,6 @@ export class LoggerService {
         const message = `%c${time} ${entry.level.toUpperCase()} ${prefix} ${entry.message}`;
 
         switch (entry.level) {
-            case 'debug':
-                entry.data !== undefined
-                    ? console.debug(message, style, entry.data)
-                    : console.debug(message, style);
-                break;
             case 'info':
                 entry.data !== undefined
                     ? console.info(message, style, entry.data)

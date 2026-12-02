@@ -14,7 +14,6 @@ import { ToastService } from '@core/services/toast/toast';
           class="pointer-events-auto flex w-full max-w-md transform items-center justify-between rounded-panel p-4 transition-all duration-300 animate-slide-in sm:w-auto sm:min-w-[300px]"
           [class.bg-success]="toast.type === 'success'"
           [class.bg-error]="toast.type === 'error'"
-          [class.bg-ink]="toast.type === 'info'"
           [class.bg-line]="toast.type === 'warning'"
           [class.text-canvas]="toast.type !== 'warning'"
           [class.text-ink]="toast.type === 'warning'"
@@ -32,9 +31,6 @@ import { ToastService } from '@core/services/toast/toast';
                 }
                 @case ('error') {
                   error
-                }
-                @case ('info') {
-                  info
                 }
                 @case ('warning') {
                   warning

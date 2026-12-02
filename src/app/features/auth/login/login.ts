@@ -1,5 +1,5 @@
 import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   FormField,
@@ -10,7 +10,7 @@ import {
   email,
 } from '@angular/forms/signals';
 import { AuthService } from '@core/auth/services/auth';
-import { LoginData } from '@core/auth/models/auth.models'
+import type { LoginData } from '@core/auth/models/auth.models';
 
 @Component({
   selector: 'app-login',
@@ -21,6 +21,7 @@ export class Login {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly demoCredentials: LoginData = {
     email: 'decor@decor.com',
@@ -43,8 +44,8 @@ export class Login {
 
   showPassword = signal(false);
 
-  isLoading = this.authService.isLoading;
-  error = this.authService.error;
+  readonly isLoading = this.authService.isLoading;
+  readonly error = signal<string | null>(null);
 
   togglePasswordVisibility(): void {
     this.showPassword.update((v) => !v);
@@ -62,11 +63,14 @@ export class Login {
     event.preventDefault();
 
     submit(this.loginForm, async () => {
-      const credentials = this.loginForm().value();
-      const success = await this.authService.login(credentials);
+      this.error.set(null);
+      const result = await this.authService.login(this.loginForm().value());
+      if (this.destroyRef.destroyed) return;
 
-      if (success) {
-        this.router.navigateByUrl(this.getSafeReturnUrl());
+      if (result.success) {
+        await this.router.navigateByUrl(this.getSafeReturnUrl());
+      } else {
+        this.error.set(result.message);
       }
     });
   }
