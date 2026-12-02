@@ -6,6 +6,5 @@ import { ToastContainer } from '@shared/components/toast-container/toast-contain
   selector: 'app-root',
   imports: [RouterOutlet, ToastContainer],
   templateUrl: './app.html',
-  styleUrl: './app.css'
 })
 export class App {}

@@ -11,7 +11,7 @@
       [formField]="titleField()"
       [attr.aria-invalid]="isFieldInvalid(titleField())"
       [attr.aria-describedby]="isFieldInvalid(titleField()) ? 'product-title-error' : null"
-      class="w-full rounded-control border border-line bg-canvas px-4 py-3 text-ink placeholder-text-light/40 transition-colors focus:border-ink focus:ring-0 font-body type-control"
+      class="w-full rounded-control border border-line bg-canvas px-4 py-3 text-ink transition-colors focus:border-ink focus:ring-0 font-body type-control"
       [placeholder]="'seller.eGMinimalistFloorLamp' | translate"
       type="text"
     />
@@ -81,7 +81,7 @@
       [attr.aria-describedby]="
         isFieldInvalid(descriptionField()) ? 'product-description-error' : null
       "
-      class="w-full rounded-control border border-line bg-canvas p-4 text-ink placeholder-text-light/40 resize-none transition-colors focus:border-ink focus:ring-0 font-body type-control"
+      class="w-full rounded-control border border-line bg-canvas p-4 text-ink resize-none transition-colors focus:border-ink focus:ring-0 font-body type-control"
       [placeholder]="'seller.describeTheStoryInspirationAndDetailsOfYourPiece' | translate"
       rows="4"
     ></textarea>
@@ -119,7 +119,7 @@
           [formField]="priceField()"
           [attr.aria-invalid]="isFieldInvalid(priceField())"
           [attr.aria-describedby]="isFieldInvalid(priceField()) ? 'product-price-error' : null"
-          class="w-full rounded-control border border-line bg-canvas py-3 pl-12 pr-4 text-ink placeholder-text-light/40 transition-colors focus:border-ink focus:ring-0 font-body type-control"
+          class="w-full rounded-control border border-line bg-canvas py-3 pl-12 pr-4 text-ink transition-colors focus:border-ink focus:ring-0 font-body type-control"
           placeholder="0.00"
           type="number"
           step="0.01"
