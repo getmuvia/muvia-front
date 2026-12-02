@@ -13,7 +13,7 @@ export class StoreProfileHeader {
     readonly avatarUrl = input<string>('');
     readonly sellerName = input<string>('');
     readonly description = input<string>('');
-    readonly hasCoverImage = input<boolean>(false);
+    readonly isLoading = input(false);
     readonly repairSettings = input<VendorProfile | null>(null);
     readonly editable = input(false);
 

@@ -1,18 +1,8 @@
-<main class="w-full px-4 pb-20 pt-6 sm:px-6 lg:px-10 lg:pb-24 lg:pt-10 2xl:px-12">
+<main class="muvia-wide-container pb-20 pt-6 lg:pb-24 lg:pt-10">
   @let view = state();
-  @if (view.status === 'loading') {
-    <div
-      aria-busy="true"
-      [attr.aria-label]="'seller.loadingStore' | translate"
-      class="store-profile-shell space-y-6"
-    >
-      <app-skeleton height="16rem" className="w-full rounded-panel" />
-      <app-skeleton width="60%" height="2.5rem" />
-      <app-skeleton width="90%" height="1.25rem" />
-    </div>
-  } @else if (view.status === 'error') {
+  @if (view.status === 'error') {
     <section
-      class="store-profile-shell rounded-panel border border-line bg-canvas p-8 text-center"
+      class="rounded-panel border border-line bg-canvas p-8 text-center"
       role="alert"
     >
       <span class="material-symbols-outlined icon-2xl text-ink" aria-hidden="true"
@@ -37,78 +27,82 @@
       }
     </section>
   } @else {
-    @let profile = view.vendor.vendorProfile;
+    @let profile = view.status === 'ready' ? view.vendor.vendorProfile : null;
     <div
-      class="store-profile-shell store-profile-hero overflow-hidden rounded-control bg-canvas"
-      data-store-profile
+      class="overflow-hidden rounded-control border border-line bg-canvas"
+      [attr.data-store-profile]="profile ? '' : null"
+      [attr.aria-busy]="!profile || null"
+      [attr.aria-label]="!profile ? ('seller.loadingStore' | translate) : null"
     >
-      <app-store-cover-banner [coverImage]="profile.coverImage || ''" />
+      <app-store-cover-banner [coverImage]="profile?.coverImage || ''" [isLoading]="!profile" />
       <app-store-profile-header
-        [avatarUrl]="profile.logoUrl || ''"
-        [sellerName]="profile.businessName"
-        [description]="profile.description || ''"
-        [hasCoverImage]="!!profile.coverImage"
+        [avatarUrl]="profile?.logoUrl || ''"
+        [sellerName]="profile?.businessName || ''"
+        [description]="profile?.description || ''"
         [repairSettings]="profile"
+        [isLoading]="!profile"
       />
     </div>
 
-    <div class="store-profile-shell mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
-      @if (hasSidebar()) {
-        <app-store-sidebar
-          [aboutText]="profile.aboutMe || ''"
-          [businessHours]="profile.businessHours || {}"
-          [socialLinks]="profile.socialLinks || []"
-        />
-      }
-      <section
-        id="productos"
-        class="store-products min-w-0 flex-1"
-        [attr.aria-label]="'seller.sellerProducts' | translate"
-      >
-        @let products = productsState();
-        <div class="flex items-center gap-3">
-          <h2 class="text-ink type-section-title">{{ 'catalog.products' | translate }}</h2>
-          @if (products.status === 'ready') {
-            <span class="bg-mist px-3 py-1 text-sm font-semibold text-ink">{{
-              products.page.total
-            }}</span>
-          }
-        </div>
-        @if (products.status === 'loading') {
-          <div
-            class="store-product-grid-skeleton mt-6 grid gap-6"
-            aria-busy="true"
-            [attr.aria-label]="'catalog.loading' | translate"
-          >
-            @for (item of [1, 2, 3, 4, 5, 6]; track item) {
-              <app-skeleton height="20rem" className="w-full rounded-control" />
+    @if (profile) {
+      <div class="mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
+        @if (hasSidebar()) {
+          <app-store-sidebar
+            [aboutText]="profile.aboutMe || ''"
+            [businessHours]="profile.businessHours || {}"
+            [socialLinks]="profile.socialLinks || []"
+          />
+        }
+        <section
+          id="productos"
+          class="store-products min-w-0 flex-1"
+          [attr.aria-label]="'seller.sellerProducts' | translate"
+        >
+          @let products = productsState();
+          <div class="flex items-center gap-3">
+            <h2 class="text-ink type-section-title">{{ 'catalog.products' | translate }}</h2>
+            @if (products.status === 'ready') {
+              <span class="bg-mist px-3 py-1 text-sm font-semibold text-ink">{{
+                products.page.total
+              }}</span>
             }
           </div>
-        } @else if (products.status === 'error') {
-          <div
-            class="mt-6 rounded-control border border-line bg-canvas p-6"
-            role="alert"
-          >
-            <p class="text-ink type-body">{{ products.message | uiText }}</p>
-            <button
-              type="button"
-              (click)="retryProducts()"
-              class="mt-4 min-h-11 rounded-control border border-line px-5 py-2 font-semibold text-ink hover:bg-mist"
+          @if (products.status === 'loading') {
+            <div
+              class="store-product-grid-skeleton mt-6 grid gap-6"
+              aria-busy="true"
+              [attr.aria-label]="'catalog.loading' | translate"
             >
-              {{ 'common.retry' | translate }}
-            </button>
-          </div>
-        } @else {
-          <app-store-product-grid [products]="products.page.data" />
-          @if (products.page.totalPages > 1) {
-            <app-pagination
-              [currentPage]="currentProductPage()"
-              [totalPages]="products.page.totalPages"
-              (pageChange)="changeProductPage($event)"
-            />
+              @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+                <app-skeleton height="20rem" className="w-full rounded-control" />
+              }
+            </div>
+          } @else if (products.status === 'error') {
+            <div
+              class="mt-6 rounded-control border border-line bg-canvas p-6"
+              role="alert"
+            >
+              <p class="text-ink type-body">{{ products.message | uiText }}</p>
+              <button
+                type="button"
+                (click)="retryProducts()"
+                class="mt-4 min-h-11 rounded-control border border-line px-5 py-2 font-semibold text-ink hover:bg-mist"
+              >
+                {{ 'common.retry' | translate }}
+              </button>
+            </div>
+          } @else {
+            <app-store-product-grid [products]="products.page.data" />
+            @if (products.page.totalPages > 1) {
+              <app-pagination
+                [currentPage]="currentProductPage()"
+                [totalPages]="products.page.totalPages"
+                (pageChange)="changeProductPage($event)"
+              />
+            }
           }
-        }
-      </section>
-    </div>
+        </section>
+      </div>
+    }
   }
 </main>

@@ -13,12 +13,8 @@
     </div>
   } @else {
     <!-- Comparison Container -->
-    <div class="w-full max-w-[1600px] mx-auto p-2 md:p-4">
-      <!-- Fixed size container - both images will fit within this exact same box -->
-      <div
-        class="relative w-full bg-canvas overflow-hidden"
-        style="height: 75vh"
-      >
+    <div class="muvia-content-container py-2 md:py-4">
+      <div class="relative aspect-square max-h-dvh w-full overflow-hidden bg-canvas sm:aspect-video">
         <!-- Generated Image (Background) -->
         <img
           [src]="result()?.stagedImageUrl ?? ''"
@@ -26,7 +22,7 @@
           class="absolute inset-0 w-full h-full object-contain"
         />
 
-        <!-- Original Image (Overlay with Clip Path) - SAME size container -->
+        <!-- Original image clipped within the same comparison frame -->
         <div
           class="absolute inset-0 w-full h-full bg-canvas transition-all duration-75 ease-out"
           [style.clip-path]="
@@ -86,7 +82,7 @@
     </div>
 
     <!-- Selected product -->
-    <div class="container mx-auto px-4 mt-8 relative z-10">
+    <div class="muvia-content-container relative z-10 mt-8">
       <h3 class="text-ink mb-2 type-card-title">
         {{ 'staging.productUsed' | translate }}
       </h3>
@@ -95,7 +91,7 @@
       </p>
 
       @if (selectedProduct(); as product) {
-        <div class="max-w-[260px] pb-4">
+        <div class="max-w-64 pb-4">
           <app-product-card [product]="product" class="block"> </app-product-card>
         </div>
       }
