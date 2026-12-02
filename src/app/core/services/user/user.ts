@@ -93,10 +93,6 @@ export class UserService {
     this.vendorProfileRequest = request.closed ? null : request;
   }
 
-  getProfile(): Observable<User> {
-    return this.http.get<User>(API_ENDPOINTS.USERS.ME);
-  }
-
   private resetProfileRefresh(): void {
     this.vendorProfileRequest?.unsubscribe();
     this.vendorProfileRequest = null;

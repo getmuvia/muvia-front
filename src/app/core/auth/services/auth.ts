@@ -11,6 +11,8 @@ import { SILENT_SESSION_CHECK } from '../models/auth-http-context';
 
 const SESSION_VERIFICATION_TIMEOUT_MS = 5000;
 
+type LoginResult = { success: true } | { success: false; message: string };
+
 @Injectable({
   providedIn: 'root'
 })
@@ -33,9 +35,8 @@ export class AuthService {
   /**
    * Login with credentials.
    */
-  async login(credentials: LoginData): Promise<boolean> {
+  async login(credentials: LoginData): Promise<LoginResult> {
     this.state.setLoading(true);
-    this.state.clearError();
 
     try {
       const response = await firstValueFrom(
@@ -44,10 +45,9 @@ export class AuthService {
         })
       );
       this.state.startSession(response);
-      return true;
+      return { success: true };
     } catch (error) {
-      this.state.setError(parseAuthError(error));
-      return false;
+      return { success: false, message: parseAuthError(error) };
     } finally {
       this.state.setLoading(false);
     }

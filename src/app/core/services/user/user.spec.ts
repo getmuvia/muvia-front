@@ -136,7 +136,7 @@ describe('UserService vendor profile state', () => {
     const otherUser: User = { id: 'next-id', email: 'next@example.com', role: USER_ROLES.VENDOR };
     const login = auth.login({ email: otherUser.email, password: 'password' });
     httpTesting.expectOne(API_ENDPOINTS.AUTH.LOGIN).flush({ accessToken: 'next-token', user: otherUser });
-    await expect(login).resolves.toBe(true);
+    await expect(login).resolves.toEqual({ success: true });
     saveRequest.flush({ ...owner, vendorProfile: { ...originalProfile, businessName: 'Old edit' } });
     await saved;
 

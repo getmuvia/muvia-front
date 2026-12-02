@@ -1,4 +1,5 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   EMPTY, Observable, Subject, catchError, combineLatest, defer, distinctUntilChanged,
@@ -45,7 +46,7 @@ function initialCatalogState(filters: ProductListFilters): CatalogState {
     products: [],
     relatedProducts: [],
     interpretation: null,
-    isLoading: false,
+    isLoading: true,
     error: null,
     categoryResolutionError: null,
     page: 1,
@@ -59,6 +60,7 @@ function initialCatalogState(filters: ProductListFilters): CatalogState {
 @Injectable()
 export class ProductCatalog {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly productsApi = inject(ProductService);
   private readonly searchApi = inject(HybridSearchService);
   private readonly categoriesApi = inject(CategoryService);
@@ -111,12 +113,12 @@ export class ProductCatalog {
   readonly isLoadingCategories = computed(() => this.categoryState().isLoading);
   readonly categoryListError = computed(() => this.categoryState().error);
 
-  constructor() {
+  connect(filters$: Observable<ProductListFilters>): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+
     // Category options must not delay an unfiltered product request.
     this.categoryOptions$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-  }
 
-  connect(filters$: Observable<ProductListFilters>): void {
     combineLatest([
       filters$.pipe(distinctUntilChanged(sameProductListFilters)),
       this.marketCode$,
@@ -124,7 +126,7 @@ export class ProductCatalog {
     ]).pipe(
       // Cancel the previous search, including pagination, before resolving the new category.
       switchMap(([filters, marketCode]) => {
-        this.state.set({ ...initialCatalogState(filters), isLoading: true });
+        this.state.set(initialCatalogState(filters));
         return this.resolveCategory(filters.categoryCode, marketCode).pipe(
           switchMap(category => {
             this.state.update(state => ({ ...state, category }));

@@ -32,7 +32,7 @@ describe('ToastContainer', () => {
         expect(dismissButton.type).toBe('button');
     });
 
-    it('announces informational feedback politely', () => {
+    it('announces successful actions politely', () => {
         toastService.success('Cambios guardados.', 0);
         fixture.detectChanges();
 
@@ -43,7 +43,7 @@ describe('ToastContainer', () => {
     it('updates visible notifications after dismissal and automatic expiration', () => {
         vi.useFakeTimers();
         try {
-            toastService.info('Mensaje para cerrar', 0);
+            toastService.success('Mensaje para cerrar', 0);
             toastService.success('Cambios guardados.', 1000);
             fixture.detectChanges();
 
