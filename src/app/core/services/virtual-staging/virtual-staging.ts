@@ -2,10 +2,11 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { catchError, Observable, switchMap, tap, throwError } from 'rxjs';
 import { UploadFileService } from '../uploadFile/upload-file';
-import {
+import type {
     VirtualStagingQuota,
     VirtualStagingRequest,
     VirtualStagingResponse,
+    VirtualStagingResult,
 } from '../../models/ai/virtual-staging.models';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
@@ -17,7 +18,7 @@ export class VirtualStagingService {
     private readonly http = inject(HttpClient);
     private readonly uploadService = inject(UploadFileService);
 
-    private readonly _currentResult = signal<VirtualStagingResponse | null>(null);
+    private readonly _currentResult = signal<VirtualStagingResult | null>(null);
     readonly currentResult = this._currentResult.asReadonly();
 
     private readonly _originalImageUrl = signal<string | null>(null);
@@ -63,9 +64,9 @@ export class VirtualStagingService {
                     },
                 );
             }),
-            tap(response => {
-                this._currentResult.set(response);
-                this._quota.set(response.quota);
+            tap(({ stagedImageUrl, selectedProduct, quota }) => {
+                this._currentResult.set({ stagedImageUrl, selectedProduct });
+                this._quota.set(quota);
             }),
             catchError(error => {
                 this.clearOriginalImage();

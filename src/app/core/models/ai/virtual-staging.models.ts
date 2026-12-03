@@ -15,6 +15,8 @@ export interface VirtualStagingResponse {
     metadata: StagingMetadata;
 }
 
+export type VirtualStagingResult = Readonly<Pick<VirtualStagingResponse, 'stagedImageUrl' | 'selectedProduct'>>;
+
 export interface VirtualStagingQuota {
     limit: number;
     remaining: number;
