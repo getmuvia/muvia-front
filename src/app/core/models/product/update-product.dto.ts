@@ -24,6 +24,8 @@ export interface UpdateProductDto extends ProductAvailabilityFields {
   condition?: ProductCondition;
   description?: string;
   price?: number;
+  currencyCode?: string;
+  listingId?: string;
   stock?: number;
   categoryId?: string;
   specifications?: CreateProductSpecifications;

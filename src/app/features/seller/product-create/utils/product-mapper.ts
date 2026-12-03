@@ -1,4 +1,4 @@
-import { Product } from '@core/models/product/product';
+import type { Product, ProductListing } from '@core/models/product/product';
 import { ProductFormData } from '@core/models/product/product-form.model';
 import {
   CreateProductDto,
@@ -11,15 +11,15 @@ import { ProductAvailabilityMode } from '@core/models/product/product-availabili
 /**
  * Maps a Product entity to ProductFormData for form population
  */
-export function mapProductToFormData(product: Product): ProductFormData {
+export function mapProductToFormData(product: Product, listing?: ProductListing): ProductFormData {
   const dimensions = product.specifications?.dimensions;
 
   return {
     title: product.title,
     condition: product.condition,
     description: product.description,
-    price: parseFloat(product.price),
-    stock: product.stock,
+    price: Number(listing?.price ?? product.price),
+    stock: listing?.stock ?? product.stock,
     availabilityMode: product.availabilityMode ?? ProductAvailabilityMode.IN_STOCK,
     leadTimeMinDays: product.leadTimeMinDays ?? 0,
     leadTimeMaxDays: product.leadTimeMaxDays ?? 0,

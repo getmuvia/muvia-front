@@ -81,6 +81,7 @@ export class ProductForm {
 
   // Signal Inputs
   readonly initialData = input<ProductFormData | null>(null);
+  readonly currencyCode = input.required<string>();
   readonly categories = input<Category[]>([]);
   readonly isLoadingCategories = input(true);
   readonly hasCategoryLoadError = input(false);

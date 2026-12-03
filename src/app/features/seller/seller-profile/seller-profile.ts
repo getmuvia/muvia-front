@@ -19,6 +19,7 @@ import {
 import { SidebarEditModal, SidebarFormData } from '../components/modals/sidebar-edit-modal/sidebar-edit-modal';
 import { firstValueFrom } from 'rxjs';
 import { getErrorMessage } from '@core/models/errors/api-error.model';
+import type { SocialLink } from '@core/models/user/vendor-profile';
 import { SellerProfileImageService, type ProfileImageField } from './seller-profile-image';
 
 @Component({
@@ -46,6 +47,7 @@ export class SellerProfile implements OnInit {
   private readonly userService = inject(UserService);
   private readonly auth = inject(AuthService);
   private readonly profileImages = inject(SellerProfileImageService);
+  private readonly legacySocialLinkIds = new WeakMap<SocialLink, string>();
   readonly vendorProfile = this.userService.vendorProfile;
 
   coverImageUrl = computed(() => this.userService.vendorProfile()?.coverImage || '');
@@ -53,7 +55,13 @@ export class SellerProfile implements OnInit {
   sellerName = computed(() => this.userService.vendorProfile()?.businessName || '');
   sellerDescription = computed(() => this.userService.vendorProfile()?.description || '');
   aboutText = computed(() => this.userService.vendorProfile()?.aboutMe || '');
-  socialLinks = computed(() => this.userService.vendorProfile()?.socialLinks || []);
+  socialLinks = computed(() => (this.vendorProfile()?.socialLinks ?? []).map(link => {
+    if (link.id) return link;
+
+    const id = this.legacySocialLinkIds.get(link) ?? crypto.randomUUID();
+    this.legacySocialLinkIds.set(link, id);
+    return { ...link, id };
+  }));
   businessHours = computed(() => this.userService.vendorProfile()?.businessHours || {});
 
   products = this.inventoryStore.products;

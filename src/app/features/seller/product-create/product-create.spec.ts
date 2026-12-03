@@ -1,4 +1,4 @@
-import { signal, type WritableSignal } from '@angular/core';
+import { computed, inject, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -13,6 +13,8 @@ import { ProductCondition } from '@core/models/product/product-condition';
 import { CategoryService } from '@core/services/category/category';
 import { ImageOptimizerService } from '@core/services/image-optimizer/image-optimizer.service';
 import { LoggerService } from '@core/services/logger/logger';
+import { I18nService } from '@core/services/i18n/i18n';
+import { MarketService } from '@core/services/market/market';
 import { ProductDetailStore } from '@core/services/product/product-detail.store';
 import { ProductService } from '@core/services/product/product';
 import { UploadFileService } from '@core/services/uploadFile/upload-file';
@@ -26,6 +28,8 @@ describe('ProductCreate', () => {
   let deleteFile: ReturnType<typeof vi.fn>;
   let createProduct: ReturnType<typeof vi.fn>;
   let updateProduct: ReturnType<typeof vi.fn>;
+  let getPublicationMarket: ReturnType<typeof vi.fn>;
+  let marketCode: WritableSignal<string>;
   let compressImage: ReturnType<typeof vi.fn>;
   let createObjectURL: Mock<typeof URL.createObjectURL>;
   let revokeObjectURL: Mock<typeof URL.revokeObjectURL>;
@@ -73,6 +77,7 @@ describe('ProductCreate', () => {
     description: validForm.description,
     price: '850.00',
     stock: validForm.stock,
+    listings: [{ id: 'bolivian-offer', marketCode: 'BO', currencyCode: 'BOB', price: '850.00', stock: 2, isActive: true }],
     specifications: {
       weight: validForm.weight,
       material: validForm.material,
@@ -116,6 +121,8 @@ describe('ProductCreate', () => {
       })),
     );
     updateProduct = vi.fn().mockReturnValue(of({}));
+    getPublicationMarket = vi.fn().mockReturnValue(of({ code: 'PE', currencyCode: 'PEN' }));
+    marketCode = signal('BO');
     compressImage = vi.fn((file: File) => Promise.resolve(file));
     selectedProduct = signal<Product | null>(null);
     isStoreLoading = signal(false);
@@ -157,7 +164,17 @@ describe('ProductCreate', () => {
         },
         {
           provide: ProductService,
-          useValue: { createProduct, updateProduct },
+          useValue: { createProduct, updateProduct, getPublicationMarket },
+        },
+        {
+          provide: MarketService,
+          useFactory: () => {
+            const i18n = inject(I18nService);
+            return {
+              selectedMarket: computed(() => ({ code: marketCode() })),
+              locale: computed(() => `${i18n.language()}-${marketCode()}`),
+            };
+          },
         },
         {
           provide: Router,
@@ -196,8 +213,48 @@ describe('ProductCreate', () => {
   });
 
   afterEach(() => {
+    localStorage.removeItem('muvia.language');
     TestBed.resetTestingModule();
     vi.unstubAllGlobals();
+  });
+
+  it('displays and submits the publication currency supplied by the API', async () => {
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('label[for="product-price"]')?.textContent).toContain('PEN');
+
+    await component.onFormSubmit(validForm);
+
+    expect(createProduct).toHaveBeenCalledWith(
+      expect.objectContaining({ price: validForm.price, currencyCode: 'PEN' }),
+      expect.objectContaining({ errorFeedback: 'local' }),
+    );
+  });
+
+  it('retains the selected offer when the interface language changes and submits its ID and currency', async () => {
+    const offer = { id: 'peruvian-offer', marketCode: 'PE', currencyCode: 'PEN', price: '120.00', stock: 0, isActive: true };
+    marketCode.set('PE');
+    fixture.componentRef.setInput('id', existingProduct.id);
+    fixture.detectChanges();
+    selectedProduct.set({ ...existingProduct, listings: [...existingProduct.listings!, offer] });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const price = page.querySelector<HTMLInputElement>('#product-price')!;
+    expect(price.value).toBe('120');
+    price.value = '125';
+    price.dispatchEvent(new Event('input', { bubbles: true }));
+    TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+
+    expect(price.value).toBe('125');
+    expect(page.querySelector('label[for="product-price"]')?.textContent).toContain('PEN');
+    page.querySelector<HTMLButtonElement>('app-product-form button[type="submit"]')!.click();
+
+    await vi.waitFor(() => expect(updateProduct).toHaveBeenCalledWith(
+      existingProduct.id,
+      expect.objectContaining({ listingId: offer.id, currencyCode: 'PEN', price: 125, stock: 0 }),
+      expect.objectContaining({ errorFeedback: 'local' }),
+    ));
   });
 
   it('shows a loading state instead of an empty edit form', () => {
@@ -400,7 +457,8 @@ describe('ProductCreate', () => {
       isPrimary: true,
       metadata: { alt: 'Existing image', width: 800, height: 600 },
     };
-    component.originalAssets.set([existing]);
+    selectedProduct.set({ ...existingProduct, id: 'edited-product', assets: [existing] });
+    fixture.detectChanges();
     component.imageAssets.set([
       { ...existing, type: 'image', isPrimary: false },
     ]);

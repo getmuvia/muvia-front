@@ -1,5 +1,5 @@
 import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
-import { Component, inject, signal, input, afterNextRender, DestroyRef, effect, computed } from '@angular/core';
+import { Component, inject, signal, input, afterNextRender, DestroyRef, effect, computed, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -7,13 +7,16 @@ import { ProductDetailStore } from '@core/services/product/product-detail.store'
 import { ProductService } from '@core/services/product/product';
 import { CategoryService } from '@core/services/category/category';
 import { LoggerService } from '@core/services/logger/logger';
+import { MarketService } from '@core/services/market/market';
+import { I18nService } from '@core/services/i18n/i18n';
 import { firstValueFrom } from 'rxjs';
 import { Category } from '@core/models/category/category';
 import { Product, ProductAsset } from '@core/models/product/product';
 import { ProductFormData } from '@core/models/product/product-form.model';
 import { CreateProductDto, CreateProductAsset } from '@core/models/product/create-product.dto';
 import { UpdateProductDto } from '@core/models/product/update-product.dto';
-import { toAppError } from '@core/models/errors/api-error.model';
+import { toAppError, type AppError } from '@core/models/errors/api-error.model';
+import { resolveProductListing } from '@core/models/product/product-price';
 import { ProductForm } from './components';
 import type { Model3dFileSelection, Model3dSlot } from './components/model-3d-upload/model-3d-upload';
 import {
@@ -34,6 +37,11 @@ import {
     MAX_PRODUCT_IMAGES,
 } from './utils';
 
+interface ProductPricing {
+    currencyCode: string;
+    listingId?: string;
+}
+
 interface ProductSubmission {
     id: string | null;
     form: ProductFormData;
@@ -41,6 +49,7 @@ interface ProductSubmission {
     assets: ProductDraftAssets;
     originalAssets: ProductAsset[];
     hasAssetsChanged: boolean;
+    pricing: ProductPricing;
 }
 
 const PRODUCT_MUTATION_OPTIONS = {
@@ -63,6 +72,8 @@ export class ProductCreate {
     private readonly productService = inject(ProductService);
     private readonly categoryService = inject(CategoryService);
     private readonly draftFiles = inject(ProductDraftFiles);
+    private readonly market = inject(MarketService);
+    private readonly i18n = inject(I18nService);
 
     // Edit mode state
     readonly id = input<string | null>(null);
@@ -70,6 +81,9 @@ export class ProductCreate {
 
     // Form data (passed to child)
     formData = signal<ProductFormData | null>(null);
+    private readonly pricing = signal<ProductPricing | null>(null);
+    private readonly pricingError = signal<Pick<AppError, 'message' | 'retryable'> | null>(null);
+    readonly currencyCode = computed(() => this.pricing()?.currencyCode ?? '');
     categories = signal<Category[]>([]);
     isLoadingCategories = signal(true);
     hasCategoryLoadError = signal(false);
@@ -86,6 +100,8 @@ export class ProductCreate {
     private isDestroyed = false;
 
     readonly productLoadError = computed(() => {
+        const pricingError = this.pricingError();
+        if (pricingError) return pricingError.message;
         if (!this.isEditMode() || this.formData() || !this.productDetailStore.isError()) {
             return null;
         }
@@ -94,11 +110,11 @@ export class ProductCreate {
     });
 
     readonly canRetryProductLoad = computed(() =>
-        this.productDetailStore.error()?.retryable ?? false
+        this.pricingError()?.retryable ?? this.productDetailStore.error()?.retryable ?? false
     );
 
     readonly isLoadingProduct = computed(() =>
-        this.isEditMode() && !this.formData() && !this.productLoadError()
+        !this.pricing() && !this.productLoadError()
     );
 
     // Asset change detection
@@ -125,6 +141,7 @@ export class ProductCreate {
             const id = this.id();
             this.resetProductData();
             this.productDetailStore.loadProduct(id ?? null);
+            if (!id) this.loadPublicationMarket();
         });
 
         effect(() => {
@@ -136,7 +153,14 @@ export class ProductCreate {
     }
 
     private populateFromProduct(product: Product): void {
-        this.formData.set(mapProductToFormData(product));
+        const listing = resolveProductListing(product, untracked(() => this.market.selectedMarket().code));
+        if (!listing) {
+            this.pricingError.set({ message: 'seller.priceOfferUnavailable', retryable: false });
+            return;
+        }
+        this.pricingError.set(null);
+        this.pricing.set({ currencyCode: listing.currencyCode, listingId: listing.id });
+        this.formData.set(mapProductToFormData(product, listing));
         this.keywords.set(product.keywords || []);
         this.originalAssets.set([...product.assets]);
         this.setAssets({
@@ -148,10 +172,34 @@ export class ProductCreate {
     }
 
     retryProductLoad(): void {
+        if (this.isLoadingProduct() || !this.canRetryProductLoad()) return;
         const id = this.id();
-        if (!id || this.productDetailStore.isLoading() || !this.canRetryProductLoad()) return;
+        if (id) this.productDetailStore.loadProduct(id);
+        else this.loadPublicationMarket();
+    }
 
-        this.productDetailStore.loadProduct(id);
+    private loadPublicationMarket(): void {
+        const version = this.editorVersion;
+        this.pricingError.set(null);
+        this.productService.getPublicationMarket({
+            errorFeedback: 'local',
+            errorTelemetry: { expectedStatuses: [400, 404] },
+        }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: ({ currencyCode }) => {
+                if (this.isCurrentEditor(version)) this.pricing.set({ currencyCode });
+            },
+            error: (error: unknown) => {
+                if (!this.isCurrentEditor(version)) return;
+                const unavailable = this.i18n.t('seller.publicationMarketUnavailable');
+                this.pricingError.set(toAppError(error, {
+                    fallbackMessage: unavailable,
+                    codeMessages: {
+                        VENDOR_LOCATION_REQUIRED: unavailable,
+                        MARKET_NOT_AVAILABLE: unavailable,
+                    },
+                }));
+            },
+        });
     }
 
     private loadCategories(): void {
@@ -244,10 +292,11 @@ export class ProductCreate {
     }
 
     async onFormSubmit(formValue: ProductFormData): Promise<void> {
-        if (this.isSubmitting() || this.isDestroyed) return;
+        const pricing = this.pricing();
+        if (this.isSubmitting() || this.isDestroyed || !pricing) return;
 
         const version = this.editorVersion;
-        const submission = this.captureSubmission(formValue);
+        const submission = this.captureSubmission(formValue, pricing);
         this.isSubmitting.set(true);
         this.submissionError.set(null);
 
@@ -283,6 +332,8 @@ export class ProductCreate {
         this.draftFiles.reset();
         this.isSubmitting.set(false);
         this.formData.set(null);
+        this.pricing.set(null);
+        this.pricingError.set(null);
         this.keywords.set([]);
         this.originalAssets.set([]);
         this.setAssets({ images: [], glb: null, usdz: null });
@@ -296,12 +347,15 @@ export class ProductCreate {
 
         const appError = toAppError(error, {
             fallbackMessage: 'No pudimos guardar el producto.',
-            codeMessages: { PRODUCT_LIMIT_REACHED: 'Alcanzaste el límite de productos permitidos.' },
+            codeMessages: {
+                PRODUCT_LIMIT_REACHED: 'Alcanzaste el límite de productos permitidos.',
+                PRODUCT_CURRENCY_CHANGED: this.i18n.t('seller.priceCurrencyChanged'),
+            },
         });
         return `${appError.message} Tus datos siguen guardados en el formulario.`;
     }
 
-    private captureSubmission(formValue: ProductFormData): ProductSubmission {
+    private captureSubmission(formValue: ProductFormData, pricing: ProductPricing): ProductSubmission {
         const copyAsset = (asset: CreateProductAsset): CreateProductAsset => ({
             ...asset, metadata: { ...asset.metadata },
         });
@@ -318,6 +372,7 @@ export class ProductCreate {
             },
             originalAssets: [...this.originalAssets()],
             hasAssetsChanged: this.hasAssetsChanged(),
+            pricing,
         };
     }
 
@@ -329,7 +384,10 @@ export class ProductCreate {
         );
 
         if (!submission.id) {
-            const dto: CreateProductDto = buildCreateDto(submission.form, submission.keywords, allAssets);
+            const dto: CreateProductDto = {
+                ...buildCreateDto(submission.form, submission.keywords, allAssets),
+                currencyCode: submission.pricing.currencyCode,
+            };
             await firstValueFrom(this.productService.createProduct(dto, PRODUCT_MUTATION_OPTIONS));
             return;
         }
@@ -343,7 +401,10 @@ export class ProductCreate {
             )
             : undefined;
 
-        const dto: UpdateProductDto = buildUpdateDto(submission.form, submission.keywords, updateAssets);
+        const dto: UpdateProductDto = {
+            ...buildUpdateDto(submission.form, submission.keywords, updateAssets),
+            ...submission.pricing,
+        };
         await firstValueFrom(this.productService.updateProduct(submission.id, dto, PRODUCT_MUTATION_OPTIONS));
     }
 }

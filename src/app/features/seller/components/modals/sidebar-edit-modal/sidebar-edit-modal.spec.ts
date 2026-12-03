@@ -96,12 +96,13 @@ describe('SidebarEditModal validation', () => {
   });
 
   it('keeps the remaining links bound to the correct controls after deleting a row', () => {
+    const savedId = 'c0e3eefc-07a8-4906-9fb9-76c8b29ea8e9';
     fixture.componentRef.setInput('initialData', {
       aboutMe: '',
       businessHours: {},
       socialLinks: [
-        { name: 'Store', url: 'https://store.example', icon: 'language' },
-        { name: 'Instagram', url: 'https://instagram.com/store', icon: 'instagram' },
+        { name: 'Catalog', url: 'https://store.example', icon: 'language' },
+        { id: savedId, name: 'Catalog', url: 'https://instagram.com/store', icon: 'instagram' },
       ],
     });
     fixture.detectChanges();
@@ -127,9 +128,10 @@ describe('SidebarEditModal validation', () => {
       aboutMe: '',
       businessHours: {},
       socialLinks: [
-        { name: 'Instagram', url: 'https://instagram.com/store', icon: 'instagram' },
-        { name: 'Catalog', url: 'https://catalog.example', icon: 'language' },
+        { id: savedId, name: 'Catalog', url: 'https://instagram.com/store', icon: 'instagram' },
+        { id: expect.any(String), name: 'Catalog', url: 'https://catalog.example', icon: 'language' },
       ],
     });
+    expect(save.mock.calls[0][0].socialLinks[1].id).not.toBe(savedId);
   });
 });

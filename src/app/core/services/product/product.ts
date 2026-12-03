@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import type { Market } from '@core/models/market/market';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
@@ -50,6 +51,14 @@ export class ProductService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = API_ENDPOINTS.PRODUCTS.BASE;
   private readonly marketService = inject(MarketService);
+
+  getPublicationMarket(
+    options: HttpErrorFeedbackOptions = {},
+  ): Observable<Pick<Market, 'code' | 'currencyCode'>> {
+    return this.http.get<Pick<Market, 'code' | 'currencyCode'>>(API_ENDPOINTS.PRODUCTS.PUBLICATION_MARKET, {
+      context: createHttpErrorFeedbackContext(options.errorFeedback ?? 'global', options.errorTelemetry),
+    });
+  }
 
   /**
    * Get all products for the current user.
