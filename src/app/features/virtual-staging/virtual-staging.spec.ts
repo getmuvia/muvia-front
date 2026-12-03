@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 
 import { ProductSummary } from '@core/models/product/product-summary';
 import { ProductService, type PaginatedResponse, type SearchParams } from '@core/services/product/product';
@@ -12,15 +12,17 @@ import { VirtualStagingCatalogStore } from './virtual-staging-catalog.store';
 describe('VirtualStagingCatalogStore', () => {
   let catalog: InstanceType<typeof VirtualStagingCatalogStore>;
   let searchProducts: ReturnType<typeof vi.fn>;
+  let getProductById: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     searchProducts = vi.fn(({ page = 1, search }: SearchParams) =>
       of(productPage(`${search || 'product'}-page-${page}`, page)),
     );
+    getProductById = vi.fn();
     TestBed.configureTestingModule({
       providers: [VirtualStagingCatalogStore, {
         provide: ProductService,
-        useValue: { searchProducts },
+        useValue: { searchProducts, getProductById },
       }],
     });
     catalog = TestBed.inject(VirtualStagingCatalogStore);
@@ -30,7 +32,10 @@ describe('VirtualStagingCatalogStore', () => {
 
   it('keeps the current page on failure and retries the requested page', () => {
     catalog.load();
-    expect(searchProducts).toHaveBeenCalledWith({ search: '', page: 1, limit: 6 }, { errorFeedback: 'local' });
+    expect(searchProducts).toHaveBeenCalledWith(
+      { search: '', page: 1, limit: 6, requireImage: true },
+      { errorFeedback: 'local' },
+    );
     searchProducts.mockReturnValueOnce(throwError(() => new Error('offline')));
 
     catalog.changePage(2);
@@ -42,13 +47,16 @@ describe('VirtualStagingCatalogStore', () => {
 
     catalog.retry();
 
-    expect(searchProducts).toHaveBeenLastCalledWith({ search: '', page: 2, limit: 6 }, { errorFeedback: 'local' });
+    expect(searchProducts).toHaveBeenLastCalledWith(
+      { search: '', page: 2, limit: 6, requireImage: true },
+      { errorFeedback: 'local' },
+    );
     expect(catalog.page()).toBe(2);
     expect(catalog.products().map(product => product.id)).toEqual(['product-page-2']);
     expect(catalog.error()).toBeNull();
   });
 
-  it('cancels a pending page as soon as the shopper changes the search', () => {
+  it('cancels an older page request when a different search starts', () => {
     vi.useFakeTimers();
     catalog.load();
     const delayedPage = new Subject<PaginatedResponse<ProductSummary>>();
@@ -56,30 +64,65 @@ describe('VirtualStagingCatalogStore', () => {
     catalog.changePage(2);
     expect(delayedPage.observed).toBe(true);
 
+    const searchResult = new Subject<PaginatedResponse<ProductSummary>>();
+    searchProducts.mockReturnValueOnce(searchResult);
     catalog.search(' mesa ');
+    vi.advanceTimersByTime(299);
+    expect(delayedPage.observed).toBe(true);
+    expect(searchProducts).toHaveBeenCalledTimes(2);
+    expect(catalog.products().map(product => product.id)).toEqual(['product-page-1']);
+
+    vi.advanceTimersByTime(1);
     expect(delayedPage.observed).toBe(false);
+    expect(searchProducts).toHaveBeenLastCalledWith(
+      { search: 'mesa', page: 1, limit: 6, requireImage: true },
+      { errorFeedback: 'local' },
+    );
     expect(catalog.products()).toEqual([]);
     expect(catalog.isLoading()).toBe(true);
-    vi.advanceTimersByTime(300);
+    searchResult.next(productPage('mesa-page-1', 1));
     delayedPage.next(productPage('old-page-2', 2));
 
-    expect(searchProducts).toHaveBeenLastCalledWith({ search: 'mesa', page: 1, limit: 6 }, { errorFeedback: 'local' });
     expect(catalog.page()).toBe(1);
     expect(catalog.products().map(product => product.id)).toEqual(['mesa-page-1']);
     expect(catalog.isLoading()).toBe(false);
   });
 
-  it('loads the previous search again when the shopper returns to it during the delay', () => {
+  it('keeps the loaded page when the shopper returns to the active search during the delay', () => {
     vi.useFakeTimers();
     catalog.search('mesa');
     vi.advanceTimersByTime(300);
-    catalog.search('silla');
-    catalog.search('mesa');
+    catalog.changePage(2);
+
+    catalog.search('mesas');
+    vi.advanceTimersByTime(200);
+    expect(catalog.products().map(product => product.id)).toEqual(['mesa-page-2']);
+    expect(catalog.isLoading()).toBe(false);
+
+    catalog.search(' mesa ');
     vi.advanceTimersByTime(300);
 
     expect(searchProducts).toHaveBeenCalledTimes(2);
-    expect(catalog.products().map(product => product.id)).toEqual(['mesa-page-1']);
+    expect(catalog.page()).toBe(2);
+    expect(catalog.products().map(product => product.id)).toEqual(['mesa-page-2']);
     expect(catalog.isLoading()).toBe(false);
+  });
+
+  it('uses an eligible fallback image for a product opened from a link', async () => {
+    const imageUrl = 'https://storage.example/desk.webp';
+    const product = {
+      id: 'desk',
+      assets: [
+        { type: 'image', isPrimary: true, url: 'old-desk.webp' },
+        { type: 'image', isPrimary: false, url: imageUrl },
+      ],
+    };
+    getProductById.mockReturnValueOnce(of(product));
+
+    const selection = await firstValueFrom(catalog.findProduct(product.id));
+
+    expect(selection).toEqual({ product, message: null });
+    expect(selection.product && catalog.productImage(selection.product)).toBe(imageUrl);
   });
 });
 

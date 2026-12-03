@@ -308,7 +308,7 @@
                 class="rounded-panel border border-line bg-canvas p-6 text-center text-sm font-medium text-ink"
                 role="status"
               >
-                @if (catalog.query().trim()) {
+                @if (catalog.activeQuery()) {
                   {{ 'staging.weFoundNoProductsWithImagesForThisSearch' | translate }}
                 } @else {
                   {{ 'staging.thereAreNoProductsWithImagesAvailableOnThis' | translate }}

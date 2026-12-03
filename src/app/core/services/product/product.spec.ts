@@ -46,10 +46,19 @@ describe('ProductService error feedback ownership', () => {
 
     const request = httpTesting.expectOne(req => req.url === API_ENDPOINTS.PRODUCTS.BASE);
     expect(request.request.context.get(HTTP_ERROR_FEEDBACK)).toBe('local');
+    expect(request.request.params.has('requireImage')).toBe(false);
     expect(request.request.context.get(HTTP_ERROR_TELEMETRY)).toEqual({
       expectedStatuses: [400, 422],
     });
     request.flush({ data: [], total: 0, page: 1, limit: 20, totalPages: 0 });
+  });
+
+  it('requests only products with images when the caller opts in', () => {
+    service.searchProducts({ search: 'mesa', page: 2, limit: 6, requireImage: true }).subscribe();
+
+    const request = httpTesting.expectOne(req => req.url === API_ENDPOINTS.PRODUCTS.BASE);
+    expect(request.request.params.get('requireImage')).toBe('true');
+    request.flush({ data: [], total: 0, page: 2, limit: 6, totalPages: 0 });
   });
 
   it('keeps global feedback as the default for mutations', () => {

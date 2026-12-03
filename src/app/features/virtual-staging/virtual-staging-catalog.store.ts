@@ -2,13 +2,9 @@ import { inject } from '@angular/core';
 import { tapResponse } from '@ngrx/operators';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { catchError, map, of, switchMap, timer } from 'rxjs';
+import { catchError, debounceTime, filter, map, of, pipe, switchMap, tap } from 'rxjs';
 import type { Product } from '@core/models/product/product';
-import {
-  productPreviewImage,
-  type ProductPreview,
-  type ProductSummary,
-} from '@core/models/product/product-summary';
+import type { ProductPreview, ProductSummary } from '@core/models/product/product-summary';
 import type { TranslationKey } from '@core/services/i18n/i18n';
 import { LoggerService } from '@core/services/logger/logger';
 import { ProductService } from '@core/services/product/product';
@@ -29,30 +25,33 @@ type ProductLookup = { product: Product; message: null } | { product: null; mess
 const emptyPage: CatalogPage = { products: [], page: 1, total: 0, totalPages: 0 };
 
 function productImage(product: ProductPreview): string | null {
-  const url = productPreviewImage(product)?.url;
-  return url && (url.startsWith('https://') || url.startsWith('http://')) ? url : null;
+  if ('primaryImage' in product) return product.primaryImage?.url ?? null;
+
+  const images = product.assets?.filter(
+    ({ type, url }) => type === 'image' && (url.startsWith('https://') || url.startsWith('http://')),
+  );
+  return (images?.find(({ isPrimary }) => isPrimary) ?? images?.[0])?.url ?? null;
 }
 
 export const VirtualStagingCatalogStore = signalStore(
-  withState({ ...emptyPage, query: '' }),
+  withState({ ...emptyPage, query: '', activeQuery: '' }),
   withRequestStatus<TranslationKey>(),
   withMethods((store, products = inject(ProductService), logger = inject(LoggerService)) => {
     let requestedPage = 1;
-    const loadPage = rxMethod<{ page: number; debounce?: boolean }>(
-      switchMap(({ page, debounce }) => {
-        const search = store.query().trim();
+    const loadPage = rxMethod<number>(
+      switchMap((page) => {
         requestedPage = page;
         patchState(store, setLoading());
-        return (debounce ? timer(SEARCH_DELAY_MS) : of(0)).pipe(
-          switchMap(() =>
-            products.searchProducts({ search, page, limit: PRODUCT_PAGE_SIZE }, { errorFeedback: 'local' }),
-          ),
+        return products.searchProducts(
+          { search: store.activeQuery(), page, limit: PRODUCT_PAGE_SIZE, requireImage: true },
+          { errorFeedback: 'local' },
+        ).pipe(
           tapResponse({
             next: (response) =>
               patchState(
                 store,
                 {
-                  products: response.data.filter(product => !!productImage(product)),
+                  products: response.data,
                   page: response.page,
                   total: response.total,
                   totalPages: response.totalPages,
@@ -68,25 +67,32 @@ export const VirtualStagingCatalogStore = signalStore(
       }),
     );
 
+    const searchCatalog = rxMethod<string>(
+      pipe(
+        debounceTime(SEARCH_DELAY_MS),
+        filter((query) => query !== store.activeQuery()),
+        tap((activeQuery) => {
+          patchState(store, emptyPage, { activeQuery });
+          loadPage(1);
+        }),
+      ),
+    );
+
     return {
       load(): void {
-        loadPage({ page: 1 });
+        loadPage(1);
       },
       search(query: string): void {
-        const changed = query.trim() !== store.query().trim();
         patchState(store, { query });
-        if (changed) {
-          patchState(store, emptyPage);
-          loadPage({ page: 1, debounce: true });
-        }
+        searchCatalog(query.trim());
       },
       changePage(page: number): void {
         if (!store.isLoading() && page >= 1 && page <= store.totalPages() && page !== store.page()) {
-          loadPage({ page });
+          loadPage(page);
         }
       },
       retry(): void {
-        if (!store.isLoading()) loadPage({ page: requestedPage });
+        if (!store.isLoading()) loadPage(requestedPage);
       },
       productImage,
       findProduct(productId: string) {

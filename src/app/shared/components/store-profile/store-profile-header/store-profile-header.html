@@ -20,7 +20,7 @@
         <!-- Edit Avatar Button -->
         @if (editable() && !isLoading()) {
           <app-edit-trigger-button
-            (click)="editAvatar.emit()"
+            (editRequested)="editAvatar.emit()"
             tooltip="Cambiar logo"
             customClass="bottom-0 right-0 group-hover/header:opacity-100"
             icon="photo_camera"
