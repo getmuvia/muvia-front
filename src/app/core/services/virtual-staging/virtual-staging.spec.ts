@@ -3,16 +3,35 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of } from 'rxjs';
 
+import { AuthStateService } from '@core/auth/services/auth-state';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import type { VirtualStagingResponse } from '@core/models/ai/virtual-staging.models';
 import { ProductCondition } from '@core/models/product/product-condition';
+import type { ProductSummary } from '@core/models/product/product-summary';
 import { UploadFileService } from '@core/services/uploadFile/upload-file';
 import { VirtualStagingService } from './virtual-staging';
 
 describe('VirtualStagingService', () => {
+  let http: HttpTestingController;
+  let service: VirtualStagingService;
+  let authState: AuthStateService;
+  const room = new File(['room image'], 'room.webp', { type: 'image/webp' });
+  const selectedProduct: ProductSummary = {
+    id: 'chair',
+    title: 'Accent chair',
+    price: 120,
+    currencyCode: 'PEN',
+    stock: 0,
+    category: null,
+    primaryImage: { url: 'https://storage.example.test/chair.webp', alt: null },
+  };
+
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-16T10:00:00Z'));
+    let image = 0;
     vi.stubGlobal('URL', class extends URL {
-      static override createObjectURL = vi.fn(() => 'blob:room-image');
+      static override createObjectURL = vi.fn(() => `blob:room-image-${++image}`);
       static override revokeObjectURL = vi.fn();
     });
     TestBed.configureTestingModule({
@@ -25,15 +44,25 @@ describe('VirtualStagingService', () => {
         },
       ],
     });
+    http = TestBed.inject(HttpTestingController);
+    authState = TestBed.inject(AuthStateService);
+    authState.startSession({
+      accessToken: 'staging-session',
+      user: { id: 'shopper', email: 'shopper@example.test', role: 'consumer' },
+    });
+    service = TestBed.inject(VirtualStagingService);
   });
 
   afterEach(() => {
+    http.verify();
+    authState.endSession();
+    TestBed.resetTestingModule();
     vi.unstubAllGlobals();
-    TestBed.inject(HttpTestingController).verify();
+    vi.useRealTimers();
   });
 
-  it('returns the complete API response and exposes only the result view data in state', async () => {
-    const response: VirtualStagingResponse = {
+  function responseFor(stagedImageExpiresAt: string): VirtualStagingResponse {
+    return {
       analysis: {
         roomType: 'living room',
         style: 'modern',
@@ -46,27 +75,119 @@ describe('VirtualStagingService', () => {
         condition: ProductCondition.NEW,
         title: 'Accent chair',
         description: null,
-        price: 120,
+        price: 450,
         imageUrl: 'https://storage.example.test/chair.webp',
       },
       stagedImageUrl: 'https://storage.example.test/staged.webp',
-      stagedImageExpiresAt: '2026-12-02T22:00:00Z',
+      stagedImageExpiresAt,
       quota: { limit: 10, remaining: 9 },
       metadata: { processingTimeMs: 250, productsFound: 1 },
     };
-    const service = TestBed.inject(VirtualStagingService);
-    const file = new File(['room image'], 'room.webp', { type: 'image/webp' });
-    const generation = firstValueFrom(service.generateStagedRoom(file, response.selectedProduct.id));
+  }
 
-    TestBed.inject(HttpTestingController)
-      .expectOne({ url: API_ENDPOINTS.AI.VIRTUAL_STAGING, method: 'POST' })
-      .flush(response);
+  function expectGeneration() {
+    return http.expectOne({ url: API_ENDPOINTS.AI.VIRTUAL_STAGING, method: 'POST' });
+  }
+
+  it('returns the API response and retains the selected market offer in the result', async () => {
+    const response = responseFor('2026-11-16T11:00:00Z');
+    const generation = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
+    const request = expectGeneration();
+    expect(request.request.body).toMatchObject({ productId: selectedProduct.id });
+    request.flush(response);
 
     await expect(generation).resolves.toEqual(response);
     expect(service.currentResult()).toEqual({
       stagedImageUrl: response.stagedImageUrl,
-      selectedProduct: response.selectedProduct,
+      stagedImageExpiresAt: response.stagedImageExpiresAt,
+      selectedProduct,
     });
     expect(service.quota()).toEqual(response.quota);
+  });
+
+  it('retains the scene until the signed image expires and then releases the original image', async () => {
+    const response = responseFor('2026-11-16T10:00:01Z');
+    const generation = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
+    expectGeneration().flush(response);
+    await generation;
+
+    vi.advanceTimersByTime(999);
+    expect(service.getActiveResult()?.stagedImageUrl).toBe(response.stagedImageUrl);
+    expect(service.originalImageUrl()).toBe('blob:room-image-1');
+
+    vi.advanceTimersByTime(1);
+    expect(service.currentResult()).toBeNull();
+    expect(service.originalImageUrl()).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:room-image-1');
+    expect(service.quota()).toEqual(response.quota);
+  });
+
+  it.each(['2026-11-16T09:59:59Z', 'invalid date'])('discards a scene with expiration %s', async (expiry) => {
+    const generation = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
+    expectGeneration().flush(responseFor(expiry));
+    await generation;
+
+    expect(service.currentResult()).toBeNull();
+    expect(service.originalImageUrl()).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:room-image-1');
+  });
+
+  it('clears a completed scene and its quota when the user signs out', async () => {
+    const generation = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
+    expectGeneration().flush(responseFor('2026-11-16T11:00:00Z'));
+    await generation;
+
+    authState.endSession();
+
+    expect(service.currentResult()).toBeNull();
+    expect(service.originalImageUrl()).toBeNull();
+    expect(service.quota()).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:room-image-1');
+  });
+
+  it('cancels pending generation and quota requests from the old session', async () => {
+    const generation = firstValueFrom(service.generateStagedRoom(room, selectedProduct), { defaultValue: null });
+    const generationRequest = expectGeneration();
+    const quota = firstValueFrom(service.getQuota(), { defaultValue: null });
+    const quotaRequest = http.expectOne(`${API_ENDPOINTS.AI.VIRTUAL_STAGING}/quota`);
+
+    authState.endSession();
+
+    expect(generationRequest.cancelled).toBe(true);
+    expect(quotaRequest.cancelled).toBe(true);
+    await expect(generation).resolves.toBeNull();
+    await expect(quota).resolves.toBeNull();
+    expect(service.originalImageUrl()).toBeNull();
+  });
+
+  it('replaces a previous scene and cancels its expiration timer when a new generation starts', async () => {
+    const previous = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
+    expectGeneration().flush(responseFor('2026-11-16T10:00:01Z'));
+    await previous;
+
+    const replacement = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
+    expect(service.currentResult()).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:room-image-1');
+    const response = responseFor('2026-11-16T11:00:00Z');
+    expectGeneration().flush(response);
+    await replacement;
+    vi.advanceTimersByTime(1_000);
+
+    expect(service.currentResult()?.stagedImageExpiresAt).toBe(response.stagedImageExpiresAt);
+    expect(service.originalImageUrl()).toBe('blob:room-image-2');
+  });
+
+  it('cancels a pending generation when a newer one starts', async () => {
+    const previous = firstValueFrom(service.generateStagedRoom(room, selectedProduct), { defaultValue: null });
+    const previousRequest = expectGeneration();
+
+    const replacement = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
+    expectGeneration().flush(responseFor('2026-11-16T11:00:00Z'));
+
+    expect(previousRequest.cancelled).toBe(true);
+    await expect(previous).resolves.toBeNull();
+    await replacement;
+    expect(service.originalImageUrl()).toBe('blob:room-image-2');
+    expect(service.currentResult()?.selectedProduct).toEqual(selectedProduct);
   });
 });

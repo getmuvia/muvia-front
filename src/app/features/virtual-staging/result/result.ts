@@ -1,45 +1,50 @@
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
-import { Component, computed, inject, signal, OnDestroy, OnInit } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { VirtualStagingService } from '@core/services/virtual-staging/virtual-staging';
-import type { StagingProduct, VirtualStagingResult } from '@core/models/ai/virtual-staging.models';
 import { ProductCard } from '@shared/components/product-card/product-card';
-import { Product } from '@core/models/product/product';
 import { LoggerService } from '@core/services/logger/logger';
+
+const DOWNLOAD_URL_LIFETIME_MS = 40_000;
+const DOWNLOAD_EXTENSIONS = new Map([
+    ['image/jpeg', '.jpg'],
+    ['image/jpg', '.jpg'],
+    ['image/png', '.png'],
+    ['image/webp', '.webp'],
+]);
+
+async function downloadExtension(blob: Blob): Promise<string> {
+    // Older staged images can have a storage content type that differs from the image bytes.
+    const header = String.fromCharCode(...new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
+    if (header.startsWith('\x89PNG\r\n\x1a\n')) return '.png';
+    if (header.startsWith('\xff\xd8\xff')) return '.jpg';
+    if (header.startsWith('RIFF') && header.slice(8) === 'WEBP') return '.webp';
+
+    const mimeType = blob.type.split(';', 1)[0].trim().toLowerCase();
+    return DOWNLOAD_EXTENSIONS.get(mimeType) ?? '';
+}
 
 @Component({
     selector: 'app-result',
     imports: [TranslatePipe, ProductCard],
     templateUrl: './result.html',
-    styleUrl: './result.css'
 })
-export class Result implements OnInit, OnDestroy {
+export class Result {
     private readonly router = inject(Router);
     private readonly stagingService = inject(VirtualStagingService);
     private readonly logger = inject(LoggerService);
 
-    readonly result = signal<VirtualStagingResult | null>(null);
-    originalImageUrl = this.stagingService.originalImageUrl;
-    readonly isLoading = computed(() => !this.result());
-    sliderPosition = signal(50);
-    readonly selectedProduct = computed(() => {
-        const product = this.result()?.selectedProduct;
-        return product ? this.mapToProduct(product) : null;
-    });
+    readonly result = this.stagingService.currentResult;
+    readonly originalImageUrl = this.stagingService.originalImageUrl;
+    readonly sliderPosition = signal(50);
 
-    ngOnInit(): void {
-        const result = this.stagingService.currentResult();
-
-        if (!result) {
-            this.router.navigate(['/virtual-staging']);
-            return;
-        }
-
-        this.result.set(result);
-    }
-
-    ngOnDestroy(): void {
-        this.stagingService.clearState();
+    constructor() {
+        this.stagingService.getActiveResult();
+        effect(() => {
+            if (!this.result()) {
+                void this.router.navigate(['/virtual-staging'], { replaceUrl: true });
+            }
+        });
     }
 
     onSliderChange(event: Event): void {
@@ -47,61 +52,32 @@ export class Result implements OnInit, OnDestroy {
         this.sliderPosition.set(Number(input.value));
     }
 
-    private mapToProduct(stagingProduct: StagingProduct): Product {
-        return {
-            id: stagingProduct.id,
-            condition: stagingProduct.condition,
-            title: stagingProduct.title,
-            price: stagingProduct.price.toString(),
-            description: stagingProduct.description ?? '',
-            assets: [{
-                id: '1',
-                url: stagingProduct.imageUrl,
-                isPrimary: true,
-                type: 'image',
-                productId: stagingProduct.id,
-                metadata: { alt: stagingProduct.title }
-            }],
-            category: {
-                name: 'Producto seleccionado',
-                id: '0',
-                imageUrl: '',
-                description: '',
-                level: 0,
-                parentId: null
-            },
-
-            sellerId: '0',
-            categoryId: '0',
-            stock: 1,
-            specifications: {},
-            keywords: [],
-            createdAt: new Date().toISOString()
-        };
-    }
-
     async downloadImage(): Promise<void> {
-        const imageUrl = this.result()?.stagedImageUrl;
-        if (!imageUrl) return;
+        const result = this.stagingService.getActiveResult();
+        if (!result) return;
+        const imageUrl = result.stagedImageUrl;
 
         try {
             const response = await fetch(imageUrl);
             if (!response.ok) throw new Error(`Download failed with status ${response.status}`);
             const blob = await response.blob();
+            const extension = await downloadExtension(blob);
+            if (this.stagingService.getActiveResult() !== result) return;
 
-            const url = window.URL.createObjectURL(blob);
-
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `muvia-staging-${new Date().getTime()}.png`;
-            a.rel = 'noopener noreferrer';
-            document.body.appendChild(a);
-
-            a.click();
-
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.href = url;
+            link.download = `muvia-staging-${Date.now()}${extension}`;
+            link.rel = 'noopener noreferrer';
+            try {
+                document.body.appendChild(link);
+                link.click();
+            } finally {
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
+            }
         } catch (error) {
+            if (this.stagingService.getActiveResult() !== result) return;
             this.logger.error('Error downloading image', error, 'VirtualStagingResult');
             window.open(imageUrl, '_blank', 'noopener,noreferrer');
         }

@@ -79,8 +79,10 @@ export interface QuotationPage {
 
 export function isUnreadQuotation(quotation: Quotation, view: QuotationView): boolean {
   if (view === 'received') return !quotation.sellerViewedAt;
-  return (
-    !!quotation.respondedAt &&
-    (!quotation.customerViewedAt || quotation.respondedAt > quotation.customerViewedAt)
-  );
+
+  const respondedAt = Date.parse(quotation.respondedAt ?? '');
+  if (Number.isNaN(respondedAt)) return false;
+
+  const viewedAt = Date.parse(quotation.customerViewedAt ?? '');
+  return Number.isNaN(viewedAt) || respondedAt > viewedAt;
 }

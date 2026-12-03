@@ -11,14 +11,12 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { VirtualStagingService } from '@core/services/virtual-staging/virtual-staging';
 import { LoggerService } from '@core/services/logger/logger';
-import type { ProductPreview, ProductSummary } from '@core/models/product/product-summary';
+import type { ProductSummary } from '@core/models/product/product-summary';
 import { toAppError } from '@core/models/errors/api-error.model';
 import { Pagination } from '@shared/components/pagination/pagination';
 import { firstValueFrom } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ProductPrice } from '@shared/components/product-price/product-price';
-import { resolveProductPrice } from '@core/models/product/product-price';
-import { MarketService } from '@core/services/market/market';
 import { VirtualStagingCatalogStore } from './virtual-staging-catalog.store';
 
 @Component({
@@ -34,21 +32,17 @@ export class VirtualStaging implements OnInit, OnDestroy {
     private readonly route = inject(ActivatedRoute);
     private readonly logger = inject(LoggerService);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly market = inject(MarketService);
 
     readonly catalog = inject(VirtualStagingCatalogStore);
     isGenerating = signal(false);
-    productPrice(product: ProductPreview) {
-        return resolveProductPrice(product, this.market.selectedMarket().code);
-    }
     isQuotaLoading = signal(true);
     dragActive = signal(false);
     errorMessage = signal<string | null>(null);
     quotaErrorMessage = signal<string | null>(null);
     selectionMessage = signal<string | null>(null);
     selectedFile = signal<File | null>(null);
-    selectedProductId = signal<string | null>(null);
-    selectedProductDetails = signal<ProductPreview | null>(null);
+    selectedProduct = signal<ProductSummary | null>(null);
+    readonly selectedProductId = computed(() => this.selectedProduct()?.id ?? null);
     previewUrl = signal<string | null>(null);
     readonly quota = this.stagingService.quota;
     readonly canGenerate = computed(() => {
@@ -114,8 +108,7 @@ export class VirtualStaging implements OnInit, OnDestroy {
 
     selectProduct(product: ProductSummary): void {
         if (!this.isGenerating()) {
-            this.selectedProductId.set(product.id);
-            this.selectedProductDetails.set(product);
+            this.selectedProduct.set(product);
             this.selectionMessage.set(null);
             this.errorMessage.set(null);
             void this.updateSelectedProductQueryParam(product.id);
@@ -125,8 +118,7 @@ export class VirtualStaging implements OnInit, OnDestroy {
     changeProduct(): void {
         if (this.isGenerating()) return;
 
-        this.selectedProductId.set(null);
-        this.selectedProductDetails.set(null);
+        this.selectedProduct.set(null);
         this.selectionMessage.set(null);
         void this.updateSelectedProductQueryParam(null);
     }
@@ -139,9 +131,9 @@ export class VirtualStaging implements OnInit, OnDestroy {
 
     async generateImage(): Promise<void> {
         const file = this.selectedFile();
-        const productId = this.selectedProductId();
+        const product = this.selectedProduct();
 
-        if (!file || !productId || !this.canGenerate()) {
+        if (!file || !product || !this.canGenerate()) {
             this.errorMessage.set('Selecciona una fotografía y un producto antes de generar la imagen.');
             return;
         }
@@ -150,10 +142,15 @@ export class VirtualStaging implements OnInit, OnDestroy {
         this.isGenerating.set(true);
 
         try {
-            await firstValueFrom(this.stagingService.generateStagedRoom(file, productId));
-            this.logger.info('Staged room generated successfully', undefined, 'VirtualStaging');
-            await this.router.navigate(['/virtual-staging/result']);
+            const response = await firstValueFrom(this.stagingService.generateStagedRoom(file, product), {
+                defaultValue: null,
+            });
+            if (response && !this.destroyRef.destroyed) {
+                this.logger.info('Staged room generated successfully', undefined, 'VirtualStaging');
+                await this.router.navigate(['/virtual-staging/result']);
+            }
         } catch (error) {
+            if (this.destroyRef.destroyed) return;
             this.logger.error('Generation failed', error, 'VirtualStaging');
             this.errorMessage.set(this.getGenerationErrorMessage(error));
             await this.refreshQuota();
@@ -184,7 +181,7 @@ export class VirtualStaging implements OnInit, OnDestroy {
         this.quotaErrorMessage.set(null);
 
         try {
-            await firstValueFrom(this.stagingService.getQuota());
+            await firstValueFrom(this.stagingService.getQuota(), { defaultValue: null });
         } catch (error) {
             this.logger.error('Could not load quota', error, 'VirtualStaging');
             this.quotaErrorMessage.set('No pudimos consultar tus generaciones disponibles. Inténtalo nuevamente.');
@@ -199,8 +196,7 @@ export class VirtualStaging implements OnInit, OnDestroy {
                 if (this.selectedProductId()) return;
                 this.selectionMessage.set(message);
                 if (product) {
-                    this.selectedProductId.set(product.id);
-                    this.selectedProductDetails.set(product);
+                    this.selectedProduct.set(product);
                 } else {
                     void this.updateSelectedProductQueryParam(null);
                 }
@@ -218,7 +214,7 @@ export class VirtualStaging implements OnInit, OnDestroy {
 
     private async refreshQuota(): Promise<void> {
         try {
-            await firstValueFrom(this.stagingService.getQuota());
+            await firstValueFrom(this.stagingService.getQuota(), { defaultValue: null });
         } catch (error) {
             this.logger.error('Could not refresh quota', error, 'VirtualStaging');
         }
