@@ -91,6 +91,7 @@
   "catalog.dimensionsUnavailable": "This listing does not specify dimensions.",
   "catalog.modelViewerUnavailable": "We could not load the 3D viewer. You can try again.",
   "catalog.productShared": "Product shared.",
+  "catalog.priceUnavailable": "Price unavailable",
   "catalog.productLinkCopied": "Link copied.",
   "catalog.productShareUnavailable": "Your browser cannot share or copy this link automatically.",
   "catalog.productShareFailed": "The link could not be shared.",

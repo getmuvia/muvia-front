@@ -91,6 +91,7 @@
   "catalog.dimensionsUnavailable": "Medidas no especificadas en esta publicación.",
   "catalog.modelViewerUnavailable": "No pudimos cargar el visor 3D. Puedes volver a intentarlo.",
   "catalog.productShared": "Producto compartido.",
+  "catalog.priceUnavailable": "Precio no disponible",
   "catalog.productLinkCopied": "Enlace copiado.",
   "catalog.productShareUnavailable": "Tu navegador no permite compartir o copiar el enlace automáticamente.",
   "catalog.productShareFailed": "No se pudo compartir el enlace.",

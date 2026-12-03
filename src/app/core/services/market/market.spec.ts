@@ -87,6 +87,32 @@ describe('language and market independence', () => {
     }
   });
 
+  it('retains a manual selection when bootstrap returns a different country and list', async () => {
+    const service = TestBed.inject(MarketService);
+    const bolivia = service.selectedMarket();
+    const pending = service.initialize();
+    service.selectMarket(peru);
+    TestBed.inject(HttpTestingController).expectOne(request => request.url === API_ENDPOINTS.MARKETS.BOOTSTRAP)
+      .flush({ markets: [bolivia], context: { market: bolivia, locale: 'es-BO' } });
+
+    await pending;
+    expect(service.selectedMarket()).toEqual(peru);
+    expect(service.markets()).toEqual([bolivia, peru]);
+    expect(localStorage.getItem('muvia.market')).toBe('PE');
+  });
+
+  it('retains a manual selection when bootstrap fails after the selection', async () => {
+    const service = TestBed.inject(MarketService);
+    const pending = service.initialize();
+    service.selectMarket(peru);
+    TestBed.inject(HttpTestingController).expectOne(request => request.url === API_ENDPOINTS.MARKETS.BOOTSTRAP)
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+
+    await pending;
+    expect(service.selectedMarket()).toEqual(peru);
+    expect(localStorage.getItem('muvia.market')).toBe('PE');
+  });
+
   it('preserves the selected and stored country when an inactive market is chosen', () => {
     const market = TestBed.inject(MarketService);
     market.selectMarket(peru);

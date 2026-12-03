@@ -49,4 +49,13 @@ describe('Product price resolution', () => {
     expect(resolveProductPrice({ ...product, listings: undefined }, 'PE'))
       .toEqual({ amount: 999, currencyCode: 'BOB' });
   });
+
+  it('does not assign a currency to a catalog entry when its currency is missing', () => {
+    const entry = {
+      id: 'summary', title: 'Escritorio', price: 12.5, category: null, primaryImage: null,
+    };
+    expect(resolveProductPrice(entry as ProductSummary, 'BO')).toEqual({
+      amount: 12.5, currencyCode: '',
+    });
+  });
 });

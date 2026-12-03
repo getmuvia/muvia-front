@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Market } from '@core/models/market/market';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { RETRY_AS_GUEST } from '@core/auth/models/auth-http-context';
 
 import { Product } from '@core/models/product/product';
 import { ProductSummary } from '@core/models/product/product-summary';
@@ -126,7 +127,7 @@ export class ProductService {
       context: createHttpErrorFeedbackContext(
         options.errorFeedback ?? 'global',
         options.errorTelemetry,
-      ),
+      ).set(RETRY_AS_GUEST, true),
       params: queryParams,
       // Product data changes independently from the statically deployed frontend.
       // Do not hydrate the catalog from a response captured during prerendering.
@@ -142,7 +143,7 @@ export class ProductService {
       context: createHttpErrorFeedbackContext(
         options.errorFeedback ?? 'global',
         options.errorTelemetry,
-      ),
+      ).set(RETRY_AS_GUEST, true),
     });
   }
 

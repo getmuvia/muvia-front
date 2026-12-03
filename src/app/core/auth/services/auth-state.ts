@@ -55,20 +55,22 @@ export class AuthStateService {
         return this.isSessionVerified() && this.sessionUser()?.token === this.storage.getToken();
     }
 
-    startSession({ accessToken, user }: AuthResponse): void {
-        this.saveVerifiedSession(accessToken, user);
+    startSession({ accessToken, user }: AuthResponse): boolean {
+        if (!this.saveVerifiedSession(accessToken, user)) return false;
         this.notifySessionChange();
+        return true;
     }
 
-    confirmSession(token: string, user: User, userBeforeVerification: User | null): void {
+    confirmSession(token: string, user: User, userBeforeVerification: User | null): boolean {
         const current = this.sessionUser();
         const sameAccount = current?.token === token && current.user.id === user.id;
         // A profile save can finish while session verification is in flight.
         const nextUser = sameAccount && current.user !== userBeforeVerification
             ? { ...user, vendorProfile: current.user.vendorProfile }
             : user;
-        this.saveVerifiedSession(token, nextUser);
+        if (!this.saveVerifiedSession(token, nextUser)) return false;
         if (!sameAccount) this.notifySessionChange();
+        return true;
     }
 
     updateVendorProfile(session: SessionSnapshot, userId: string, vendorProfile: VendorProfile | null): boolean {
@@ -93,6 +95,10 @@ export class AuthStateService {
 
     endSession(): void {
         this.storage.clear();
+        this.resetSessionState();
+    }
+
+    private resetSessionState(): void {
         this.sessionUser.set(null);
         this.setLoading(false);
         this.clearError();
@@ -125,10 +131,14 @@ export class AuthStateService {
         this._error.set(null);
     }
 
-    private saveVerifiedSession(token: string, user: User): void {
-        this.storage.store(token, user);
+    private saveVerifiedSession(token: string, user: User): boolean {
+        if (!this.storage.store(token, user)) {
+            this.resetSessionState();
+            return false;
+        }
         this.sessionUser.set({ token, user });
         this.setSessionStatus('verified');
+        return true;
     }
 
     private notifySessionChange(): void {

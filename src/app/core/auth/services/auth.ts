@@ -7,6 +7,7 @@ import { AuthStateService, type SessionSnapshot } from './auth-state';
 import { parseAuthError } from './auth-error';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
+import { I18nService } from '@core/services/i18n/i18n';
 import { SILENT_SESSION_CHECK } from '../models/auth-http-context';
 
 const SESSION_VERIFICATION_TIMEOUT_MS = 5000;
@@ -19,6 +20,7 @@ type LoginResult = { success: true } | { success: false; message: string };
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly state = inject(AuthStateService);
+  private readonly i18n = inject(I18nService);
 
   readonly currentUser = this.state.currentUser;
   readonly isAuthenticated = this.state.isAuthenticated;
@@ -44,8 +46,9 @@ export class AuthService {
           context: createHttpErrorFeedbackContext('local'),
         })
       );
-      this.state.startSession(response);
-      return { success: true };
+      return this.state.startSession(response)
+        ? { success: true }
+        : { success: false, message: this.i18n.t('auth.sessionStorageUnavailable') };
     } catch (error) {
       return { success: false, message: parseAuthError(error) };
     } finally {
@@ -66,8 +69,9 @@ export class AuthService {
           context: createHttpErrorFeedbackContext('local'),
         })
       );
-      this.state.startSession(response);
-      return true;
+      if (this.state.startSession(response)) return true;
+      this.state.setError(this.i18n.t('auth.sessionStorageUnavailable'));
+      return false;
     } catch (error) {
       this.state.setError(parseAuthError(error));
       return false;
@@ -129,8 +133,7 @@ export class AuthService {
         }).pipe(timeout({ first: SESSION_VERIFICATION_TIMEOUT_MS }))
       );
       if (!this.state.isCurrentSession(session)) return this.state.hasVerifiedSession();
-      this.state.confirmSession(session.token, user, userBeforeVerification);
-      return true;
+      return this.state.confirmSession(session.token, user, userBeforeVerification);
     } catch (error) {
       if (!this.state.isCurrentSession(session)) return this.state.hasVerifiedSession();
       if (error instanceof HttpErrorResponse && error.status === 401) {
