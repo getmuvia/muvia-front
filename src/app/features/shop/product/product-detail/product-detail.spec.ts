@@ -18,6 +18,7 @@ describe('ProductDetail', () => {
   let searchProducts: ReturnType<typeof vi.fn>;
   let errorState: WritableSignal<AppError | null>;
   let selectedProduct: WritableSignal<Product | null>;
+  let selectedMarket: WritableSignal<{ code: string }>;
 
   beforeEach(async () => {
     loadProduct = vi.fn();
@@ -32,6 +33,7 @@ describe('ProductDetail', () => {
     );
     errorState = signal<AppError | null>(null);
     selectedProduct = signal<Product | null>(null);
+    selectedMarket = signal({ code: 'BO' });
 
     await TestBed.configureTestingModule({
       imports: [ProductDetail],
@@ -39,7 +41,7 @@ describe('ProductDetail', () => {
         { provide: ProductService, useValue: { searchProducts } },
         {
           provide: MarketService,
-          useValue: { selectedMarket: signal({ code: 'BO' }), locale: signal('es-BO') },
+          useValue: { selectedMarket, locale: signal('es-BO') },
         },
       ],
     })
@@ -100,16 +102,16 @@ describe('ProductDetail', () => {
       }),
     );
 
-    component.loadSimilarProducts('category-id', 'product-id');
+    component.loadSimilarProducts('category-id', 'product-id', 'BO');
 
     expect(searchProducts).toHaveBeenCalledWith(
-      { page: 1, limit: 5, search: '', categoryId: 'category-id' },
+      { page: 1, limit: 5, search: '', categoryId: 'category-id', marketCode: 'BO' },
       { errorFeedback: 'none' },
     );
     expect(component.similarProducts()).toEqual([relatedProduct]);
 
     searchProducts.mockReturnValueOnce(throwError(() => new Error('catalog unavailable')));
-    component.loadSimilarProducts('next-category-id', 'next-id');
+    component.loadSimilarProducts('next-category-id', 'next-id', 'BO');
 
     expect(component.similarProducts()).toEqual([]);
   });
@@ -187,10 +189,33 @@ describe('ProductDetail', () => {
   it('cancels stale recommendations when a product has no category', () => {
     const pending = new Subject<{ data: Product[] }>();
     searchProducts.mockReturnValueOnce(pending);
-    component.loadSimilarProducts('category', 'current');
-    component.loadSimilarProducts('', 'next');
+    component.loadSimilarProducts('category', 'current', 'BO');
+    component.loadSimilarProducts('', 'next', 'BO');
     pending.next({ data: [productFixture()] });
     expect(component.similarProducts()).toEqual([]);
     expect(searchProducts).toHaveBeenCalledTimes(1);
+  });
+
+  it('reloads similar products in the new market without accepting the previous result', () => {
+    const previous = new Subject<{ data: Product[] }>();
+    const current = new Subject<{ data: Product[] }>();
+    searchProducts.mockReturnValueOnce(previous).mockReturnValueOnce(current);
+    selectedProduct.set(productFixture({ categoryId: 'chairs' }));
+    fixture.detectChanges();
+    expect(searchProducts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ categoryId: 'chairs', marketCode: 'BO' }),
+      { errorFeedback: 'none' },
+    );
+
+    selectedMarket.set({ code: 'PE' });
+    fixture.detectChanges();
+    expect(searchProducts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ categoryId: 'chairs', marketCode: 'PE' }),
+      { errorFeedback: 'none' },
+    );
+    expect(previous.observed).toBe(false);
+    current.next({ data: [productFixture({ id: 'current-market' })] });
+    previous.next({ data: [productFixture({ id: 'previous-market' })] });
+    expect(component.similarProducts().map(({ id }) => id)).toEqual(['current-market']);
   });
 });

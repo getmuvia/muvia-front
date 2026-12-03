@@ -78,22 +78,28 @@ describe('Public StoreProfile', () => {
     });
 
     it('keeps pagination scoped to the store and resets it after changing market', () => {
-        loadStore(12);
+        loadStore(32);
+        fixture.componentInstance.changeProductPage(3);
+        fixture.detectChanges();
+        const previous = catalogRequest('store-one', 3);
+        selectedMarket.set({ code: 'PE' });
+        fixture.detectChanges();
+        expect(previous.cancelled).toBe(true);
+        catalogRequest('store-one', 1, 'PE').flush({
+            data: [product], total: 12, page: 1, limit: 10, totalPages: 2,
+        });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.currentProductPage()).toBe(1);
+
         fixture.componentInstance.changeProductPage(2);
         fixture.detectChanges();
-        catalogRequest('store-one', 2).flush({
+        catalogRequest('store-one', 2, 'PE').flush({
             data: [{ ...product, id: 'product-two', title: 'Table' }],
             total: 12, page: 2, limit: 10, totalPages: 2,
         });
         fixture.detectChanges();
+        expect(fixture.componentInstance.currentProductPage()).toBe(2);
         expect(fixture.nativeElement.querySelector('h3').textContent.trim()).toBe('Table');
-        selectedMarket.set({ code: 'PE' });
-        fixture.detectChanges();
-        catalogRequest('store-one', 1, 'PE').flush({
-            data: [], total: 0, page: 1, limit: 10, totalPages: 0,
-        });
-        fixture.detectChanges();
-        expect(fixture.componentInstance.currentProductPage()).toBe(1);
     });
 
     it('cancels the previous lookup when navigating to another store', () => {
@@ -110,9 +116,10 @@ describe('Public StoreProfile', () => {
     });
 
     it('cancels pending products and hides the previous store while navigating', () => {
-        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/store-one`).flush(response);
+        loadStore(32);
+        fixture.componentInstance.changeProductPage(3);
         fixture.detectChanges();
-        const previous = catalogRequest();
+        const previous = catalogRequest('store-one', 3);
         params.next(convertToParamMap({ id: 'store-two' }));
         fixture.detectChanges();
         expect(previous.cancelled).toBe(true);

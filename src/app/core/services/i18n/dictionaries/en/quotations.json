@@ -11,6 +11,8 @@
   "quotations.loading": "Loading requests…",
   "quotations.empty": "There are no quotation requests yet.",
   "quotations.refresh": "Refresh",
+  "quotations.refreshing": "Refreshing requests…",
+  "quotations.refreshFailed": "Could not refresh the requests.",
   "quotations.count": "Requests: {count}",
   "quotations.open": "View request",
   "quotations.back": "Back to requests",

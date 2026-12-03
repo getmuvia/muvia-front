@@ -230,6 +230,47 @@ describe('ProductCreate', () => {
     );
   });
 
+  it('retries categories in place while preserving the draft description and photos', async () => {
+    const first = new Subject<(typeof category)[]>();
+    const recovered = new Subject<(typeof category)[]>();
+    const getCategories = vi.mocked(TestBed.inject(CategoryService).getCategories);
+    getCategories.mockClear().mockReturnValueOnce(first).mockReturnValueOnce(recovered);
+    fixture.destroy();
+    fixture = TestBed.createComponent(ProductCreate);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const description = page.querySelector<HTMLTextAreaElement>('#product-description')!;
+    description.value = 'A chair prepared for the living room.';
+    description.dispatchEvent(new Event('input', { bubbles: true }));
+    component.onImageFilesSelected([new File(['draft'], 'draft.png', { type: 'image/png' })]);
+    const assets = component.imageAssets();
+    expect(assets).toHaveLength(1);
+
+    first.error(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    const retry = page.querySelector('#product-categories-load-error')?.parentElement
+      ?.querySelector<HTMLButtonElement>('button');
+    expect(retry?.textContent).toContain('Reintentar');
+    retry!.click();
+    retry!.click();
+    expect(getCategories).toHaveBeenCalledTimes(2);
+
+    recovered.next([category]);
+    recovered.complete();
+    fixture.detectChanges();
+
+    expect(page.querySelector('#product-categories-load-error')).toBeNull();
+    expect(page.querySelector('#product-description')).toBe(description);
+    expect(description.value).toBe('A chair prepared for the living room.');
+    expect(component.imageAssets()).toEqual(assets);
+    const select = page.querySelector<HTMLSelectElement>('#product-category')!;
+    expect(select.disabled).toBe(false);
+    expect(Array.from(select.options).some((option) => option.value === category.id)).toBe(true);
+  });
+
   it('retains the selected offer when the interface language changes and submits its ID and currency', async () => {
     const offer = { id: 'peruvian-offer', marketCode: 'PE', currencyCode: 'PEN', price: '120.00', stock: 0, isActive: true };
     marketCode.set('PE');

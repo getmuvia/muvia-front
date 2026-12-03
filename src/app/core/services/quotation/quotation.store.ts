@@ -17,6 +17,7 @@ import { QuotationService } from './quotation.service';
 type QuotationRequest =
   | { kind: 'list'; view: QuotationView; page: number }
   | { kind: 'detail'; id: string };
+type QuotationAction = QuotationRequest | { kind: 'saved'; selected: Quotation } | null;
 
 interface QuotationData {
   list: QuotationPage | null;
@@ -36,15 +37,20 @@ export const QuotationStore = signalStore(
     const api = inject(QuotationService);
     let latestRequest: QuotationRequest | null = null;
 
-    const load = rxMethod<QuotationRequest | null>(
+    const requestData = rxMethod<QuotationAction>(
       switchMap((request) => {
+        if (request?.kind === 'saved') {
+          patchState(store, { selected: request.selected }, setLoaded());
+          return EMPTY;
+        }
+
         latestRequest = request;
         if (!request) {
           patchState(store, initialData, setIdle());
           return EMPTY;
         }
 
-        patchState(store, initialData, setLoading());
+        patchState(store, setLoading());
         const response: Observable<Partial<QuotationData>> =
           request.kind === 'list'
             ? api.list(request.view, request.page).pipe(map((list) => ({ list })))
@@ -61,21 +67,25 @@ export const QuotationStore = signalStore(
 
     return {
       loadList(view: QuotationView, page: number): void {
-        load({ kind: 'list', view, page });
+        patchState(store, initialData);
+        requestData({ kind: 'list', view, page });
       },
       loadOne(id: string): void {
-        load({ kind: 'detail', id });
+        patchState(store, initialData);
+        requestData({ kind: 'detail', id });
       },
       retry(): void {
         if (latestRequest && !store.isLoading() && (store.error()?.retryable ?? true)) {
-          load(latestRequest);
+          requestData(latestRequest);
         }
       },
       updateSelected(selected: Quotation): void {
-        patchState(store, { selected });
+        if (latestRequest?.kind === 'detail' && latestRequest.id === selected.id) {
+          requestData({ kind: 'saved', selected });
+        }
       },
       clear(): void {
-        load(null);
+        requestData(null);
       },
     };
   }),

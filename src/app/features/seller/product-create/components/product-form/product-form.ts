@@ -17,7 +17,6 @@ import {
   disabled,
   form,
   min,
-  minLength,
   required,
   submit,
   validate,
@@ -47,6 +46,9 @@ import {
 } from '../availability-section/availability-schema';
 
 type ProductFormSection = 'basic' | 'specifications' | 'keywords' | 'media';
+
+const MIN_TITLE_LENGTH = 3;
+const MIN_DESCRIPTION_LENGTH = 10;
 
 interface ProductValidationSummaryItem {
   section: ProductFormSection;
@@ -102,12 +104,17 @@ export class ProductForm {
   readonly modelFileSelected = output<Model3dFileSelection>();
   readonly modelRemoved = output<Model3dSlot>();
   readonly formChange = output<void>();
+  readonly retryCategories = output<void>();
 
   readonly openSection = signal<ProductFormSection | null>('basic');
 
   // Local form state
   readonly productModel = linkedSignal<ProductFormData>(
     () => this.initialData() ?? { ...INITIAL_PRODUCT_FORM },
+  );
+  readonly pendingKeyword = linkedSignal({ source: this.initialData, computation: () => '' });
+  readonly categoriesReady = computed(
+    () => !this.isLoadingCategories() && !this.hasCategoryLoadError() && this.categories().length > 0,
   );
 
   private readonly leadTimeLimit = computed(() => {
@@ -127,8 +134,8 @@ export class ProductForm {
   readonly basicInfoComplete = computed(() => {
     const product = this.productModel();
     return (
-      product.title.trim().length >= 3 &&
-      product.description.trim().length >= 10 &&
+      product.title.trim().length >= MIN_TITLE_LENGTH &&
+      product.description.trim().length >= MIN_DESCRIPTION_LENGTH &&
       product.price > 0 &&
       isAvailabilityComplete(product, this.leadTimeLimit()) &&
       product.categoryId.length > 0 &&
@@ -170,21 +177,19 @@ export class ProductForm {
     );
 
     required(path.title, { message: 'El título es requerido' });
-    minLength(path.title, 3, { message: 'El título debe tener al menos 3 caracteres' });
     validate(path.title, ({ value }) =>
-      value().trim().length > 0
-        ? null
-        : { message: 'El título no puede contener solo espacios', kind: 'error' },
+      trimmedTextLengthError(value(), MIN_TITLE_LENGTH, {
+        blank: this.i18n.t('common.titleCannotContainOnlySpaces'),
+        short: this.i18n.t('common.titleMustHaveAtLeast3Characters'),
+      }),
     );
 
     required(path.description, { message: 'La descripción es requerida' });
-    minLength(path.description, 10, {
-      message: 'La descripción debe tener al menos 10 caracteres',
-    });
     validate(path.description, ({ value }) =>
-      value().trim().length > 0
-        ? null
-        : { message: 'La descripción no puede contener solo espacios', kind: 'error' },
+      trimmedTextLengthError(value(), MIN_DESCRIPTION_LENGTH, {
+        blank: this.i18n.t('common.descriptionCannotContainOnlySpaces'),
+        short: this.i18n.t('common.descriptionMustHaveAtLeast10Characters'),
+      }),
     );
 
     required(path.price, { message: 'El precio es requerido' });
@@ -194,10 +199,7 @@ export class ProductForm {
       this.i18n.t('seller.productionRangeLimit', { max: MAX_PRODUCT_LEAD_TIME_DAYS }),
     );
     required(path.categoryId, { message: 'Selecciona una categoría' });
-    disabled(path.categoryId, {
-      when: () =>
-        this.isLoadingCategories() || this.hasCategoryLoadError() || this.categories().length === 0,
-    });
+    disabled(path.categoryId, { when: () => !this.categoriesReady() });
 
     required(path.weight, { message: 'El peso es requerido' });
     required(path.material, { message: 'El material es requerido' });
@@ -285,6 +287,19 @@ export class ProductForm {
     this.keywordsError.set(null);
   }
 
+  confirmKeyword(): string[] {
+    const draft = this.pendingKeyword().trim().toLowerCase();
+    const keywords = this.keywords();
+    this.pendingKeyword.set('');
+    if (!draft || keywords.some((keyword) => keyword.trim().toLowerCase() === draft)) {
+      return keywords;
+    }
+
+    const confirmed = [...keywords, draft];
+    this.onKeywordsChange(confirmed);
+    return confirmed;
+  }
+
   onImagesChange(assets: CreateProductAsset[]): void {
     this.imagesChange.emit(assets);
     this.imagesError.set(null);
@@ -297,10 +312,11 @@ export class ProductForm {
 
   async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.isSubmitting()) return;
+    if (this.isSubmitting() || !this.categoriesReady()) return;
 
+    const keywords = this.confirmKeyword();
     this.keywordsError.set(
-      this.keywords().length === 0 ? 'Agrega al menos una palabra clave.' : null,
+      keywords.length === 0 ? 'Agrega al menos una palabra clave.' : null,
     );
     this.imagesError.set(this.imageAssets().length === 0 ? 'Agrega al menos una imagen.' : null);
     const hasManualErrors = !!this.keywordsError() || !!this.imagesError();
@@ -368,4 +384,16 @@ export class ProductForm {
       });
     }
   }
+}
+
+function trimmedTextLengthError(
+  value: string,
+  minimum: number,
+  messages: { blank: string; short: string },
+) {
+  if (!value) return null;
+
+  const length = value.trim().length;
+  if (!length) return { kind: 'blank', message: messages.blank };
+  return length < minimum ? { kind: 'minLength', message: messages.short } : null;
 }

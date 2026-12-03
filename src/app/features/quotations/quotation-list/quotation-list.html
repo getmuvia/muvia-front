@@ -1,5 +1,6 @@
 <main class="muvia-content-container py-8 lg:py-12">
   @let loadError = store.error();
+  @let result = store.list();
   <header class="mb-8 flex flex-wrap items-end justify-between gap-5">
     <div class="max-w-2xl">
       <h1 class="text-ink type-section-title md:type-page-title">
@@ -28,14 +29,18 @@
     }
   </header>
   @if (store.isLoading()) {
-    <p role="status" class="py-12 text-ink type-body">
-      {{ 'quotations.loading' | translate }}
+    <p role="status" class="text-ink type-body" [class.py-12]="!result" [class.mb-4]="result">
+      {{ (result ? 'quotations.refreshing' : 'quotations.loading') | translate }}
     </p>
   } @else if (loadError) {
-    <p role="alert" class="border border-error/30 p-5 text-error type-body">
+    <p role="alert" class="mb-4 border border-error/30 p-5 text-error type-body">
+      @if (result) {
+        {{ 'quotations.refreshFailed' | translate }}
+      }
       {{ loadError.message | uiText }}
     </p>
-  } @else if (store.list(); as result) {
+  }
+  @if (result) {
     <p class="mb-4 text-ink type-caption">
       {{ 'quotations.count' | translate: { count: result.total } }}
     </p>

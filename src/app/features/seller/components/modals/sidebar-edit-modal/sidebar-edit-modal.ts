@@ -10,11 +10,12 @@ import type { BusinessHours, BusinessHoursItem, SocialLink } from '@core/models/
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { SellerEditDialog } from '../seller-edit-dialog/seller-edit-dialog';
 
-const DEFAULT_BUSINESS_HOURS: Required<BusinessHoursItem> = {
-  open: '09:00',
-  close: '18:00',
+const EMPTY_BUSINESS_HOURS: Required<BusinessHoursItem> = {
+  open: '',
+  close: '',
   isClosed: false,
 };
+const BUSINESS_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 const WEEK_DAYS = [
   { key: 'monday', label: 'common.monday' },
@@ -36,7 +37,7 @@ type SocialLinkControls = {
 
 export interface SidebarFormData {
   aboutMe: string;
-  businessHours: BusinessHours;
+  businessHours?: BusinessHours;
   socialLinks: SocialLink[];
 }
 
@@ -60,13 +61,13 @@ export class SidebarEditModal {
   readonly form = this.fb.group({
     aboutMe: '',
     businessHours: this.fb.group({
-      monday: this.fb.group(DEFAULT_BUSINESS_HOURS),
-      tuesday: this.fb.group(DEFAULT_BUSINESS_HOURS),
-      wednesday: this.fb.group(DEFAULT_BUSINESS_HOURS),
-      thursday: this.fb.group(DEFAULT_BUSINESS_HOURS),
-      friday: this.fb.group(DEFAULT_BUSINESS_HOURS),
-      saturday: this.fb.group(DEFAULT_BUSINESS_HOURS),
-      sunday: this.fb.group(DEFAULT_BUSINESS_HOURS),
+      monday: this.createBusinessDay('monday'),
+      tuesday: this.createBusinessDay('tuesday'),
+      wednesday: this.createBusinessDay('wednesday'),
+      thursday: this.createBusinessDay('thursday'),
+      friday: this.createBusinessDay('friday'),
+      saturday: this.createBusinessDay('saturday'),
+      sunday: this.createBusinessDay('sunday'),
     } satisfies Record<WeekDay, FormGroup<DayControls>>),
     socialLinks: this.fb.array<FormGroup<SocialLinkControls>>([]),
   });
@@ -97,15 +98,34 @@ export class SidebarEditModal {
     this.formChange.emit();
   }
 
+  private createBusinessDay(key: WeekDay): FormGroup<DayControls> {
+    const day = this.fb.group(EMPTY_BUSINESS_HOURS);
+    day.addValidators(() => {
+      const { open, close, isClosed } = day.getRawValue();
+      const saved = this.initialData()?.businessHours?.[key];
+      if (
+        isClosed ||
+        (!open && !close) ||
+        (saved && !saved.isClosed && saved.open === open && saved.close === close)
+      ) {
+        return null;
+      }
+      return BUSINESS_TIME_PATTERN.test(open) && BUSINESS_TIME_PATTERN.test(close) && open < close
+        ? null
+        : { businessHours: true };
+    });
+    return day;
+  }
+
   private patchForm(data: SidebarFormData): void {
     this.form.controls.aboutMe.setValue(data.aboutMe || '');
 
     for (const { key } of this.weekDays) {
       const savedDay = data.businessHours?.[key];
       this.form.controls.businessHours.controls[key].reset({
-        open: savedDay?.open ?? DEFAULT_BUSINESS_HOURS.open,
-        close: savedDay?.close ?? DEFAULT_BUSINESS_HOURS.close,
-        isClosed: savedDay?.isClosed ?? DEFAULT_BUSINESS_HOURS.isClosed,
+        open: savedDay?.isClosed ? '' : savedDay?.open ?? '',
+        close: savedDay?.isClosed ? '' : savedDay?.close ?? '',
+        isClosed: savedDay?.isClosed ?? false,
       });
     }
 
@@ -126,7 +146,7 @@ export class SidebarEditModal {
     const { aboutMe, socialLinks } = this.form.getRawValue();
     this.save.emit({
       aboutMe,
-      businessHours: this.collectBusinessHours(),
+      ...(this.form.controls.businessHours.dirty && { businessHours: this.collectBusinessHours() }),
       socialLinks: socialLinks
         .map((link) => ({ ...link, name: link.name.trim(), url: link.url.trim() }))
         .filter((link) => link.name || link.url),
@@ -145,7 +165,11 @@ export class SidebarEditModal {
       }
 
       const day = control.getRawValue();
-      hours[key] = day.isClosed ? { ...day, open: '00:00', close: '00:00' } : day;
+      if (day.isClosed) {
+        hours[key] = { open: '00:00', close: '00:00', isClosed: true };
+      } else if (day.open && day.close) {
+        hours[key] = day;
+      }
     }
     return hours;
   }

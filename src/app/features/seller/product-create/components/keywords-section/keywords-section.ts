@@ -1,5 +1,5 @@
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, model, output } from '@angular/core';
 
 @Component({
     selector: 'app-keywords-section',
@@ -11,21 +11,13 @@ export class KeywordsSection {
     readonly keywords = input<string[]>([]);
     readonly hasError = input(false);
     readonly keywordsChange = output<string[]>();
-
-    newKeyword = signal('');
+    readonly keywordConfirmed = output<void>();
+    readonly pendingKeyword = model('');
 
     onKeydown(event: KeyboardEvent): void {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && !event.isComposing) {
             event.preventDefault();
-            this.addKeyword();
-        }
-    }
-
-    addKeyword(): void {
-        const keyword = this.newKeyword().trim().toLowerCase();
-        if (keyword && !this.keywords().includes(keyword)) {
-            this.keywordsChange.emit([...this.keywords(), keyword]);
-            this.newKeyword.set('');
+            this.keywordConfirmed.emit();
         }
     }
 
@@ -34,6 +26,6 @@ export class KeywordsSection {
     }
 
     onInputChange(event: Event): void {
-        this.newKeyword.set((event.target as HTMLInputElement).value);
+        this.pendingKeyword.set((event.target as HTMLInputElement).value);
     }
 }

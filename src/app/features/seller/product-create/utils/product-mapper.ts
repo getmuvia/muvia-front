@@ -40,9 +40,9 @@ export function mapProductToFormData(product: Product, listing?: ProductListing)
  */
 function buildSpecifications(formValue: ProductFormData): CreateProductSpecifications {
   return {
-    weight: formValue.weight,
-    material: formValue.material,
-    color: formValue.color,
+    weight: formValue.weight.trim(),
+    material: formValue.material.trim(),
+    color: formValue.color.trim(),
     dimensions: {
       width: formValue.dimensionWidth,
       height: formValue.dimensionHeight,
@@ -61,15 +61,7 @@ export function buildCreateDto(
   allAssets: CreateProductAsset[],
 ): CreateProductDto {
   return {
-    title: formValue.title,
-    condition: formValue.condition,
-    description: formValue.description,
-    price: formValue.price,
-    stock: formValue.stock,
-    ...buildAvailability(formValue),
-    categoryId: formValue.categoryId,
-    specifications: buildSpecifications(formValue),
-    keywords,
+    ...buildProductPayload(formValue, keywords),
     assets: allAssets,
   };
 }
@@ -82,10 +74,23 @@ export function buildUpdateDto(
   keywords: string[],
   assets?: UpdateProductAsset[],
 ): UpdateProductDto {
-  const dto: UpdateProductDto = {
-    title: formValue.title,
+  const dto: UpdateProductDto = buildProductPayload(formValue, keywords);
+
+  if (assets) {
+    dto.assets = assets;
+  }
+
+  return dto;
+}
+
+function buildProductPayload(
+  formValue: ProductFormData,
+  keywords: string[],
+): Omit<CreateProductDto, 'assets'> {
+  return {
+    title: formValue.title.trim(),
     condition: formValue.condition,
-    description: formValue.description,
+    description: formValue.description.trim(),
     price: formValue.price,
     stock: formValue.stock,
     ...buildAvailability(formValue),
@@ -93,12 +98,6 @@ export function buildUpdateDto(
     specifications: buildSpecifications(formValue),
     keywords,
   };
-
-  if (assets) {
-    dto.assets = assets;
-  }
-
-  return dto;
 }
 
 function buildAvailability(form: ProductFormData) {

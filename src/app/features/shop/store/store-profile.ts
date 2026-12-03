@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -44,11 +44,15 @@ export class StoreProfile {
     private readonly market = inject(MarketService);
     private readonly retries = new Subject<void>();
     private readonly productRetries = signal(0);
-    private productsScope = '';
+    private readonly storeId = toSignal(this.route.paramMap.pipe(map(params => params.get('id'))));
+    private readonly marketCode = computed(() => this.market.selectedMarket().code);
 
     readonly state = signal<StoreProfileState>({ status: 'loading' });
     readonly productsState = signal<StoreProductsState>({ status: 'loading' });
-    readonly currentProductPage = signal(STORE_CONFIG.PAGINATION.DEFAULT_PAGE);
+    readonly currentProductPage = linkedSignal({
+        source: () => [this.storeId(), this.marketCode()] as const,
+        computation: () => STORE_CONFIG.PAGINATION.DEFAULT_PAGE,
+    });
     readonly hasSidebar = computed(() => {
         const view = this.state();
         if (view.status !== 'ready') return false;
@@ -68,17 +72,12 @@ export class StoreProfile {
 
         effect(onCleanup => {
             const view = this.state();
-            const marketCode = this.market.selectedMarket().code;
+            const marketCode = this.marketCode();
             if (view.status !== 'ready') {
                 this.productsState.set({ status: 'loading' });
                 return;
             }
 
-            const scope = `${view.vendor.id}:${marketCode}`;
-            if (scope !== this.productsScope) {
-                this.productsScope = scope;
-                this.currentProductPage.set(STORE_CONFIG.PAGINATION.DEFAULT_PAGE);
-            }
             const page = this.currentProductPage();
             this.productRetries();
             this.productsState.set({ status: 'loading' });
@@ -105,7 +104,6 @@ export class StoreProfile {
     }
 
     private loadStore(id: string | null): Observable<StoreProfileState> {
-        this.currentProductPage.set(STORE_CONFIG.PAGINATION.DEFAULT_PAGE);
         if (!id) return of({ status: 'error', notFound: true });
         return this.userService.getPublicVendorProfile(id).pipe(
             map((vendor): StoreProfileState => vendor.vendorProfile
