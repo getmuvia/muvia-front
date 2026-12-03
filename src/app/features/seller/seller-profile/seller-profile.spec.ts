@@ -168,6 +168,10 @@ describe('SellerProfile', () => {
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
     const sidebar = page.querySelector('app-store-sidebar');
+    const openImageEditor = vi.spyOn(component, 'openEditModal');
+    const openSidebarEditor = vi.spyOn(component, 'openSidebarModal');
+    const [coverEdit, avatarEdit, sidebarEdit] =
+      page.querySelectorAll<HTMLButtonElement>('app-edit-trigger-button button');
 
     expect(page.querySelector('h1')?.textContent?.trim()).toBe('Store one');
     expect(page.querySelector('[data-repair-badge]')).not.toBeNull();
@@ -176,13 +180,16 @@ describe('SellerProfile', () => {
     expect(page.querySelector('app-product-card h3')?.textContent?.trim()).toBe('Chair');
     expect(page.querySelector('a[href="/seller/products/product-one/edit"]')).not.toBeNull();
 
-    page.querySelector<HTMLButtonElement>('app-store-cover-banner button')?.click();
+    expect([coverEdit.type, avatarEdit.type, sidebarEdit.type]).toEqual(['button', 'button', 'button']);
+    coverEdit.click();
+    expect(openImageEditor).toHaveBeenCalledExactlyOnceWith('cover');
     expect(component.isModalOpen()).toBe(true);
     expect(component.activeField()).toBe('coverImage');
     component.isModalOpen.set(false);
 
-    page.querySelector<HTMLButtonElement>('app-store-profile-header app-edit-trigger-button button')
-      ?.click();
+    avatarEdit.click();
+    expect(openImageEditor).toHaveBeenCalledTimes(2);
+    expect(openImageEditor).toHaveBeenLastCalledWith('avatar');
     expect(component.isModalOpen()).toBe(true);
     expect(component.activeField()).toBe('logoUrl');
     component.isModalOpen.set(false);
@@ -191,7 +198,8 @@ describe('SellerProfile', () => {
     expect(component.isMetadataModalOpen()).toBe(true);
     component.isMetadataModalOpen.set(false);
 
-    sidebar?.querySelector<HTMLButtonElement>('button')?.click();
+    sidebarEdit.click();
+    expect(openSidebarEditor).toHaveBeenCalledTimes(1);
     expect(component.isSidebarModalOpen()).toBe(true);
   });
 

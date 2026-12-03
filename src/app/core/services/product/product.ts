@@ -23,6 +23,7 @@ export interface PaginationParams {
 
 export interface SearchParams extends PaginationParams {
   search: string;
+  requireImage?: boolean;
   condition?: ProductCondition;
   marketCode?: string;
   categoryId?: string;
@@ -88,6 +89,10 @@ export class ProductService {
 
     if (params.search) {
       queryParams = queryParams.set('search', params.search);
+    }
+
+    if (params.requireImage) {
+      queryParams = queryParams.set('requireImage', true);
     }
 
     if (params.categoryId) {

@@ -6,7 +6,7 @@
       <!-- Header with Title & Edit Trigger -->
       @if (editable()) {
         <app-edit-trigger-button
-          (click)="editInfo.emit()"
+          (editRequested)="editInfo.emit()"
           tooltip="Editar Información"
           customClass="top-2 right-2 group-hover/sidebar:opacity-100"
           icon="edit"
