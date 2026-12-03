@@ -5,7 +5,7 @@
   [isSaving]="isLoading()"
   [canSave]="form.dirty"
   [errorMessage]="errorMessage()"
-  [validationMessage]="form.invalid && form.touched ? 'seller.reviewTheHighlightedSocialLinksBeforeSaving' : null"
+  [validationMessage]="form.invalid && form.touched ? 'seller.reviewTheHighlightedFieldsBeforeSaving' : null"
   [wide]="true"
   (save)="onSubmit()"
   (dismiss)="closeModal.emit()"
@@ -27,18 +27,23 @@
 
       <div class="flex flex-col gap-3">
         <p class="text-sm font-bold text-ink">{{ 'seller.businessHours' | translate }}</p>
+        <p class="text-ink type-caption">{{ 'seller.businessHoursHint' | translate }}</p>
         <div class="flex flex-col gap-2 rounded-panel border border-line bg-paper p-4">
           @for (day of weekDays; track day.key) {
-            @let dayControls = form.controls.businessHours.controls[day.key].controls;
+            @let schedule = form.controls.businessHours.controls[day.key];
+            @let dayControls = schedule.controls;
+            @let dayLabel = day.label | translate;
+            @let invalidHours = schedule.touched && schedule.hasError('businessHours');
             <div
               class="flex flex-wrap items-center gap-3 rounded-panel border-b border-line px-2 py-1 transition-colors last:border-0 hover:bg-canvas"
             >
-              <span class="w-24 text-sm font-medium text-ink">{{ day.label | translate }}</span>
+              <span class="w-24 text-sm font-medium text-ink">{{ dayLabel }}</span>
 
               <label class="flex cursor-pointer select-none items-center gap-2">
                 <input
                   type="checkbox"
                   [formControl]="dayControls.isClosed"
+                  [attr.aria-label]="'seller.businessClosedDay' | translate: { day: dayLabel }"
                   class="h-4 w-4 rounded-control accent-ink"
                 />
                 <span class="text-sm text-ink">{{ 'seller.closed' | translate }}</span>
@@ -49,15 +54,26 @@
                   <input
                     type="time"
                     [formControl]="dayControls.open"
+                    [attr.aria-label]="'seller.businessOpensDay' | translate: { day: dayLabel }"
+                    [attr.aria-invalid]="invalidHours"
+                    [attr.aria-describedby]="invalidHours ? 'business-hours-error-' + day.key : null"
                     class="rounded-control border border-line bg-paper px-2 py-1 text-ink type-control"
                   />
                   <span class="text-ink">-</span>
                   <input
                     type="time"
                     [formControl]="dayControls.close"
+                    [attr.aria-label]="'seller.businessClosesDay' | translate: { day: dayLabel }"
+                    [attr.aria-invalid]="invalidHours"
+                    [attr.aria-describedby]="invalidHours ? 'business-hours-error-' + day.key : null"
                     class="rounded-control border border-line bg-paper px-2 py-1 text-ink type-control"
                   />
                 </div>
+              }
+              @if (invalidHours) {
+                <p [id]="'business-hours-error-' + day.key" class="basis-full text-error type-caption" role="alert">
+                  {{ 'seller.invalidBusinessHours' | translate }}
+                </p>
               }
             </div>
           }

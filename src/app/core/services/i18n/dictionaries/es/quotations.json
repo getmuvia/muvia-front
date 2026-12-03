@@ -11,6 +11,8 @@
   "quotations.loading": "Cargando solicitudes…",
   "quotations.empty": "Todavía no hay solicitudes de cotización.",
   "quotations.refresh": "Actualizar",
+  "quotations.refreshing": "Actualizando solicitudes…",
+  "quotations.refreshFailed": "No pudimos actualizar las solicitudes.",
   "quotations.count": "Solicitudes: {count}",
   "quotations.open": "Ver solicitud",
   "quotations.back": "Volver a las solicitudes",

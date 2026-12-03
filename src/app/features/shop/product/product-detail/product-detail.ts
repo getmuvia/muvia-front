@@ -17,6 +17,7 @@ import type { ProductSummary } from '@core/models/product/product-summary';
 import { CategoryNamePipe, TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
 import { ProductDetailStore } from '@core/services/product/product-detail.store';
 import { ProductService } from '@core/services/product/product';
+import { MarketService } from '@core/services/market/market';
 import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { quotationDimensions } from '@core/models/quotation/quotation-dimensions';
 import { ImageGallery, ProductOverview, SimilarProducts } from './components';
@@ -25,6 +26,7 @@ import { DimensionStudio } from './components/dimension-studio/dimension-studio'
 interface SimilarProductRequest {
   categoryId: string;
   excludeId: string;
+  marketCode: string;
 }
 
 const SIMILAR_PRODUCT_LIMIT = 4;
@@ -51,6 +53,8 @@ export class ProductDetail {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly productDetailStore = inject(ProductDetailStore);
   private readonly productService = inject(ProductService);
+  private readonly market = inject(MarketService);
+  private readonly marketCode = computed(() => this.market.selectedMarket().code);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nService);
   private readonly similarProductRequests = new Subject<SimilarProductRequest | null>();
@@ -113,7 +117,7 @@ export class ProductDetail {
     effect(() => this.loadProduct(this.id()));
     effect(() => {
       const product = this.product();
-      this.loadSimilarProducts(product?.categoryId ?? '', product?.id ?? '');
+      this.loadSimilarProducts(product?.categoryId ?? '', product?.id ?? '', this.marketCode());
     });
   }
 
@@ -125,9 +129,9 @@ export class ProductDetail {
     if (!this.isLoading() && this.canRetry()) this.loadProduct(this.id());
   }
 
-  loadSimilarProducts(categoryId: string, excludeId: string): void {
+  loadSimilarProducts(categoryId: string, excludeId: string, marketCode: string): void {
     this.similarProducts.set([]);
-    this.similarProductRequests.next(categoryId ? { categoryId, excludeId } : null);
+    this.similarProductRequests.next(categoryId ? { categoryId, excludeId, marketCode } : null);
   }
 
   private observeSimilarProducts(): void {
@@ -139,10 +143,10 @@ export class ProductDetail {
       .subscribe((products) => this.similarProducts.set(products));
   }
 
-  private fetchSimilarProducts({ categoryId, excludeId }: SimilarProductRequest) {
+  private fetchSimilarProducts({ categoryId, excludeId, marketCode }: SimilarProductRequest) {
     return this.productService
       .searchProducts(
-        { page: 1, limit: SIMILAR_PRODUCT_LIMIT + 1, search: '', categoryId },
+        { page: 1, limit: SIMILAR_PRODUCT_LIMIT + 1, search: '', categoryId, marketCode },
         { errorFeedback: 'none' },
       )
       .pipe(

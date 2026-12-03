@@ -1,4 +1,6 @@
 <main class="muvia-content-container py-7 lg:py-10">
+  @let quotation = store.selected();
+  @let loadError = store.error();
   <a
     [routerLink]="backRoute()"
     class="mb-6 inline-flex min-h-11 items-center gap-2 text-ink underline underline-offset-4 type-control"
@@ -6,14 +8,17 @@
     >{{ 'quotations.back' | translate }}</a
   >
   @if (store.isLoading()) {
-    <p role="status" class="py-12 text-ink type-body">
-      {{ 'quotations.loading' | translate }}
+    <p role="status" class="text-ink type-body" [class.py-12]="!quotation" [class.mb-4]="quotation">
+      {{ (quotation ? 'quotations.refreshing' : 'quotations.loading') | translate }}
     </p>
-  } @else if (store.error(); as loadError) {
-    <p role="alert" class="border border-error/30 p-5 text-error type-body">
+  } @else if (loadError) {
+    <p role="alert" class="mb-4 border border-error/30 p-5 text-error type-body">
+      @if (quotation) {
+        {{ 'quotations.refreshFailed' | translate }}
+      }
       {{ loadError.message | uiText }}
     </p>
-    @if (loadError.retryable) {
+    @if (!quotation && loadError.retryable) {
       <button
         type="button"
         (click)="refresh()"
@@ -22,8 +27,9 @@
         {{ 'common.retry' | translate }}
       </button>
     }
-  } @else if (store.selected(); as quotation) {
-    @if (confirmed && !isSeller()) {
+  }
+  @if (quotation) {
+    @if (confirmed() && !isSeller()) {
       <div role="status" class="mb-6 border border-success/30 bg-success/5 p-5">
         <h2 class="text-success type-card-title">{{ 'quotations.confirmed' | translate }}</h2>
         <p class="mt-2 text-ink type-body">
@@ -53,13 +59,16 @@
             : statuses[quotation.status]
           ) | translate
         }}</span>
-        <button
-          type="button"
-          (click)="refresh()"
-          class="min-h-11 cursor-pointer px-2 text-ink underline type-control"
-        >
-          {{ 'quotations.refresh' | translate }}
-        </button>
+        @if (!loadError || loadError.retryable) {
+          <button
+            type="button"
+            (click)="refresh()"
+            [disabled]="store.isLoading()"
+            class="min-h-11 cursor-pointer px-2 text-ink underline disabled:opacity-60 type-control"
+          >
+            {{ (loadError ? 'common.retry' : 'quotations.refresh') | translate }}
+          </button>
+        }
       </div>
     </header>
     <div class="grid items-start gap-6 lg:grid-cols-2">

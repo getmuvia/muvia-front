@@ -202,6 +202,10 @@ export class ProductCreate {
         });
     }
 
+    retryCategories(): void {
+        if (this.hasCategoryLoadError()) this.loadCategories();
+    }
+
     private loadCategories(): void {
         this.isLoadingCategories.set(true);
         this.hasCategoryLoadError.set(false);

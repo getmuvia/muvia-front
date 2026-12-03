@@ -75,4 +75,21 @@ describe('Route-scoped quotation state', () => {
     store.retry();
     http.expectNone(`${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1`);
   });
+
+  it('cancels a refresh when a saved reply supplies a newer detail', () => {
+    const url = `${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1`;
+    store.loadOne('quotation-1');
+    http.expectOne(url).flush(quotationFixture());
+    store.retry();
+    const refresh = http.expectOne(url);
+
+    const saved = quotationFixture({ status: 'QUOTED', quotedPrice: '950.00' });
+    store.updateSelected(saved);
+
+    expect(refresh.cancelled).toBe(true);
+    expect(store.selected()).toEqual(saved);
+    expect(store.requestStatus()).toBe('success');
+    store.retry();
+    http.expectOne(url).flush(saved);
+  });
 });

@@ -21,7 +21,7 @@
       </span>
     }
     <input
-      [value]="newKeyword()"
+      [value]="pendingKeyword()"
       (input)="onInputChange($event)"
       (keydown)="onKeydown($event)"
       [attr.aria-invalid]="hasError()"

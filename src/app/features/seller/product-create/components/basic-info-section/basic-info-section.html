@@ -157,7 +157,9 @@
         [attr.aria-busy]="isLoadingCategories()"
         [attr.aria-invalid]="isFieldInvalid(categoryIdField())"
         [attr.aria-describedby]="
-          isFieldInvalid(categoryIdField()) ? 'product-category-error' : null
+          hasCategoryLoadError()
+            ? 'product-categories-load-error'
+            : isFieldInvalid(categoryIdField()) ? 'product-category-error' : null
         "
         class="w-full rounded-control border border-line bg-canvas px-4 py-3 text-ink transition-colors focus:border-ink focus:ring-0 font-body disabled:cursor-wait disabled:bg-mist disabled:text-ink type-control"
       >
@@ -179,12 +181,7 @@
           <span class="material-symbols-outlined animate-spin icon-xs">progress_activity</span>
           <span>{{ 'seller.weAreLoadingTheCategories' | translate }}</span>
         </p>
-      } @else if (hasCategoryLoadError()) {
-        <p class="flex items-center gap-1 font-medium text-error type-body" role="alert">
-          <span class="material-symbols-outlined icon-xs">error</span>
-          <span>{{ 'seller.categoriesAreCurrentlyUnavailable' | translate }}</span>
-        </p>
-      } @else if (categories().length === 0) {
+      } @else if (!hasCategoryLoadError() && categories().length === 0) {
         <p class="flex items-center gap-1 font-medium text-ink type-body">
           <span class="material-symbols-outlined icon-xs">info</span>
           <span>{{ 'seller.thereAreNoCategoriesAvailableForPublishingYet' | translate }}</span>

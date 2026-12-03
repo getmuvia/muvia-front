@@ -86,6 +86,35 @@ describe('Quotation list request feedback', () => {
     http.expectNone(receivedPageTwo);
   });
 
+  it('keeps the current page visible while refreshing and after a network error', () => {
+    const fixture = TestBed.createComponent(QuotationList);
+    fixture.detectChanges();
+    http.expectOne(receivedPageTwo).flush({
+      data: [quotationFixture()],
+      total: 21,
+      page: 2,
+      limit: 20,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const card = page.querySelector('main li');
+    expect(card?.textContent).toContain('Escritorio Roble');
+
+    window.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+    const refresh = http.expectOne(receivedPageTwo);
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Actualizando solicitudes');
+    expect(page.querySelector('main li')).toBe(card);
+
+    refresh.error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('No pudimos actualizar');
+    expect(page.querySelector('main li')).toBe(card);
+    expect(page.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('2');
+  });
+
   it('marks the current page and navigates back from the last page', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(QuotationList);

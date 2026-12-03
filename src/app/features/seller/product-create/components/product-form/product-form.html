@@ -49,6 +49,21 @@
     </div>
   }
 
+  @if (hasCategoryLoadError()) {
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-error/20 bg-error/5 p-4">
+      <p id="product-categories-load-error" class="text-error type-body" role="alert">
+        {{ 'seller.categoriesAreCurrentlyUnavailable' | translate }}
+      </p>
+      <button
+        type="button"
+        (click)="retryCategories.emit()"
+        class="min-h-11 rounded-control border border-line bg-canvas px-4 py-2 font-medium text-ink hover:bg-paper type-control"
+      >
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  }
+
   @if (validationSummary().length > 0) {
     <div
       id="product-form-error-summary"
@@ -251,7 +266,9 @@
             <app-keywords-section
               [keywords]="keywords()"
               [hasError]="!!keywordsError()"
+              [(pendingKeyword)]="pendingKeyword"
               (keywordsChange)="onKeywordsChange($event)"
+              (keywordConfirmed)="confirmKeyword()"
             >
             </app-keywords-section>
             @if (keywordsError()) {
@@ -366,12 +383,7 @@
         </button>
         <button
           type="submit"
-          [disabled]="
-            isSubmitting() ||
-            isLoadingCategories() ||
-            hasCategoryLoadError() ||
-            categories().length === 0
-          "
+          [disabled]="isSubmitting() || !categoriesReady()"
           class="rounded-control border border-ink bg-ink px-8 py-3 font-body font-bold uppercase tracking-widest text-canvas transition-all hover:-translate-y-px hover:bg-sand hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 type-control"
         >
           {{

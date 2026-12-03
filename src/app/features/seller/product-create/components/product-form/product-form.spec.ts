@@ -204,6 +204,93 @@ describe('ProductForm validation recovery', () => {
     expect(component.showValidationSummary()).toBe(false);
   });
 
+  it.each([
+    ['', 'El título es requerido'],
+    ['   ', 'El título no puede contener solo espacios'],
+    [' a ', 'El título debe tener al menos 3 caracteres'],
+  ])('validates the title length after trimming "%s"', async (title, message) => {
+    component.productModel.set({ ...madeToOrderForm, title });
+    fixture.componentRef.setInput('keywords', ['escritorio']);
+    fixture.componentRef.setInput('imageAssets', [coverImage]);
+    fixture.detectChanges();
+    const save = vi.spyOn(component.formSubmit, 'emit');
+
+    await component.onSubmit(new Event('submit'));
+    fixture.detectChanges();
+
+    expect(component.basicInfoComplete()).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('#product-title-error').textContent).toContain(message);
+  });
+
+  it.each([false, true])('sends trimmed text and maps the dimensions in display order with edit mode %s', async (isEditMode) => {
+    fixture.componentRef.setInput('isEditMode', isEditMode);
+    fixture.componentRef.setInput('initialData', {
+      ...madeToOrderForm, title: ' Mesa de roble ', description: ' Mesa para el comedor ',
+    });
+    fixture.componentRef.setInput('keywords', ['roble']);
+    fixture.componentRef.setInput('imageAssets', [coverImage]);
+    component.openSection.set('specifications');
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('#product-dimensions-label')?.textContent).toContain(
+      'Ancho × Largo × Alto',
+    );
+    const axes = Array.from(page.querySelectorAll<HTMLInputElement>('input[id^="product-dimension-"]'));
+    expect(axes.map((axis) => axis.getAttribute('aria-label'))).toEqual(['Ancho', 'Largo', 'Alto']);
+    for (const [index, value] of ['60', '120', '90'].entries()) {
+      axes[index].value = value;
+      axes[index].dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    const emitted = vi.spyOn(component.formSubmit, 'emit');
+    await component.onSubmit(new Event('submit'));
+    const draft = emitted.mock.calls[0]?.[0];
+    expect(draft).toBeDefined();
+    const dto = isEditMode ? buildUpdateDto(draft, ['roble']) : buildCreateDto(draft, ['roble'], []);
+    expect(dto).toMatchObject({
+      title: 'Mesa de roble',
+      description: 'Mesa para el comedor',
+      specifications: { dimensions: { width: 60, depth: 120, height: 90, unit: 'cm' } },
+    });
+
+    TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+    expect(page.querySelector('#product-dimensions-label')?.textContent).toContain(
+      'Width × Depth × Height',
+    );
+  });
+
+  it.each([
+    { typed: ' Roble ', saved: [], expected: ['roble'] },
+    { typed: ' ROBLE ', saved: ['roble'], expected: null },
+    { typed: '   ', saved: ['madera'], expected: null },
+  ])('resolves pending keyword "$typed" while submitting from another panel', async ({ typed, saved, expected }) => {
+    component.productModel.set(madeToOrderForm);
+    fixture.componentRef.setInput('keywords', saved);
+    fixture.componentRef.setInput('imageAssets', [coverImage]);
+    component.openSection.set('keywords');
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const keyword = page.querySelector<HTMLInputElement>('app-keywords-section input')!;
+    keyword.value = typed;
+    keyword.dispatchEvent(new Event('input', { bubbles: true }));
+    component.openSection.set('basic');
+    fixture.detectChanges();
+    expect(page.querySelector('app-keywords-section')).toBeNull();
+
+    const change = vi.spyOn(component.keywordsChange, 'emit');
+    const publish = vi.spyOn(component.formSubmit, 'emit');
+    await component.onSubmit(new Event('submit'));
+
+    if (expected) expect(change).toHaveBeenCalledExactlyOnceWith(expected);
+    else expect(change).not.toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledOnce();
+    expect(component.pendingKeyword()).toBe('');
+  });
+
   it('submits a 180-day range, restores it for editing and clears days in stock mode', async () => {
     const form = madeToOrderForm;
     component.productModel.set(form);
