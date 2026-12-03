@@ -30,7 +30,9 @@ type WeekDay = (typeof WEEK_DAYS)[number]['key'];
 type DayControls = {
   [Field in keyof Required<BusinessHoursItem>]: FormControl<Required<BusinessHoursItem>[Field]>;
 };
-type SocialLinkControls = { [Field in keyof SocialLink]: FormControl<SocialLink[Field]> };
+type SocialLinkControls = {
+  [Field in keyof Required<SocialLink>]: FormControl<Required<SocialLink>[Field]>;
+};
 
 export interface SidebarFormData {
   aboutMe: string;
@@ -79,6 +81,7 @@ export class SidebarEditModal {
 
   addSocialLink(data: SocialLink = { name: '', url: '', icon: 'language' }): void {
     const controls: SocialLinkControls = {
+      id: this.fb.control(data.id ?? crypto.randomUUID()),
       name: this.fb.control(data.name),
       url: this.fb.control(data.url),
       icon: this.fb.control(data.icon),

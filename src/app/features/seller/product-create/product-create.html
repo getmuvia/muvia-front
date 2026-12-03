@@ -13,11 +13,13 @@
         progress_activity
       </span>
       <h1 class="mt-4 text-ink type-section-title md:type-page-title">
-        {{ 'seller.loadingProduct' | translate }}
+        {{ (isEditMode() ? 'seller.loadingProduct' : 'seller.loadingPublicationMarket') | translate }}
       </h1>
-      <p class="mt-2 font-body text-ink type-body">
-        {{ 'seller.weArePreparingTheInformationForYouToEdit' | translate }}
-      </p>
+      @if (isEditMode()) {
+        <p class="mt-2 font-body text-ink type-body">
+          {{ 'seller.weArePreparingTheInformationForYouToEdit' | translate }}
+        </p>
+      }
     </div>
   </section>
 } @else if (productLoadError(); as errorMessage) {
@@ -32,7 +34,7 @@
         id="product-load-error-title"
         class="mt-4 text-ink type-section-title md:type-page-title"
       >
-        {{ 'errors.weCouldNotLoadTheProduct' | translate }}
+        {{ (isEditMode() ? 'errors.weCouldNotLoadTheProduct' : 'seller.publicationCurrencyUnavailable') | translate }}
       </h1>
       <p class="mt-2 font-body leading-6 text-ink type-body">
         {{ errorMessage | uiText }}
@@ -60,6 +62,7 @@
 } @else {
   <app-product-form
     [initialData]="formData()"
+    [currencyCode]="currencyCode()"
     [categories]="categories()"
     [isLoadingCategories]="isLoadingCategories()"
     [hasCategoryLoadError]="hasCategoryLoadError()"

@@ -111,9 +111,14 @@
         class="text-sm font-body font-medium text-ink uppercase tracking-wide"
       >
         {{ 'common.price' | translate }}
+        <span class="sr-only">({{ currencyCode() }})</span>
       </label>
       <div class="relative">
-        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-ink">Bs</span>
+        <span
+          class="absolute left-4 top-1/2 -translate-y-1/2 text-ink"
+          [title]="currencyCode()"
+          aria-hidden="true"
+        >{{ currencySymbol() }}</span>
         <input
           id="product-price"
           [formField]="priceField()"

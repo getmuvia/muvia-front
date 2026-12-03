@@ -57,6 +57,7 @@ describe('ProductForm validation recovery', () => {
     fixture = TestBed.createComponent(ProductForm);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('categories', [category]);
+    fixture.componentRef.setInput('currencyCode', 'BOB');
     fixture.componentRef.setInput('isLoadingCategories', false);
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
       configurable: true,

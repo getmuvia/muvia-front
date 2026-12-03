@@ -35,6 +35,7 @@
   "catalog.loadingProduct": "Cargando producto...",
   "catalog.location": "Ubicación",
   "catalog.maximumDimension": "{dimension} máximo: {value} cm",
+  "catalog.maximumDimensionLabel": "Medida máxima (cm)",
   "catalog.moreCountriesComingSoon": "Más países próximamente.",
   "catalog.muviaUnderstood": "Muvia entendió",
   "catalog.noDirectMatches": "No encontramos coincidencias directas",

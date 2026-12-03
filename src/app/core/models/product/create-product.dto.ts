@@ -36,6 +36,7 @@ export interface CreateProductDto extends ProductAvailabilityFields {
   condition: ProductCondition;
   description: string;
   price: number;
+  currencyCode?: string;
   stock: number;
   categoryId: string;
   specifications: CreateProductSpecifications;

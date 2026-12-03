@@ -9,9 +9,10 @@ export interface BusinessHoursItem {
 export type BusinessHours = Partial<Record<string, BusinessHoursItem>>;
 
 export interface SocialLink {
+    id?: string;
     name: string;
     url: string;
-    icon: 'language' | 'instagram' | 'pinterest' | 'facebook' | 'twitter' | 'linkedin';
+    icon: string;
 }
 
 export interface VendorProfile {
