@@ -1,4 +1,5 @@
 import { ProductCondition } from '@core/models/product/product-condition';
+import type { ProductSummary } from '@core/models/product/product-summary';
 
 export interface VirtualStagingRequest {
     gcsStorageKey: string;
@@ -15,7 +16,11 @@ export interface VirtualStagingResponse {
     metadata: StagingMetadata;
 }
 
-export type VirtualStagingResult = Readonly<Pick<VirtualStagingResponse, 'stagedImageUrl' | 'selectedProduct'>>;
+export type VirtualStagingResult = Readonly<
+    Pick<VirtualStagingResponse, 'stagedImageUrl' | 'stagedImageExpiresAt'> & {
+        selectedProduct: ProductSummary;
+    }
+>;
 
 export interface VirtualStagingQuota {
     limit: number;

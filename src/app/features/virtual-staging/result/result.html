@@ -1,23 +1,11 @@
 <div class="result-container min-h-screen bg-canvas pb-20">
-  @if (isLoading()) {
-    <div class="h-screen flex flex-col items-center justify-center p-8 text-center animate-fade-in">
-      <div
-        class="w-16 h-16 border-4 border-canvas border-t-ink rounded-full spin mb-6"
-      ></div>
-      <h2 class="text-ink mb-2 type-section-title">
-        {{ 'staging.designingYourSpace' | translate }}
-      </h2>
-      <p class="text-ink animate-pulse type-body">
-        {{ 'staging.weArePreparingYourVisualizationResult' | translate }}
-      </p>
-    </div>
-  } @else {
+  @if (result(); as scene) {
     <!-- Comparison Container -->
     <div class="muvia-content-container py-2 md:py-4">
       <div class="relative aspect-square max-h-dvh w-full overflow-hidden bg-canvas sm:aspect-video">
         <!-- Generated Image (Background) -->
         <img
-          [src]="result()?.stagedImageUrl ?? ''"
+          [src]="scene.stagedImageUrl"
           [alt]="'staging.decoratedRoom' | translate"
           class="absolute inset-0 w-full h-full object-contain"
         />
@@ -72,9 +60,11 @@
 
         <!-- Download Button -->
         <button
+          type="button"
           (click)="downloadImage()"
           class="absolute bottom-3 right-3 z-40 bg-paper backdrop-blur-md text-ink hover:bg-ink hover:text-canvas transition-all duration-300 rounded-full p-2"
           [title]="'staging.downloadImage' | translate"
+          [attr.aria-label]="'staging.downloadImage' | translate"
         >
           <span class="material-symbols-outlined icon-md">download</span>
         </button>
@@ -90,11 +80,9 @@
         {{ 'staging.thisVisualizationWasGeneratedWithTheProductYouSelected' | translate }}
       </p>
 
-      @if (selectedProduct(); as product) {
-        <div class="max-w-64 pb-4">
-          <app-product-card [product]="product" class="block"> </app-product-card>
-        </div>
-      }
+      <div class="max-w-64 pb-4">
+        <app-product-card [product]="scene.selectedProduct" class="block" />
+      </div>
     </div>
   }
 </div>

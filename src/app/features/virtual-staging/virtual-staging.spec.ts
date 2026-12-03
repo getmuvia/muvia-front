@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 
 import { ProductSummary } from '@core/models/product/product-summary';
+import { MarketService } from '@core/services/market/market';
 import { ProductService, type PaginatedResponse, type SearchParams } from '@core/services/product/product';
 import { VirtualStagingService } from '@core/services/virtual-staging/virtual-staging';
 import { VirtualStaging } from './virtual-staging';
@@ -20,10 +21,11 @@ describe('VirtualStagingCatalogStore', () => {
     );
     getProductById = vi.fn();
     TestBed.configureTestingModule({
-      providers: [VirtualStagingCatalogStore, {
-        provide: ProductService,
-        useValue: { searchProducts, getProductById },
-      }],
+      providers: [
+        VirtualStagingCatalogStore,
+        { provide: ProductService, useValue: { searchProducts, getProductById } },
+        { provide: MarketService, useValue: { selectedMarket: signal({ code: 'PE' }) } },
+      ],
     });
     catalog = TestBed.inject(VirtualStagingCatalogStore);
   });
@@ -108,10 +110,17 @@ describe('VirtualStagingCatalogStore', () => {
     expect(catalog.isLoading()).toBe(false);
   });
 
-  it('uses an eligible fallback image for a product opened from a link', async () => {
+  it('uses an eligible fallback image and the selected market listing for a linked product', async () => {
     const imageUrl = 'https://storage.example/desk.webp';
     const product = {
       id: 'desk',
+      title: 'Desk',
+      price: '800',
+      stock: 3,
+      listings: [
+        { marketCode: 'BO', isActive: true, price: '800', currencyCode: 'BOB', stock: 3 },
+        { marketCode: 'PE', isActive: true, price: '120', currencyCode: 'PEN', stock: 0 },
+      ],
       assets: [
         { type: 'image', isPrimary: true, url: 'old-desk.webp' },
         { type: 'image', isPrimary: false, url: imageUrl },
@@ -121,8 +130,16 @@ describe('VirtualStagingCatalogStore', () => {
 
     const selection = await firstValueFrom(catalog.findProduct(product.id));
 
-    expect(selection).toEqual({ product, message: null });
-    expect(selection.product && catalog.productImage(selection.product)).toBe(imageUrl);
+    expect(selection).toMatchObject({
+      product: {
+        id: product.id,
+        price: 120,
+        currencyCode: 'PEN',
+        stock: 0,
+        primaryImage: { url: imageUrl },
+      },
+      message: null,
+    });
   });
 });
 
@@ -136,7 +153,7 @@ describe('VirtualStaging', () => {
   beforeEach(async () => {
     searchProducts = vi.fn(({ page = 1 }: SearchParams) => of(productPage(`product-page-${page}`, page)));
     getQuota = vi.fn().mockReturnValue(of({ limit: 10, remaining: 10 }));
-    generateStagedRoom = vi.fn().mockReturnValue(of(undefined));
+    generateStagedRoom = vi.fn().mockReturnValue(of({ stagedImageUrl: 'https://storage.example/staged.webp' }));
 
     await TestBed.configureTestingModule({
       imports: [VirtualStaging],
@@ -165,9 +182,11 @@ describe('VirtualStaging', () => {
     await fixture.whenStable();
   });
 
-  it('passes the product selected on the next catalog page to scene generation', async () => {
+  it('passes the offer selected on the next page to scene generation', async () => {
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('[role="radio"]')?.textContent).toContain('product-page-1');
+    const offer = { ...createProduct('product-page-2'), price: 120, currencyCode: 'PEN', stock: 0 };
+    searchProducts.mockReturnValueOnce(of({ ...productPage(offer.id, 2), data: [offer] }));
     page.querySelector<HTMLButtonElement>('app-pagination button[aria-label="Ir a la página siguiente"]')?.click();
     fixture.detectChanges();
 
@@ -178,7 +197,7 @@ describe('VirtualStaging', () => {
     component.selectedFile.set(file);
     await component.generateImage();
 
-    expect(generateStagedRoom).toHaveBeenCalledExactlyOnceWith(file, 'product-page-2');
+    expect(generateStagedRoom).toHaveBeenCalledExactlyOnceWith(file, offer);
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/virtual-staging/result']);
   });
 

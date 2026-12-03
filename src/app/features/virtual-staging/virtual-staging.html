@@ -189,12 +189,12 @@
           </p>
         }
 
-        @if (selectedProductDetails(); as selectedProduct) {
+        @if (selectedProduct(); as selectedProduct) {
           <div
             class="mb-4 flex items-center gap-3 rounded-panel border-2 border-ink bg-mist p-3"
           >
             <img
-              [src]="catalog.productImage(selectedProduct) ?? ''"
+              [src]="selectedProduct.primaryImage?.url ?? ''"
               [alt]="selectedProduct.title"
               class="size-20 shrink-0 rounded-control object-cover"
             />
@@ -209,8 +209,8 @@
               </p>
               <p class="mt-1 font-semibold text-ink type-body">
                 <app-product-price
-                  [amount]="productPrice(selectedProduct).amount"
-                  [currencyCode]="productPrice(selectedProduct).currencyCode"
+                  [amount]="selectedProduct.price"
+                  [currencyCode]="selectedProduct.currencyCode"
                 />
               </p>
             </div>
@@ -337,7 +337,7 @@
                     class="relative aspect-square overflow-hidden bg-paper"
                   >
                     <img
-                      [src]="catalog.productImage(product) ?? ''"
+                      [src]="product.primaryImage?.url ?? ''"
                       [alt]="product.title"
                       class="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
                       loading="lazy"
