@@ -2,7 +2,7 @@ import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, computed, inject, signal, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { VirtualStagingService } from '@core/services/virtual-staging/virtual-staging';
-import { VirtualStagingResponse, StagingProduct } from '@core/models/ai/virtual-staging.models';
+import type { StagingProduct, VirtualStagingResult } from '@core/models/ai/virtual-staging.models';
 import { ProductCard } from '@shared/components/product-card/product-card';
 import { Product } from '@core/models/product/product';
 import { LoggerService } from '@core/services/logger/logger';
@@ -18,9 +18,9 @@ export class Result implements OnInit, OnDestroy {
     private readonly stagingService = inject(VirtualStagingService);
     private readonly logger = inject(LoggerService);
 
-    result = signal<VirtualStagingResponse | null>(null);
+    readonly result = signal<VirtualStagingResult | null>(null);
     originalImageUrl = this.stagingService.originalImageUrl;
-    isLoading = signal(true);
+    readonly isLoading = computed(() => !this.result());
     sliderPosition = signal(50);
     readonly selectedProduct = computed(() => {
         const product = this.result()?.selectedProduct;
@@ -36,7 +36,6 @@ export class Result implements OnInit, OnDestroy {
         }
 
         this.result.set(result);
-        this.isLoading.set(false);
     }
 
     ngOnDestroy(): void {
