@@ -13,6 +13,7 @@ import { toAppError } from '@core/models/errors/api-error.model';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
 import { USER_ROLES } from '@core/models/user/user-role';
 import { ErrorTelemetryService } from '@core/observability/error-telemetry';
+import { ProductService } from '@core/services/product/product';
 import { ToastService } from '@core/services/toast/toast';
 import { appConfig, appHttpProviders } from './app.config';
 
@@ -27,12 +28,14 @@ describe('application HTTP interceptors', () => {
   let toastWarning: ReturnType<typeof vi.fn>;
   let toastError: ReturnType<typeof vi.fn>;
   let captureHttpFailure: ReturnType<typeof vi.fn>;
+  let routeData: { requiresSession: boolean };
 
   beforeEach(() => {
     navigate = vi.fn().mockResolvedValue(true);
     toastWarning = vi.fn();
     toastError = vi.fn();
     captureHttpFailure = vi.fn();
+    routeData = { requiresSession: false };
 
     TestBed.configureTestingModule({
       providers: [
@@ -41,7 +44,11 @@ describe('application HTTP interceptors', () => {
         { provide: PLATFORM_ID, useValue: 'browser' },
         {
           provide: Router,
-          useValue: { navigate },
+          useValue: {
+            navigate,
+            url: '/seller/profile?from=catalog',
+            routerState: { snapshot: { root: { data: {}, children: [{ data: routeData, children: [] }] } } },
+          },
         },
         {
           provide: ToastService,
@@ -66,7 +73,8 @@ describe('application HTTP interceptors', () => {
     httpTesting.verify();
   });
 
-  it('should emit one logout flow for concurrent 401 responses', () => {
+  it('should emit one logout flow for concurrent 401 responses in a protected route', () => {
+    routeData.requiresSession = true;
     const requestUrl = API_ENDPOINTS.PRODUCTS.MY_PRODUCTS;
 
     http.get(requestUrl).subscribe({ error: () => undefined });
@@ -91,13 +99,60 @@ describe('application HTTP interceptors', () => {
       6000,
     );
     expect(navigate).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith(['/auth/login']);
+    expect(navigate).toHaveBeenCalledWith(['/auth/login'], {
+      queryParams: { returnUrl: '/seller/profile?from=catalog' },
+      replaceUrl: true,
+    });
     expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('clears the session once and recovers concurrent catalog reads as a guest', () => {
+    const catalog = TestBed.inject(ProductService);
+    const sessionChanged = vi.fn();
+    authState.sessionChanges.subscribe(sessionChanged);
+    const results = vi.fn();
+    catalog.searchProducts({ search: '', marketCode: 'BO' }).subscribe(results);
+    catalog.searchProducts({ search: '', marketCode: 'PE' }).subscribe(results);
+
+    const authenticated = httpTesting.match((request) => request.url === API_ENDPOINTS.PRODUCTS.BASE);
+    expect(authenticated).toHaveLength(2);
+    for (const request of authenticated) {
+      expect(request.request.headers.get('Authorization')).toBe('Bearer active-token');
+      request.flush({}, { status: 401, statusText: 'Unauthorized' });
+    }
+
+    const guest = httpTesting.match((request) => request.url === API_ENDPOINTS.PRODUCTS.BASE);
+    expect(guest.map(({ request }) => request.params.get('marketCode'))).toEqual(['BO', 'PE']);
+    for (const request of guest) {
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush({ data: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+    }
+    expect(results).toHaveBeenCalledTimes(2);
+    expect(sessionChanged).toHaveBeenCalledOnce();
+    expect(storage.getToken()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toastWarning).not.toHaveBeenCalled();
+  });
+
+  it('does not replay a protected write from a public page after an expired session', () => {
+    const url = API_ENDPOINTS.QUOTATIONS.BASE;
+    const error = vi.fn();
+    http.post(url, {}).subscribe({ error });
+
+    httpTesting.expectOne({ url, method: 'POST' }).flush({}, {
+      status: 401, statusText: 'Unauthorized',
+    });
+
+    expect(storage.getToken()).toBeNull();
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ status: 401 }));
+    expect(navigate).not.toHaveBeenCalled();
+    httpTesting.expectNone(url);
   });
 
   it.each(['new-token', 'active-token'])(
     'keeps a replacement session using %s when an older request returns 401',
     (replacementToken) => {
+      routeData.requiresSession = true;
       const requestUrl = API_ENDPOINTS.PRODUCTS.MY_PRODUCTS;
       http.get(requestUrl).subscribe({ error: () => undefined });
       const request = httpTesting.expectOne(requestUrl);

@@ -1,3 +1,4 @@
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,11 +9,13 @@ import {
   inject,
   input,
   linkedSignal,
+  PLATFORM_ID,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
+import { resolveStorefrontOrigin } from '@core/constants/storefront-origin';
 import type { ProductSummary } from '@core/models/product/product-summary';
 import { CategoryNamePipe, TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
 import { ProductDetailStore } from '@core/services/product/product-detail.store';
@@ -50,6 +53,8 @@ const SIMILAR_PRODUCT_LIMIT = 4;
 })
 export class ProductDetail {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly productDetailStore = inject(ProductDetailStore);
   private readonly productService = inject(ProductService);
@@ -88,12 +93,15 @@ export class ProductDetail {
 
   async shareProduct(): Promise<void> {
     const product = this.product();
-    if (!product || typeof navigator === 'undefined') return;
+    if (!product || !this.browser || typeof navigator === 'undefined') return;
 
     const shareData = {
       title: `${product.title} · Muvia`,
       text: this.i18n.t('catalog.shareText', { title: product.title }),
-      url: `https://app.getmuvia.com/products/${product.id}`,
+      url: new URL(
+        `/products/${encodeURIComponent(product.id)}`,
+        resolveStorefrontOrigin(this.document.location),
+      ).href,
     };
 
     try {

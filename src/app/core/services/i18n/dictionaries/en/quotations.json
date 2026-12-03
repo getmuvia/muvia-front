@@ -41,6 +41,7 @@
   "quotations.send": "Send request to seller",
   "quotations.sending": "Sending…",
   "quotations.sendFailed": "We could not send the request. Your dimensions are preserved so you can retry.",
+  "quotations.requestIdUnavailable": "This browser could not prepare the request. Open Muvia over a secure connection to try again.",
   "quotations.productChanged": "The product conditions have changed. Refresh the product before sending your request.",
   "quotations.selfRequest": "This product belongs to your store. Your customers can request a quotation here.",
   "quotations.confirmed": "Request sent",

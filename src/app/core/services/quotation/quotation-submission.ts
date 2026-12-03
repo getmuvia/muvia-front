@@ -39,9 +39,14 @@ export class QuotationSubmissionService {
     const payload = { productId, marketCode, dimensions: { width, depth, height, unit }, notes: notes.trim() };
     const fingerprint = JSON.stringify(payload);
     const previous = this.lastRequest;
-    const attempt = previous?.customerId === customerId && previous.fingerprint === fingerprint
-      ? previous
-      : { customerId, fingerprint, requestId: crypto.randomUUID() };
+    let attempt: RequestAttempt;
+    try {
+      attempt = previous?.customerId === customerId && previous.fingerprint === fingerprint
+        ? previous
+        : { customerId, fingerprint, requestId: createRequestId() };
+    } catch {
+      return { status: 'failed', message: 'quotations.requestIdUnavailable' };
+    }
     this.lastRequest = attempt;
 
     const result = await this.send(
@@ -93,4 +98,19 @@ export class QuotationSubmissionService {
       };
     }
   }
+}
+
+function createRequestId(): string {
+  const source = globalThis.crypto;
+  if (typeof source?.randomUUID === 'function') return source.randomUUID();
+  if (typeof source?.getRandomValues !== 'function') {
+    throw new Error('Secure random values are unavailable');
+  }
+
+  // Web Crypto exposes getRandomValues on HTTP. Set the UUID v4 version and variant bits.
+  const bytes = source.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }

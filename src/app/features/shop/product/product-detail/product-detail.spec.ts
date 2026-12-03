@@ -9,6 +9,7 @@ import type { AppError } from '@core/models/errors/api-error.model';
 import { ProductDetail } from './product-detail';
 import { MarketService } from '@core/services/market/market';
 import { I18nService } from '@core/services/i18n/i18n';
+import { resolveStorefrontOrigin } from '@core/constants/storefront-origin';
 import { productFixture } from './testing/product-fixture';
 
 describe('ProductDetail', () => {
@@ -170,7 +171,7 @@ describe('ProductDetail', () => {
     try {
       await component.shareProduct();
       fixture.detectChanges();
-      expect(writeText).toHaveBeenCalledWith('https://app.getmuvia.com/products/desk');
+      expect(writeText).toHaveBeenCalledWith(new URL('/products/desk', document.location.origin).href);
       expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain(
         'Enlace copiado',
       );
@@ -184,6 +185,16 @@ describe('ProductDetail', () => {
       vi.unstubAllGlobals();
       i18n.selectLanguage('es');
     }
+  });
+
+  it.each([
+    ['https://app.getmuvia.com', 'https://app.getmuvia.com'],
+    ['https://getmuvia-app.web.app', 'https://app.getmuvia.com'],
+    ['https://getmuvia-app.firebaseapp.com', 'https://app.getmuvia.com'],
+    ['https://getmuvia-app--preview.web.app', 'https://getmuvia-app--preview.web.app'],
+    ['http://localhost:4200', 'http://localhost:4200'],
+  ])('chooses the storefront origin for %s', (url, expected) => {
+    expect(resolveStorefrontOrigin(new URL(url))).toBe(expected);
   });
 
   it('cancels stale recommendations when a product has no category', () => {

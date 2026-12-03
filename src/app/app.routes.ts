@@ -38,11 +38,12 @@ export const routes: Routes = [
                 path: 'quotations',
                 canActivate: [authGuard],
                 loadComponent: () => import('./features/quotations/quotation-list/quotation-list').then(m => m.QuotationList),
-                data: { view: 'sent', headerStyle: 'solid' }
+                data: { view: 'sent', headerStyle: 'solid', requiresSession: true }
             },
             {
                 path: 'quotations/:id',
                 canActivate: [authGuard],
+                data: { requiresSession: true },
                 loadComponent: () => import('./features/quotations/quotation-detail/quotation-detail').then(m => m.QuotationDetail),
             },
             {
@@ -52,6 +53,7 @@ export const routes: Routes = [
             {
                 path: 'virtual-staging',
                 canActivate: [authGuard],
+                data: { requiresSession: true },
                 loadChildren: () => import('./features/virtual-staging/virtual-staging.routes').then(m => m.VIRTUAL_STAGING_ROUTES)
             },
             {
@@ -65,6 +67,7 @@ export const routes: Routes = [
         path: 'seller',
         loadComponent: () => import('./layout/seller-layout/seller-layout').then(m => m.SellerLayout),
         canActivate: [authGuard, vendorGuard],
+        data: { requiresSession: true },
         children: [
             {
                 path: 'quotations',

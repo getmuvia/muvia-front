@@ -41,6 +41,7 @@
   "quotations.send": "Enviar solicitud al comercio",
   "quotations.sending": "Enviando…",
   "quotations.sendFailed": "No pudimos enviar la solicitud. Tus medidas se conservan para que puedas reintentar.",
+  "quotations.requestIdUnavailable": "Este navegador no pudo preparar la solicitud. Abre Muvia en una conexión segura para volver a intentarlo.",
   "quotations.productChanged": "Las condiciones del producto cambiaron. Actualiza la ficha antes de enviar la solicitud.",
   "quotations.selfRequest": "Este producto pertenece a tu comercio. Tus clientes podrán solicitar una cotización desde aquí.",
   "quotations.confirmed": "Solicitud enviada",

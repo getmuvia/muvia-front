@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { defer, finalize, Observable, Subscription, tap } from 'rxjs';
 import { AuthStateService } from '@core/auth/services/auth-state';
+import { RETRY_AS_GUEST } from '@core/auth/models/auth-http-context';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import {
   VendorResponse,
@@ -55,7 +56,7 @@ export class UserService {
   getPublicVendorProfile(userId: string): Observable<VendorResponse> {
     return this.http
       .get<VendorResponse>(`${API_ENDPOINTS.USERS.VENDOR}/${userId}`, {
-        context: createHttpErrorFeedbackContext('none'),
+        context: createHttpErrorFeedbackContext('none').set(RETRY_AS_GUEST, true),
       });
   }
 

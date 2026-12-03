@@ -24,13 +24,16 @@ describe('QuotationSubmissionService', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.unstubAllGlobals();
+  });
 
   it('reuses the request identifier for a retry and assigns a new one after a measurement changes', async () => {
     const first = submission.create('customer', details);
     const failed = http.expectOne({ url: endpoint, method: 'POST' });
     const requestId = failed.request.body.requestId;
-    expect(requestId).toBeTruthy();
+    expect(requestId).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
     expect(failed.request.body.notes).toBe('More room');
     failed.flush({}, { status: 503, statusText: 'Service Unavailable' });
     expect(await first).toEqual({ status: 'failed', message: 'quotations.sendFailed' });
@@ -51,6 +54,35 @@ describe('QuotationSubmissionService', () => {
     const saved = quotationFixture({ requestedDimensions: { ...details.dimensions, width: 170 } });
     changed.flush(saved);
     expect(await edited).toEqual({ status: 'saved', quotation: saved });
+  });
+
+  it('uses secure random bytes to create and reuse a UUID when randomUUID is unavailable', async () => {
+    const getRandomValues = vi.fn((bytes: Uint8Array) => bytes.fill(0xff));
+    vi.stubGlobal('crypto', { getRandomValues });
+
+    const first = submission.create('customer', details);
+    const request = http.expectOne(endpoint);
+    expect(request.request.body.requestId).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff');
+    request.flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(await first).toEqual({ status: 'failed', message: 'quotations.sendFailed' });
+
+    const retry = submission.create('customer', details);
+    const saved = quotationFixture();
+    const retried = http.expectOne(endpoint);
+    expect(retried.request.body).toEqual(request.request.body);
+    retried.flush(saved);
+    expect(await retry).toEqual({ status: 'saved', quotation: saved });
+    expect(getRandomValues).toHaveBeenCalledOnce();
+  });
+
+  it('returns a recoverable failure when neither secure random API is available', async () => {
+    vi.stubGlobal('crypto', undefined);
+
+    await expect(submission.create('customer', details)).resolves.toEqual({
+      status: 'failed',
+      message: 'quotations.requestIdUnavailable',
+    });
+    http.expectNone(endpoint);
   });
 
   it('returns the appropriate conflict state for a request and for a seller response', async () => {

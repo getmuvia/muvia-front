@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { RETRY_AS_GUEST } from '@core/auth/models/auth-http-context';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
 import type { Market, StorefrontBootstrap } from '@core/models/market/market';
@@ -29,6 +30,7 @@ export class MarketService {
   private readonly i18n = inject(I18nService);
   private readonly availableMarkets = signal<readonly Market[]>([BOLIVIA_MARKET]);
   private readonly currentMarket = signal<Market>(BOLIVIA_MARKET);
+  private selectionRevision = 0;
 
   readonly markets = this.availableMarkets.asReadonly();
   readonly selectedMarket = this.currentMarket.asReadonly();
@@ -41,6 +43,7 @@ export class MarketService {
   async initialize(): Promise<void> {
     if (!isPlatformBrowser(this.platformId)) return;
 
+    const selectionRevision = this.selectionRevision;
     let storedCode: string | null = null;
     try { storedCode = localStorage.getItem(MARKET_STORAGE_KEY); } catch { /* Use detected market. */ }
     const browserLocale = navigator.language || BOLIVIA_MARKET.defaultLocale;
@@ -48,25 +51,32 @@ export class MarketService {
     let params = new HttpParams().set('locale', browserLocale);
     if (storedCode) params = params.set('countryCode', storedCode);
     if (timeZone) params = params.set('timeZone', timeZone);
-    const options = { context: createHttpErrorFeedbackContext('none') };
+    const context = createHttpErrorFeedbackContext('none').set(RETRY_AS_GUEST, true);
 
     try {
       const response = await firstValueFrom(
         this.http.get<StorefrontBootstrap>(API_ENDPOINTS.MARKETS.BOOTSTRAP, {
-          ...options,
+          context,
           params,
         }),
       );
       const activeMarkets = response.markets.filter(market => market.isActive);
+      const changedDuringBootstrap = selectionRevision !== this.selectionRevision;
+      if (changedDuringBootstrap) {
+        const selected = this.currentMarket();
+        if (!activeMarkets.some(market => market.code === selected.code)) activeMarkets.push(selected);
+      } else {
+        this.currentMarket.set(response.context.market);
+      }
       if (activeMarkets.length) this.availableMarkets.set(activeMarkets);
-      this.currentMarket.set(response.context.market);
     } catch {
-      this.currentMarket.set(BOLIVIA_MARKET);
+      if (selectionRevision === this.selectionRevision) this.currentMarket.set(BOLIVIA_MARKET);
     }
   }
 
   selectMarket(market: Market): void {
     if (!market.isActive) return;
+    this.selectionRevision++;
     this.currentMarket.set(market);
     if (isPlatformBrowser(this.platformId)) {
       try { localStorage.setItem(MARKET_STORAGE_KEY, market.code); } catch { /* Selection still applies. */ }

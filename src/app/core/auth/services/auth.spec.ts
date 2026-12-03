@@ -32,6 +32,7 @@ describe('AuthService', () => {
     });
     storageStore = vi.fn((token: string) => {
       activeToken = token;
+      return true;
     });
 
     TestBed.configureTestingModule({
