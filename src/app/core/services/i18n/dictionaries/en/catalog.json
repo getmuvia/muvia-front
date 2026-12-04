@@ -20,6 +20,7 @@
   "catalog.depth": "Depth",
   "catalog.details": "Details",
   "catalog.dimensionFilterSteps": "Dimension filter steps",
+  "catalog.dimensionLimitLabel": "{dimension} ≤ {value} cm",
   "catalog.eG100": "E.g. 100",
   "catalog.enterADimensionBetween1And10000Cm": "Enter a dimension between 1 and 10,000 cm.",
   "catalog.enterTheAvailableSpaceAndFilterTheCatalogFor": "Enter the available space and filter the catalog for products that could fit within that dimension.",

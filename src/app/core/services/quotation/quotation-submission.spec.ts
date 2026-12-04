@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
+import { QUOTATION_FIXTURE_ID, quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
 import { QuotationSubmissionService } from './quotation-submission';
 
 describe('QuotationSubmissionService', () => {
@@ -90,14 +90,14 @@ describe('QuotationSubmissionService', () => {
     http.expectOne(endpoint).flush({}, { status: 409, statusText: 'Conflict' });
     expect(await request).toEqual({ status: 'failed', message: 'quotations.productChanged' });
 
-    const response = submission.respond('quotation-1', {
+    const response = submission.respond(QUOTATION_FIXTURE_ID, {
       status: 'DECLINED',
       price: 0,
       minDays: 0,
       maxDays: 0,
       message: '  That size is unavailable.  ',
     });
-    const answer = http.expectOne({ url: `${endpoint}/quotation-1/response`, method: 'PATCH' });
+    const answer = http.expectOne({ url: `${endpoint}/${QUOTATION_FIXTURE_ID}/response`, method: 'PATCH' });
     expect(answer.request.body).toEqual({ status: 'DECLINED', message: 'That size is unavailable.' });
     answer.flush({}, { status: 409, statusText: 'Conflict' });
     expect(await response).toEqual({ status: 'failed', message: 'quotations.alreadyAnswered' });

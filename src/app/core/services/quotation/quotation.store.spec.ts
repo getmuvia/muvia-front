@@ -2,10 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
+import { QUOTATION_FIXTURE_ID, quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
 import { QuotationStore } from './quotation.store';
 
 describe('Route-scoped quotation state', () => {
+  const firstId = 'c0c31ab6-5562-4aca-b284-c1906f4d7ff6';
+  const secondId = '901aacb7-965b-4297-8393-d9b88202baeb';
+  const privateId = '26071219-7d5d-4efe-a53c-96c8897fc8ac';
   let http: HttpTestingController;
   let store: InstanceType<typeof QuotationStore>;
   beforeEach(() => {
@@ -18,18 +21,18 @@ describe('Route-scoped quotation state', () => {
   afterEach(() => http.verify());
 
   it('cancels an obsolete request and never restores another request’s contact details', () => {
-    store.loadOne('first');
-    const first = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/first`);
-    store.loadOne('second');
+    store.loadOne(firstId);
+    const first = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/${firstId}`);
+    store.loadOne(secondId);
     expect(first.cancelled).toBe(true);
     http
-      .expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/second`)
-      .flush(quotationFixture({ id: 'second' }));
-    expect(store.selected()?.id).toBe('second');
-    store.loadOne('private');
+      .expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/${secondId}`)
+      .flush(quotationFixture({ id: secondId }));
+    expect(store.selected()?.id).toBe(secondId);
+    store.loadOne(privateId);
     expect(store.selected()).toBeNull();
     http
-      .expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/private`)
+      .expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/${privateId}`)
       .flush({ code: 'QUOTATION_NOT_FOUND' }, { status: 404, statusText: 'Not found' });
     expect(store.requestStatus()).toBe('error');
     expect(store.error()).toMatchObject({
@@ -40,7 +43,7 @@ describe('Route-scoped quotation state', () => {
     });
     expect(store.selected()).toBeNull();
     store.retry();
-    http.expectNone(`${API_ENDPOINTS.QUOTATIONS.BASE}/private`);
+    http.expectNone(`${API_ENDPOINTS.QUOTATIONS.BASE}/${privateId}`);
   });
 
   it('reloads the active inbox page after a connection failure', () => {
@@ -64,8 +67,8 @@ describe('Route-scoped quotation state', () => {
     expect(store.list()?.data.length).toBe(1);
   });
   it('cancels private requests and removes cached data when the session closes', () => {
-    store.loadOne('quotation-1');
-    const pending = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1`);
+    store.loadOne(QUOTATION_FIXTURE_ID);
+    const pending = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/${QUOTATION_FIXTURE_ID}`);
     store.clear();
     expect(pending.cancelled).toBe(true);
     expect(store.selected()).toBeNull();
@@ -73,12 +76,12 @@ describe('Route-scoped quotation state', () => {
     expect(store.requestStatus()).toBe('idle');
     expect(store.error()).toBeNull();
     store.retry();
-    http.expectNone(`${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1`);
+    http.expectNone(`${API_ENDPOINTS.QUOTATIONS.BASE}/${QUOTATION_FIXTURE_ID}`);
   });
 
   it('cancels a refresh when a saved reply supplies a newer detail', () => {
-    const url = `${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1`;
-    store.loadOne('quotation-1');
+    const url = `${API_ENDPOINTS.QUOTATIONS.BASE}/${QUOTATION_FIXTURE_ID}`;
+    store.loadOne(QUOTATION_FIXTURE_ID);
     http.expectOne(url).flush(quotationFixture());
     store.retry();
     const refresh = http.expectOne(url);

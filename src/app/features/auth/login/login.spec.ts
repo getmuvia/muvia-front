@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthStorageService } from '@core/auth/services/storage';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
@@ -16,6 +16,7 @@ import { AUTH_ROUTES } from '../auth.routes';
 class CatalogPage {}
 
 describe('Login form feedback', () => {
+  const productId = 'c0c31ab6-5562-4aca-b284-c1906f4d7ff6';
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
 
@@ -27,7 +28,10 @@ describe('Login form feedback', () => {
         provideHttpClientTesting(),
         provideRouter([
           { path: 'auth', children: AUTH_ROUTES },
+          { path: 'home', component: CatalogPage },
           { path: 'products', component: CatalogPage },
+          { path: 'products/:id', component: CatalogPage },
+          { path: 'seller', component: CatalogPage },
         ]),
       ],
     });
@@ -79,5 +83,28 @@ describe('Login form feedback', () => {
 
     expect(errorAlert()).toBeNull();
     expect(submitButton().disabled).toBe(false);
+  });
+
+  async function signInWithReturnUrl(returnUrl: string, role: 'consumer' | 'vendor'): Promise<string> {
+    await harness.navigateByUrl(`/auth/login?returnUrl=${encodeURIComponent(returnUrl)}`);
+    submitLogin().flush({ accessToken: 'new-session', user: { id: 'shopper', email: 'user@example.test', role } });
+    await harness.fixture.whenStable();
+    return TestBed.inject(Router).url;
+  }
+
+  it('preserves query parameters and fragments on a valid product return', async () => {
+    const destination = `/products/${productId}?quote=1&source=gallery#dimensions`;
+    expect(await signInWithReturnUrl(destination, 'consumer')).toBe(destination);
+  });
+
+  it.each(['/auth/login', '/products/incomplete-id', '/unknown', '/seller/profile', 'https://example.test/products'])(
+    'uses the shopper home for an inadmissible return to %s',
+    async destination => {
+      expect(await signInWithReturnUrl(destination, 'consumer')).toBe('/home');
+    },
+  );
+
+  it('uses the seller landing page for a login return', async () => {
+    expect(await signInWithReturnUrl('/auth/login', 'vendor')).toBe('/seller');
   });
 });

@@ -9,6 +9,7 @@
   "errors.couldNotShareTheLink": "No se pudo compartir el enlace.",
   "errors.couldNotUpdateTheProduct": "No se pudo actualizar el producto.",
   "errors.invalidCredentials": "Credenciales inválidas.",
+  "errors.productNotFound": "Producto no encontrado.",
   "errors.reviewTheInformationYouEntered": "Revisa los datos ingresados.",
   "errors.reviewTheInformationYouEnteredAndTryAgain": "Revisa los datos ingresados e inténtalo nuevamente.",
   "errors.searchFailedTryAgain": "Error al buscar. Intenta de nuevo.",

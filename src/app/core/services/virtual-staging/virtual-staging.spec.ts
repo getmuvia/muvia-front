@@ -89,6 +89,14 @@ describe('VirtualStagingService', () => {
     return http.expectOne({ url: API_ENDPOINTS.AI.VIRTUAL_STAGING, method: 'POST' });
   }
 
+  function switchAccounts(): void {
+    authState.endSession();
+    authState.startSession({
+      accessToken: 'next-session',
+      user: { id: 'next-shopper', email: 'next@example.test', role: 'consumer' },
+    });
+  }
+
   it('returns the API response and retains the selected market offer in the result', async () => {
     const response = responseFor('2026-11-16T11:00:00Z');
     const generation = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
@@ -132,17 +140,24 @@ describe('VirtualStagingService', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:room-image-1');
   });
 
-  it('clears a completed scene and its quota when the user signs out', async () => {
+  it('clears a visible scene and its quota before the next account loads its own quota', async () => {
     const generation = firstValueFrom(service.generateStagedRoom(room, selectedProduct));
     expectGeneration().flush(responseFor('2026-11-16T11:00:00Z'));
     await generation;
 
-    authState.endSession();
+    switchAccounts();
 
     expect(service.currentResult()).toBeNull();
     expect(service.originalImageUrl()).toBeNull();
     expect(service.quota()).toBeNull();
     expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:room-image-1');
+
+    const newQuota = { limit: 10, remaining: 3 };
+    const quota = firstValueFrom(service.getQuota());
+    http.expectOne(`${API_ENDPOINTS.AI.VIRTUAL_STAGING}/quota`).flush(newQuota);
+    await expect(quota).resolves.toEqual(newQuota);
+    expect(service.quota()).toEqual(newQuota);
+    expect(service.getActiveResult()).toBeNull();
   });
 
   it('cancels pending generation and quota requests from the old session', async () => {
@@ -151,12 +166,25 @@ describe('VirtualStagingService', () => {
     const quota = firstValueFrom(service.getQuota(), { defaultValue: null });
     const quotaRequest = http.expectOne(`${API_ENDPOINTS.AI.VIRTUAL_STAGING}/quota`);
 
-    authState.endSession();
+    switchAccounts();
 
     expect(generationRequest.cancelled).toBe(true);
     expect(quotaRequest.cancelled).toBe(true);
     await expect(generation).resolves.toBeNull();
     await expect(quota).resolves.toBeNull();
+    expect(service.originalImageUrl()).toBeNull();
+    expect(service.currentResult()).toBeNull();
+    expect(service.quota()).toBeNull();
+  });
+
+  it('does not start old observables subscribed to after the account changes', async () => {
+    const generation = service.generateStagedRoom(room, selectedProduct);
+    const quota = service.getQuota();
+    switchAccounts();
+
+    await expect(firstValueFrom(generation, { defaultValue: null })).resolves.toBeNull();
+    await expect(firstValueFrom(quota, { defaultValue: null })).resolves.toBeNull();
+    http.expectNone(request => request.url.startsWith(API_ENDPOINTS.AI.VIRTUAL_STAGING));
     expect(service.originalImageUrl()).toBeNull();
   });
 

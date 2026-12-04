@@ -1,3 +1,4 @@
+import type { TranslationKey } from '@core/services/i18n/i18n';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, effect, inject, input, output } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -22,7 +23,7 @@ export class ProfileMetadataEditModal {
   readonly isOpen = input(false);
   readonly initialData = input<ProfileMetadataFormData | null>(null);
   readonly isLoading = input(false);
-  readonly errorMessage = input<string | null>(null);
+  readonly errorMessage = input<TranslationKey | null>(null);
 
   readonly save = output<ProfileMetadataFormData>();
   readonly closeModal = output<void>();

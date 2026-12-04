@@ -1,5 +1,5 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
-import { I18nService } from '@core/services/i18n/i18n';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
+import type { TranslationKey, TranslationMessage } from '@core/services/i18n/i18n';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { SellerEditDialog } from '../seller-edit-dialog/seller-edit-dialog';
 
@@ -25,20 +25,16 @@ export class ImageEditorModal {
   readonly isOpen = input(false);
   readonly mode = input<'cover' | 'avatar'>('cover');
   readonly isLoading = input(false);
-  readonly errorMessage = input<string | null>(null);
+  readonly errorMessage = input<TranslationKey | null>(null);
   readonly save = output<File>();
   readonly cancel = output<void>();
   readonly selectionChange = output<void>();
 
-  private readonly i18n = inject(I18nService);
-  private readonly fileError = signal<{ key: 'files.profileImageType' | 'files.imageSize'; file: string } | null>(null);
+  private readonly fileError = signal<TranslationMessage | null>(null);
   readonly previewUrl = signal('');
   readonly selectedFile = signal<File | null>(null);
 
-  readonly displayedError = computed(() => {
-    const error = this.fileError();
-    return error ? this.i18n.t(error.key, { file: error.file }) : this.errorMessage();
-  });
+  readonly displayedError = computed(() => this.fileError() ?? this.errorMessage());
 
   constructor() {
     effect(() => {
@@ -55,11 +51,11 @@ export class ImageEditorModal {
     input.value = '';
     if (!file || this.isLoading()) return;
     if (!IMAGE_TYPES.includes(file.type)) {
-      this.fileError.set({ key: 'files.profileImageType', file: file.name });
+      this.fileError.set({ key: 'files.profileImageType', params: { file: file.name } });
       return;
     }
     if (file.size > MAX_IMAGE_SIZE) {
-      this.fileError.set({ key: 'files.imageSize', file: file.name });
+      this.fileError.set({ key: 'files.imageSize', params: { file: file.name } });
       return;
     }
 

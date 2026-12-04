@@ -1,10 +1,11 @@
 import { Injectable, signal } from '@angular/core';
+import type { TranslationKey } from '@core/services/i18n/i18n';
 
 export type ToastType = 'success' | 'error' | 'warning';
 
 export interface Toast {
     readonly id: number;
-    readonly message: string;
+    readonly message: TranslationKey;
     readonly type: ToastType;
 }
 
@@ -17,17 +18,14 @@ export class ToastService {
 
     readonly toasts = this.activeToasts.asReadonly();
 
-    private show(message: string, type: ToastType, duration: number): void {
-        const normalizedMessage = message.trim();
-        if (!normalizedMessage) return;
-
+    private show(message: TranslationKey, type: ToastType, duration: number): void {
         const isDuplicate = this.activeToasts().some(toast =>
-            toast.type === type && toast.message === normalizedMessage
+            toast.type === type && toast.message === message
         );
         if (isDuplicate) return;
 
         const id = ++this.nextId;
-        const toast: Toast = { id, message: normalizedMessage, type };
+        const toast: Toast = { id, message, type };
 
         this.activeToasts.update(current => [...current, toast]);
 
@@ -36,15 +34,15 @@ export class ToastService {
         }
     }
 
-    success(message: string, duration = 4000): void {
+    success(message: TranslationKey, duration = 4000): void {
         this.show(message, 'success', duration);
     }
 
-    error(message: string, duration = 6000): void {
+    error(message: TranslationKey, duration = 6000): void {
         this.show(message, 'error', duration);
     }
 
-    warning(message: string, duration = 6000): void {
+    warning(message: TranslationKey, duration = 6000): void {
         this.show(message, 'warning', duration);
     }
 

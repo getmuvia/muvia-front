@@ -51,7 +51,7 @@
         {{ 'common.searchingProducts' | translate }}
       </p>
     } @else if (error(); as message) {
-      <p role="alert" class="px-5 py-6 text-error type-body">{{ message | uiText }}</p>
+      <p role="alert" class="px-5 py-6 text-error type-body">{{ message | translate }}</p>
     } @else {
       @if (interpretation(); as intent) {
         <app-search-interpretation

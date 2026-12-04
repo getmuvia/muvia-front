@@ -1,11 +1,11 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { SEARCH_INPUT_CONFIG } from '@core/constants/search-input';
 import { ProductCondition, isProductCondition } from '@core/models/product/product-condition';
 
 @Component({
     selector: 'app-filter-bar',
-    imports: [TranslatePipe, UiTextPipe],
+    imports: [TranslatePipe],
     templateUrl: './filter-bar.html',
     styleUrl: './filter-bar.css',
 })
@@ -32,8 +32,8 @@ export class FilterBar {
 
     readonly searchQuery = signal('');
     readonly searchPlaceholder = computed(() => this.activeSearch()
-        ? 'Añade otro detalle...'
-        : 'Ej. un escritorio de madera...'
+        ? 'common.addAnotherDetail'
+        : 'common.eGAWoodenDesk'
     );
 
     onSearchInput(event: Event): void {

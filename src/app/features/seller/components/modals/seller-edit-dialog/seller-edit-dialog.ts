@@ -9,12 +9,12 @@ import {
   output,
   viewChild,
 } from '@angular/core';
-import type { TranslationKey } from '@core/services/i18n/i18n';
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import type { TranslationKey, TranslationMessage } from '@core/services/i18n/i18n';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 
 @Component({
   selector: 'app-seller-edit-dialog',
-  imports: [TranslatePipe, UiTextPipe],
+  imports: [TranslatePipe],
   templateUrl: './seller-edit-dialog.html',
 })
 export class SellerEditDialog {
@@ -25,7 +25,7 @@ export class SellerEditDialog {
   readonly canSave = input.required<boolean>();
   readonly wide = input(false);
   readonly saveIcon = input('save');
-  readonly errorMessage = input<string | null>(null);
+  readonly errorMessage = input<TranslationMessage | null>(null);
   readonly validationMessage = input<TranslationKey | null>(null);
 
   readonly save = output<void>();

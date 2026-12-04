@@ -6,31 +6,36 @@ import en from './dictionaries/en';
 export type Language = 'es' | 'en';
 export type TranslationKey = keyof typeof es;
 export type TranslationParams = Readonly<Record<string, string | number>>;
+export type TranslationMessage = TranslationKey | {
+  readonly key: TranslationKey;
+  readonly params: TranslationParams;
+};
 
 const LANGUAGE_STORAGE_KEY = 'muvia.language';
 const dictionaries: Record<Language, Record<TranslationKey, string>> = { es, en };
-const sourceKeys = new Map<string, TranslationKey>(
-  Object.entries(es).flatMap(([key, value]) => [
-    [value, key as TranslationKey] as const,
-    [en[key as TranslationKey], key as TranslationKey] as const,
-  ]),
-);
-// Older catalog summaries expose only the controlled category label, without its code.
-const categoryLabelKeys = new Map<string, TranslationKey>();
-for (const key of Object.keys(es).filter(key => key.startsWith('categories.')) as TranslationKey[]) {
-  categoryLabelKeys.set(es[key].trim().toLowerCase(), key);
-  categoryLabelKeys.set(en[key].trim().toLowerCase(), key);
+const categoryLabelKeys = knownLabelKeys('categories.');
+const searchMaterialLabelKeys = knownLabelKeys('search.material.');
+
+function knownLabelKeys(prefix: 'categories.' | 'search.material.'): Map<string, TranslationKey> {
+  const keys = new Map<string, TranslationKey>();
+  for (const key of Object.keys(es)) {
+    if (!key.startsWith(prefix) || !isTranslationKey(key)) continue;
+    keys.set(es[key].trim().toLowerCase(), key);
+    keys.set(en[key].trim().toLowerCase(), key);
+  }
+  return keys;
 }
-const parameterizedSources = Object.entries(es).filter(([, value]) => value.includes('{'))
-  .map(([key, value]) => {
-    const names: string[] = [];
-    const escaped = value.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
-    const pattern = escaped.replace(/\{(\w+)\}/g, (_, name: string) => {
-      names.push(name);
-      return '(.+?)';
-    });
-    return { key: key as TranslationKey, names, pattern: new RegExp(`^${pattern}$`) };
-  });
+export function isTranslationKey(key: unknown): key is TranslationKey {
+  return typeof key === 'string' && Object.hasOwn(es, key);
+}
+
+export function translate(language: Language, key: TranslationKey, params: TranslationParams = {}): string {
+  const message = dictionaries[language][key] ?? es[key] ?? key;
+  if (!message.includes('{')) return message;
+  return message.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
+    Object.hasOwn(params, name) ? String(params[name]) : placeholder,
+  );
+}
 
 /** Owns interface copy only. Seller content never passes through this service. */
 @Injectable({ providedIn: 'root' })
@@ -54,10 +59,6 @@ export class I18nService {
     });
     effect(() => {
       this.document.documentElement.lang = this.language();
-      this.document.title = this.t('app.title');
-      this.document.querySelector('meta[name="description"]')?.setAttribute(
-        'content', this.t('app.description'),
-      );
     });
   }
 
@@ -72,37 +73,26 @@ export class I18nService {
   }
 
   t(key: TranslationKey, params: TranslationParams = {}): string {
-    const message = dictionaries[this.language()][key] ?? es[key] ?? key;
-    if (!message.includes('{')) return message;
-    return message.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
-      Object.hasOwn(params, name) ? String(params[name]) : placeholder,
-    );
-  }
-
-  /** Presents existing reviewed validation/error messages without changing state contracts. */
-  text(message: string | null | undefined): string {
-    if (!message) return '';
-    const key = sourceKeys.get(message);
-    if (key) return this.t(key);
-    for (const source of parameterizedSources) {
-      const match = message.match(source.pattern);
-      if (match) return this.t(source.key, Object.fromEntries(
-        source.names.map((name, index) => [name, match[index + 1]]),
-      ));
-    }
-    return message;
+    return translate(this.language(), key, params);
   }
 
   categoryName(category: { code?: string; name: string } | null | undefined): string {
     if (!category) return this.t('catalog.uncategorized');
     const key = `categories.${category.code}`;
-    if (Object.hasOwn(es, key)) return this.t(key as TranslationKey);
+    if (isTranslationKey(key)) return this.t(key);
     const labelKey = !category.code ? categoryLabelKeys.get(category.name.trim().toLowerCase()) : undefined;
     return labelKey ? this.t(labelKey) : category.name;
   }
 
+  searchMaterialName(material: { code?: string; label: string }): string {
+    const labelKey = material.code
+      ? `search.material.${material.code}`
+      : searchMaterialLabelKeys.get(material.label.trim().toLowerCase());
+    return isTranslationKey(labelKey) ? this.t(labelKey) : material.label;
+  }
+
   label(key: string, fallback: string): string {
-    return Object.hasOwn(es, key) ? this.t(key as TranslationKey) : fallback;
+    return isTranslationKey(key) ? this.t(key) : fallback;
   }
 
   countryName(market: { code: string; name: string }): string {

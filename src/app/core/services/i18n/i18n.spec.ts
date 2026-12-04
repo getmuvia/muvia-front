@@ -3,6 +3,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { toAppError } from '@core/models/errors/api-error.model';
 import { I18nService } from './i18n';
+import { TranslatePipe } from './translation-pipes';
 import es from './dictionaries/es';
 import en from './dictionaries/en';
 
@@ -61,12 +62,11 @@ describe('I18nService', () => {
     expect(i18n.t('common.language')).toBe('Language');
   });
 
-  it('updates document language and metadata', () => {
+  it('updates the document language', () => {
     const i18n = TestBed.inject(I18nService);
     i18n.selectLanguage('en');
     TestBed.tick();
     expect(document.documentElement.lang).toBe('en');
-    expect(document.title).toBe(en['app.title']);
     i18n.selectLanguage('es');
     TestBed.tick();
     expect(document.documentElement.lang).toBe('es');
@@ -79,21 +79,24 @@ describe('I18nService', () => {
       .toBe('We found no products for "<script>{count}</script>"');
   });
 
-  it('translates retained file validation messages without changing file names', () => {
+  it('renders a parameterized message in both languages without changing the file name', () => {
     const i18n = TestBed.inject(I18nService);
-    const message = 'No agregamos “Mi mueble [1].png”: supera el límite de 5 MB. Reduce su tamaño e inténtalo nuevamente.';
+    const pipe = TestBed.runInInjectionContext(() => new TranslatePipe());
+    const message = { key: 'files.imageSize', params: { file: 'Mi mueble [1].png' } } as const;
     i18n.selectLanguage('en');
-    expect(i18n.text(message)).toBe('We did not add “Mi mueble [1].png”: it exceeds the 5 MB limit. Reduce its size and try again.');
+    expect(pipe.transform(message)).toBe('We did not add “Mi mueble [1].png”: it exceeds the 5 MB limit. Reduce its size and try again.');
     i18n.selectLanguage('es');
-    expect(i18n.text(message)).toBe(message);
+    expect(pipe.transform(message)).toBe('No agregamos “Mi mueble [1].png”: supera el límite de 5 MB. Reduce su tamaño e inténtalo nuevamente.');
   });
 
-  it('presents reviewed messages saved in either supported language', () => {
+  it('preserves the context of keys whose English wording is identical', () => {
     const i18n = TestBed.inject(I18nService);
     i18n.selectLanguage('en');
-    expect(i18n.text('Debes iniciar sesión para continuar.')).toBe('You must sign in to continue.');
+    expect(i18n.t('common.depth')).toBe('Depth');
+    expect(i18n.t('catalog.depth')).toBe('Depth');
     i18n.selectLanguage('es');
-    expect(i18n.text('You must sign in to continue.')).toBe('Debes iniciar sesión para continuar.');
+    expect(i18n.t('common.depth')).toBe('Largo');
+    expect(i18n.t('catalog.depth')).toBe('Profundidad');
   });
 
   it('localizes safe normalized errors while retaining their contract', () => {
@@ -103,7 +106,7 @@ describe('I18nService', () => {
     const snapshot = { ...error };
     const i18n = TestBed.inject(I18nService);
     i18n.selectLanguage('en');
-    expect(i18n.text(error.message)).toBe('The service is currently unavailable. Try again.');
+    expect(i18n.t(error.message)).toBe('The service is currently unavailable. Try again.');
     expect(error).toEqual(snapshot);
   });
 
@@ -114,6 +117,5 @@ describe('I18nService', () => {
     expect(i18n.categoryName({ name: 'Escritorios' })).toBe('Desks');
     expect(i18n.categoryName({ code: 'NEW_CODE', name: 'Nueva categoría' })).toBe('Nueva categoría');
     expect(i18n.countryName({ code: 'PE', name: 'Perú' })).toBe('Peru');
-    expect(i18n.text('Texto libre del vendedor')).toBe('Texto libre del vendedor');
   });
 });

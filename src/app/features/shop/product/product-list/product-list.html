@@ -40,7 +40,7 @@
 
   @if (catalog.displayError(); as error) {
     <div role="alert" class="catalog-error">
-      <p class="type-body">{{ error | uiText }}</p>
+      <p class="type-body">{{ error | translate }}</p>
       @if (catalog.canRetryDisplayError()) {
         <button type="button" (click)="catalog.retryProducts()">
           {{ 'common.retry' | translate }}
@@ -80,13 +80,13 @@
         [isLoading]="catalog.displayLoading() && catalog.displayProducts().length === 0"
         [emptyTitle]="
           catalog.useSmartSearch()
-            ? ('catalog.noDirectMatches' | translate)
-            : ('common.noProducts' | translate)
+            ? 'catalog.noDirectMatches'
+            : 'common.noProducts'
         "
         [emptyDescription]="
           catalog.relatedProducts().length > 0
-            ? ('catalog.exploreOtherOptions' | translate)
-            : ('catalog.tryOtherTerms' | translate)
+            ? 'catalog.exploreOtherOptions'
+            : 'catalog.tryOtherTerms'
         "
       />
     </section>

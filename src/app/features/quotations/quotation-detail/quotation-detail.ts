@@ -21,7 +21,7 @@ import {
   QUOTATION_STATUS_LABELS,
   isUnreadQuotation,
 } from '@core/models/quotation/quotation';
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { MarketService } from '@core/services/market/market';
 import { QuotationService } from '@core/services/quotation/quotation.service';
 import { QuotationStore } from '@core/services/quotation/quotation.store';
@@ -31,7 +31,7 @@ import { QuotationResponse } from '../components/quotation-response/quotation-re
 
 @Component({
   selector: 'app-quotation-detail',
-  imports: [RouterLink, TranslatePipe, UiTextPipe, ProductPrice, DimensionComparison, QuotationResponse],
+  imports: [RouterLink, TranslatePipe, ProductPrice, DimensionComparison, QuotationResponse],
   providers: [QuotationStore],
   templateUrl: './quotation-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

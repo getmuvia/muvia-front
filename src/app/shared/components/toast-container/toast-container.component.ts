@@ -1,10 +1,10 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, inject } from '@angular/core';
 import { ToastService } from '@core/services/toast/toast';
 
 @Component({
   selector: 'app-toast-container',
-  imports: [TranslatePipe, UiTextPipe],
+  imports: [TranslatePipe],
   template: `
     <div
       class="pointer-events-none fixed bottom-4 left-4 right-4 z-[9999] flex flex-col items-end gap-3 sm:left-auto"
@@ -37,7 +37,7 @@ import { ToastService } from '@core/services/toast/toast';
                 }
               }
             </span>
-            <p class="font-medium type-body">{{ toast.message | uiText }}</p>
+            <p class="font-medium type-body">{{ toast.message | translate }}</p>
           </div>
 
           <button

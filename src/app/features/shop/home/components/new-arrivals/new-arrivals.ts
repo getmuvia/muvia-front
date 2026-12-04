@@ -1,4 +1,4 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ProductCard } from '@shared/components/product-card/product-card';
@@ -6,7 +6,7 @@ import { NewArrivalsStore } from '@core/services/product/new-arrivals.store';
 
 @Component({
   selector: 'app-new-arrivals',
-  imports: [TranslatePipe, UiTextPipe, ProductCard, RouterLink],
+  imports: [TranslatePipe, ProductCard, RouterLink],
   templateUrl: './new-arrivals.html',
 })
 export class NewArrivals implements OnInit {

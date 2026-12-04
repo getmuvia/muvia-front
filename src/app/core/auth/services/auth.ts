@@ -7,12 +7,12 @@ import { AuthStateService, type SessionSnapshot } from './auth-state';
 import { parseAuthError } from './auth-error';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
-import { I18nService } from '@core/services/i18n/i18n';
+import type { TranslationKey } from '@core/services/i18n/i18n';
 import { SILENT_SESSION_CHECK } from '../models/auth-http-context';
 
 const SESSION_VERIFICATION_TIMEOUT_MS = 5000;
 
-type LoginResult = { success: true } | { success: false; message: string };
+type LoginResult = { success: true } | { success: false; message: TranslationKey };
 
 @Injectable({
   providedIn: 'root'
@@ -20,7 +20,6 @@ type LoginResult = { success: true } | { success: false; message: string };
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly state = inject(AuthStateService);
-  private readonly i18n = inject(I18nService);
 
   readonly currentUser = this.state.currentUser;
   readonly isAuthenticated = this.state.isAuthenticated;
@@ -48,7 +47,7 @@ export class AuthService {
       );
       return this.state.startSession(response)
         ? { success: true }
-        : { success: false, message: this.i18n.t('auth.sessionStorageUnavailable') };
+        : { success: false, message: 'auth.sessionStorageUnavailable' };
     } catch (error) {
       return { success: false, message: parseAuthError(error) };
     } finally {
@@ -70,7 +69,7 @@ export class AuthService {
         })
       );
       if (this.state.startSession(response)) return true;
-      this.state.setError(this.i18n.t('auth.sessionStorageUnavailable'));
+      this.state.setError('auth.sessionStorageUnavailable');
       return false;
     } catch (error) {
       this.state.setError(parseAuthError(error));
@@ -100,16 +99,16 @@ export class AuthService {
    * the stored credentials but do not grant access to protected routes.
    * Initializers and guards share the same in-flight verification.
    */
-  verifySession(): Promise<boolean> {
+  verifySession({ refresh = false } = {}): Promise<boolean> {
     const session = this.state.getSession();
     if (!session) {
       return Promise.resolve(false);
     }
 
-    if (this.state.hasVerifiedSession()) return Promise.resolve(true);
     if (this.pendingVerification && this.state.isCurrentSession(this.pendingVerification.session)) {
       return this.pendingVerification.promise;
     }
+    if (!refresh && this.state.hasVerifiedSession()) return Promise.resolve(true);
 
     this.state.setSessionStatus('verifying');
     const promise = this.checkSession(session);

@@ -10,8 +10,8 @@ describe('toAppError', () => {
                 status: 400,
                 error: { code, message: 'Internal parser details' },
             });
-            const result = toAppError(error, { fallbackMessage: 'Search failed' });
-            expect(result.message).not.toBe('Search failed');
+            const result = toAppError(error, { fallbackMessage: 'errors.searchFailedTryAgain' });
+            expect(result.message).not.toBe('errors.searchFailedTryAgain');
             expect(result.message).not.toContain('Internal');
             expect(result).toMatchObject({ code, kind: 'validation', retryable: false });
         },
@@ -21,7 +21,7 @@ describe('toAppError', () => {
 
         expect(toAppError(error)).toEqual({
             kind: 'network',
-            message: 'No pudimos conectarnos al servidor. Verifica tu conexión e inténtalo nuevamente.',
+            message: 'errors.weCouldNotConnectToTheServerCheckYour',
             status: 0,
             code: null,
             retryable: true,
@@ -40,18 +40,18 @@ describe('toAppError', () => {
         expect(normalized.kind).toBe('server');
         expect(normalized.retryable).toBe(true);
         expect(normalized.message).toBe(
-            'El servicio no está disponible en este momento. Inténtalo nuevamente.',
+            'errors.theServiceIsCurrentlyUnavailableTryAgain',
         );
         expect(normalized.message).not.toContain('Database');
     });
 
-    it('translates reviewed backend messages', () => {
+    it('maps reviewed backend messages to interface keys', () => {
         const error = new HttpErrorResponse({
             status: 409,
             error: { message: 'Email has already been registered' },
         });
 
-        expect(toAppError(error).message).toBe('El correo electrónico ya está registrado.');
+        expect(toAppError(error).message).toBe('errors.theEmailAddressIsAlreadyRegistered');
     });
 
     it('maps stable backend codes without exposing raw text', () => {
@@ -65,13 +65,13 @@ describe('toAppError', () => {
 
         expect(toAppError(error, {
             codeMessages: {
-                PRODUCT_LIMIT_REACHED: 'Alcanzaste el límite de productos permitidos.',
+                PRODUCT_LIMIT_REACHED: 'errors.youHaveReachedTheProductLimit',
             },
         }),
         ).toMatchObject({
             kind: 'conflict',
             code: 'PRODUCT_LIMIT_REACHED',
-            message: 'Alcanzaste el límite de productos permitidos.',
+            message: 'errors.youHaveReachedTheProductLimit',
             retryable: false,
             correlationId: null,
         });
@@ -83,8 +83,8 @@ describe('toAppError', () => {
             error: { message: ['price must be a positive number', 'internalRule must match'] },
         });
 
-        expect(getErrorMessage(error, 'No se pudo guardar el producto.')).toBe(
-            'No se pudo guardar el producto.',
+        expect(getErrorMessage(error, 'errors.weCouldNotSaveTheProduct')).toBe(
+            'errors.weCouldNotSaveTheProduct',
         );
     });
 
@@ -92,10 +92,10 @@ describe('toAppError', () => {
         const error = new HttpErrorResponse({ status: 401 });
 
         expect(getErrorMessage(error, {
-            fallbackMessage: 'Error al iniciar sesión.',
-            statusMessages: { 401: 'Credenciales inválidas.' },
+            fallbackMessage: 'errors.authenticationFailed',
+            statusMessages: { 401: 'errors.invalidCredentials' },
         }),
-        ).toBe('Credenciales inválidas.');
+        ).toBe('errors.invalidCredentials');
     });
 
     it.each([

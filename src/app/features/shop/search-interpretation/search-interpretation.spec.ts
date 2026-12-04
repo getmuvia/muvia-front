@@ -12,7 +12,7 @@ describe('SearchInterpretation', () => {
     summary: 'Escritorio · Madera · Máximo 100 cm de ancho',
     source: 'ai',
     category: { code: 'DESK', label: 'Escritorio' },
-    material: { code: 'WOOD', label: 'Madera' },
+    material: { label: 'Madera' },
     measurements: [{ dimension: 'width', maximum: { valueCm: 100, inclusive: true } }],
   };
 
@@ -59,6 +59,14 @@ describe('SearchInterpretation', () => {
     expect(fixture.nativeElement.textContent).toContain('Desk · Wood · Maximum 100 cm in width');
     expect(component.query()).toBe('quiero un escritorio de madera de 100 cm');
     expect(component.interpretation()).toEqual(interpretation);
+  });
+
+  it('keeps materials outside the known vocabulary as returned by search', () => {
+    fixture.componentRef.setInput('interpretation', { ...interpretation, material: { label: 'Roble trenzado' } });
+    TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Desk · Roble trenzado · Maximum 100 cm in width');
   });
 
   it('emits a normalized natural-language correction', () => {

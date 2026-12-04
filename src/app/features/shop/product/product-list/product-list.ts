@@ -1,4 +1,4 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, OnInit, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -13,7 +13,7 @@ import { MarketService } from '@core/services/market/market';
 
 @Component({
   selector: 'app-product-list',
-  imports: [TranslatePipe, UiTextPipe, PageHeader, FilterBar, CategoryFilter, SearchInterpretation, ProductGrid, LoadMoreButton],
+  imports: [TranslatePipe, PageHeader, FilterBar, CategoryFilter, SearchInterpretation, ProductGrid, LoadMoreButton],
   templateUrl: './product-list.html',
   styleUrl: './product-list.css',
   providers: [ProductCatalog],
@@ -27,9 +27,9 @@ export class ProductList implements OnInit {
 
   readonly activeCategoryName = computed(() => this.catalog.activeCategory()
     ? this.i18n.categoryName(this.catalog.activeCategory()) : '');
-  readonly pageTitle = computed(() => this.activeCategoryName() || this.i18n.text('Muebles para tu espacio'));
+  readonly pageTitle = computed(() => this.activeCategoryName() || this.i18n.t('common.furnitureForYourSpace'));
   readonly resultSummary = computed(() => {
-    if (this.catalog.displayLoading() && !this.catalog.displayProducts().length) return this.i18n.text('Buscando productos…');
+    if (this.catalog.displayLoading() && !this.catalog.displayProducts().length) return this.i18n.t('common.searchingProducts2');
     const count = this.catalog.useSmartSearch() ? this.catalog.displayProducts().length : this.catalog.total();
     return this.i18n.t(count === 1 ? 'catalog.productCount.one' : 'catalog.productCount.other', {count});
   });
@@ -37,7 +37,10 @@ export class ProductList implements OnInit {
     const filters = this.catalog.filters();
     const dimension = findProductDimension(filters.dimension);
     return dimension && filters.maxDimensionCm
-      ? `${this.i18n.text(dimension.label)} ≤ ${formatDimensionCm(filters.maxDimensionCm, this.market.locale())} cm`
+      ? this.i18n.t('catalog.dimensionLimitLabel', {
+          dimension: this.i18n.t(dimension.labelKey),
+          value: formatDimensionCm(filters.maxDimensionCm, this.market.locale()),
+        })
       : '';
   });
 

@@ -1,39 +1,40 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import type { TranslationKey } from '@core/services/i18n/i18n';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { NgOptimizedImage } from '@angular/common';
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 interface AiDecoratorPromo {
-  readonly eyebrow: string;
-  readonly title: string;
-  readonly description: string;
+  readonly eyebrow: TranslationKey;
+  readonly title: TranslationKey;
+  readonly description: TranslationKey;
   readonly resultImage: string;
-  readonly resultImageAlt: string;
+  readonly resultImageAlt: TranslationKey;
   readonly beforeImage: string;
-  readonly beforeImageAlt: string;
+  readonly beforeImageAlt: TranslationKey;
   readonly productImage: string;
-  readonly productImageAlt: string;
+  readonly productImageAlt: TranslationKey;
   readonly link: string;
-  readonly cta: string;
+  readonly cta: TranslationKey;
 }
 
 @Component({
   selector: 'app-ai-decorator-banner',
-  imports: [TranslatePipe, UiTextPipe, NgOptimizedImage, RouterLink],
+  imports: [TranslatePipe, NgOptimizedImage, RouterLink],
   templateUrl: './ai-decorator-banner.html',
 })
 export class AiDecoratorBanner {
   readonly promo: AiDecoratorPromo = {
-    eyebrow: 'Visualización con IA · Beta',
-    title: 'Mira el mueble en tu espacio',
-    description: 'Sube una foto de tu habitación, elige un producto del catálogo y genera una vista previa con IA.',
+    eyebrow: 'common.aiVisualizationBeta',
+    title: 'common.seeTheFurnitureInYourSpace',
+    description: 'common.uploadAPhotoOfYourRoomChooseACatalog',
     resultImage: '/images/ai-decorator/room-result-2026-09.webp',
-    resultImageAlt: 'Resultado de una prueba real del IA Decorator con muebles añadidos a una habitación',
+    resultImageAlt: 'common.resultOfAnActualAiDecoratorTestWithFurniture',
     beforeImage: '/images/ai-decorator/room-before-2026-09.webp',
-    beforeImageAlt: 'Habitación original utilizada en la prueba del IA Decorator',
+    beforeImageAlt: 'common.originalRoomUsedInTheAiDecoratorTest',
     productImage: '/images/ai-decorator/selected-desk-2026-09.webp',
-    productImageAlt: 'Escritorio seleccionado para la prueba del IA Decorator',
+    productImageAlt: 'common.deskSelectedForTheAiDecoratorTest',
     link: '/virtual-staging',
-    cta: 'Probar IA Decorator',
+    cta: 'home.tryAiDecorator',
   };
 }

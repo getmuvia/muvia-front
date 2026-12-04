@@ -16,7 +16,7 @@
       @if (quotation) {
         {{ 'quotations.refreshFailed' | translate }}
       }
-      {{ loadError.message | uiText }}
+      {{ loadError.message | translate }}
     </p>
     @if (!quotation && loadError.retryable) {
       <button

@@ -8,7 +8,7 @@ import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import type { User } from '@core/auth/models/auth.models';
 import { MarketService } from '@core/services/market/market';
 import { productFixture } from '../../testing/product-fixture';
-import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
+import { QUOTATION_FIXTURE_ID, quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
 import { DimensionStudio } from './dimension-studio';
 
 describe('Custom-dimension quotation journey', () => {
@@ -108,7 +108,7 @@ describe('Custom-dimension quotation journey', () => {
     expect(saved.request.body.requestId).toBe(payload.requestId);
     saved.flush(quotationFixture());
     await retry;
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/quotations', 'quotation-1'], {
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/quotations', QUOTATION_FIXTURE_ID], {
       queryParams: { created: '1' },
     });
   });

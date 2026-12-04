@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { invalidResourcePath, uuidPathSegment } from '@core/constants/resource-path';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
 import {
   CreateQuotation,
@@ -36,21 +37,27 @@ export class QuotationService {
   }
 
   get(id: string) {
-    return this.http.get<Quotation>(`${this.base}/${id}`, {
+    const segment = uuidPathSegment(id);
+    if (!segment) return invalidResourcePath();
+    return this.http.get<Quotation>(`${this.base}/${segment}`, {
       context: this.context(),
       transferCache: false,
     });
   }
 
   respond(id: string, body: RespondQuotation) {
-    return this.http.patch<Quotation>(`${this.base}/${id}/response`, body, {
+    const segment = uuidPathSegment(id);
+    if (!segment) return invalidResourcePath();
+    return this.http.patch<Quotation>(`${this.base}/${segment}/response`, body, {
       context: this.context(),
     });
   }
 
   markRead(id: string, respondedAt: string | null) {
+    const segment = uuidPathSegment(id);
+    if (!segment) return invalidResourcePath();
     return this.http.post<void>(
-      `${this.base}/${id}/read`,
+      `${this.base}/${segment}/read`,
       { respondedAt },
       { context: this.context() },
     );

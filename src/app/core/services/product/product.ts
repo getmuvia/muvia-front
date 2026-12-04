@@ -9,6 +9,7 @@ import { ProductSummary } from '@core/models/product/product-summary';
 import { CreateProductDto } from '@core/models/product/create-product.dto';
 import { UpdateProductDto } from '@core/models/product/update-product.dto';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { invalidResourcePath, uuidPathSegment } from '@core/constants/resource-path';
 import { STORE_CONFIG } from '@core/store/store.config';
 import { MarketService } from '@core/services/market/market';
 import { ProductDimension } from '@core/models/product/product-dimension-filter';
@@ -139,7 +140,9 @@ export class ProductService {
    * Get a product by ID.
    */
   getProductById(id: string, options: HttpErrorFeedbackOptions = {}): Observable<Product> {
-    return this.http.get<Product>(`${this.apiUrl}/${id}`, {
+    const segment = uuidPathSegment(id);
+    if (!segment) return invalidResourcePath();
+    return this.http.get<Product>(`${this.apiUrl}/${segment}`, {
       context: createHttpErrorFeedbackContext(
         options.errorFeedback ?? 'global',
         options.errorTelemetry,
@@ -155,7 +158,9 @@ export class ProductService {
     dto: UpdateProductDto,
     options: HttpErrorFeedbackOptions = {},
   ): Observable<Product> {
-    return this.http.patch<Product>(`${this.apiUrl}/${id}`, dto, {
+    const segment = uuidPathSegment(id);
+    if (!segment) return invalidResourcePath();
+    return this.http.patch<Product>(`${this.apiUrl}/${segment}`, dto, {
       context: createHttpErrorFeedbackContext(
         options.errorFeedback ?? 'global',
         options.errorTelemetry,

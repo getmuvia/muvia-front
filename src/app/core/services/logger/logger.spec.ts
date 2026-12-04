@@ -46,7 +46,7 @@ describe('LoggerService', () => {
   it('does not report a normalized HTTP error as an application failure', () => {
     const error: AppError = {
       kind: 'conflict',
-      message: 'No se pudo guardar el producto.',
+      message: 'errors.weCouldNotSaveTheProduct',
       status: 409,
       code: 'PRODUCT_CONFLICT',
       retryable: false,

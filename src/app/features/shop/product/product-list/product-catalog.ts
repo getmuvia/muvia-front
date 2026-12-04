@@ -10,6 +10,7 @@ import { AppError, toAppError } from '@core/models/errors/api-error.model';
 import { ProductSummary } from '@core/models/product/product-summary';
 import { HybridSearchInterpretation } from '@core/models/search/hybrid-search.model';
 import { CategoryService } from '@core/services/category/category';
+import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { LoggerService } from '@core/services/logger/logger';
 import { MarketService } from '@core/services/market/market';
 import { ProductService } from '@core/services/product/product';
@@ -21,7 +22,7 @@ interface CategoryOptionsState {
   marketCode: string;
   categories: Category[];
   isLoading: boolean;
-  error: string | null;
+  error: TranslationKey | null;
 }
 
 interface CatalogState {
@@ -32,7 +33,7 @@ interface CatalogState {
   interpretation: HybridSearchInterpretation | null;
   isLoading: boolean;
   error: AppError | null;
-  categoryResolutionError: string | null;
+  categoryResolutionError: TranslationKey | null;
   page: number;
   total: number;
   totalPages: number;
@@ -66,6 +67,7 @@ export class ProductCatalog {
   private readonly categoriesApi = inject(CategoryService);
   private readonly market = inject(MarketService);
   private readonly logger = inject(LoggerService);
+  private readonly i18n = inject(I18nService);
   private readonly pageRequests = new Subject<number>();
   private readonly refreshRequests = new Subject<void>();
   private readonly categoryRefreshRequests = new Subject<void>();
@@ -109,7 +111,13 @@ export class ProductCatalog {
     !this.useSmartSearch() && this.state().page < this.state().totalPages
   );
   readonly isLoadingMore = computed(() => this.displayLoading() && this.displayProducts().length > 0);
-  readonly categories = computed(() => this.categoryState().categories);
+  readonly categories = computed(() => {
+    const collator = new Intl.Collator(this.market.locale(), { sensitivity: 'base' });
+    return this.categoryState().categories
+      .map(category => ({ category, label: this.i18n.categoryName(category) }))
+      .sort((left, right) => collator.compare(left.label, right.label))
+      .map(({ category }) => category);
+  });
   readonly isLoadingCategories = computed(() => this.categoryState().isLoading);
   readonly categoryListError = computed(() => this.categoryState().error);
 
@@ -166,20 +174,17 @@ export class ProductCatalog {
 
   private loadCategories(marketCode: string): Observable<CategoryOptionsState> {
     const loading: CategoryOptionsState = { marketCode, categories: [], isLoading: true, error: null };
-    const locale = this.market.locale();
     return defer(() => this.categoriesApi.getCategories()).pipe(
       map((categories): CategoryOptionsState => ({
         marketCode,
-        categories: [...categories].sort((a, b) =>
-          a.name.localeCompare(b.name, locale, { sensitivity: 'base' })
-        ),
+        categories,
         isLoading: false,
         error: null,
       })),
       catchError((error: unknown) => {
         this.logger.error('Catalog categories failed to load', error, 'ProductCatalog');
         return of<CategoryOptionsState>({
-          ...loading, isLoading: false, error: 'No pudimos cargar las categorías. Inténtalo de nuevo.',
+          ...loading, isLoading: false, error: 'errors.weCouldNotLoadTheCategoriesTryAgain',
         });
       }),
       startWith(loading),
@@ -204,7 +209,7 @@ export class ProductCatalog {
           ...state,
           isLoading: false,
           categoryResolutionError: this.categoryListError()
-            ?? 'No pudimos cargar esta categoría. Inténtalo de nuevo.',
+            ?? 'errors.weCouldNotLoadThisCategoryTryAgain',
         }));
         return EMPTY;
       }),
@@ -263,8 +268,8 @@ export class ProductCatalog {
           isLoading: false,
           error: toAppError(error, {
             fallbackMessage: smartSearch
-              ? 'No pudimos completar la búsqueda. Inténtalo de nuevo.'
-              : 'No pudimos cargar los productos.',
+              ? 'errors.weCouldNotCompleteTheSearchTryAgain'
+              : 'errors.weCouldNotLoadTheProducts',
           }),
           failedPage: page,
         }));

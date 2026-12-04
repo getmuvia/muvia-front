@@ -1,3 +1,4 @@
+import type { TranslationKey } from '@core/services/i18n/i18n';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { toAppError } from '@core/models/errors/api-error.model';
@@ -8,7 +9,7 @@ import { UserService } from '@core/services/user/user';
 
 export type ProfileImageField = 'coverImage' | 'logoUrl';
 
-type ImageSaveResult = { saved: true } | { saved: false; message: string };
+type ImageSaveResult = { saved: true } | { saved: false; message: TranslationKey };
 
 @Injectable({ providedIn: 'root' })
 export class SellerProfileImageService {
@@ -32,15 +33,15 @@ export class SellerProfileImageService {
       if (uploadedKey) await this.rollbackUpload(uploadedKey);
       const imageError = toAppError(error, {
         codeMessages: {
-          FILE_INVALID: 'No pudimos procesar la imagen. Inténtalo nuevamente.',
-          FILE_TYPE_NOT_ALLOWED: 'Usa una imagen PNG, JPG o WEBP.',
-          FILE_SIZE_INVALID: 'Selecciona una imagen válida de hasta 5 MB.',
+          FILE_INVALID: 'errors.weCouldNotProcessTheImageTryAgain',
+          FILE_TYPE_NOT_ALLOWED: 'errors.useAPngJpgOrWebpImage',
+          FILE_SIZE_INVALID: 'errors.selectAValidImageUpTo5Mb',
         },
       });
       return {
         saved: false,
         message: imageError.kind === 'unknown'
-          ? 'No pudimos guardar la imagen. Inténtalo nuevamente.'
+          ? 'errors.weCouldNotSaveTheImageTryAgain'
           : imageError.message,
       };
     }

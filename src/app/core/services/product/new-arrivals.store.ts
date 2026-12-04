@@ -6,6 +6,7 @@ import {
   filter, map, of, startWith, switchMap,
 } from 'rxjs';
 import { ProductSummary } from '@core/models/product/product-summary';
+import type { TranslationKey } from '@core/services/i18n/i18n';
 import { LoggerService } from '@core/services/logger/logger';
 import { MarketService } from '@core/services/market/market';
 import { ProductService } from './product';
@@ -14,7 +15,7 @@ interface NewArrivalsState {
   marketCode: string | null;
   products: ProductSummary[];
   isLoading: boolean;
-  error: string | null;
+  error: TranslationKey | null;
 }
 
 function initialState(): NewArrivalsState {
@@ -77,7 +78,7 @@ export class NewArrivalsStore {
             return of<NewArrivalsState>({
               ...loading,
               isLoading: false,
-              error: 'No pudimos cargar las novedades. Inténtalo nuevamente.',
+              error: 'errors.weCouldNotLoadTheNewArrivalsTryAgain',
             });
           }),
         );

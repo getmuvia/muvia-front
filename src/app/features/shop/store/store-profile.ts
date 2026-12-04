@@ -1,3 +1,4 @@
+import type { TranslationKey } from '@core/services/i18n/i18n';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -7,7 +8,7 @@ import type { Observable } from 'rxjs';
 import { catchError, map, startWith, switchMap } from 'rxjs/operators';
 import type { VendorResponse } from '@core/models/user/vendor-profile';
 import { UserService } from '@core/services/user/user';
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { ProductService, PaginatedResponse } from '@core/services/product/product';
 import type { ProductSummary } from '@core/models/product/product-summary';
 import { MarketService } from '@core/services/market/market';
@@ -28,11 +29,11 @@ type StoreProfileState =
 type StoreProductsState =
     | { status: 'loading' }
     | { status: 'ready'; page: PaginatedResponse<ProductSummary> }
-    | { status: 'error'; message: string };
+    | { status: 'error'; message: TranslationKey };
 
 @Component({
     selector: 'app-store-profile',
-    imports: [TranslatePipe, UiTextPipe, Skeleton, Pagination,
+    imports: [TranslatePipe, Skeleton, Pagination,
         StoreCoverBanner, StoreProfileHeader, StoreSidebar, StoreProductGrid],
     templateUrl: './store-profile.html',
     styleUrl: '../../../shared/components/store-profile/store-profile-layout.css',
@@ -96,7 +97,7 @@ export class StoreProfile {
                 error: (error: unknown) => this.productsState.set({
                     status: 'error',
                     message: getErrorMessage(error,
-                        'No pudimos cargar los productos de este comercio. Inténtalo nuevamente.'),
+                        'seller.storeProductsUnavailable'),
                 }),
             });
             onCleanup(() => request.unsubscribe());

@@ -77,7 +77,7 @@ describe('ProductDetail', () => {
     loadProduct.mockClear();
     errorState.set({
       kind: 'network',
-      message: 'No pudimos cargar el producto.',
+      message: 'errors.weCouldNotLoadTheProduct2',
       status: 0,
       code: null,
       retryable: true,
@@ -142,6 +142,24 @@ describe('ProductDetail', () => {
     expect(panel.textContent).toContain('60 cm');
     expect(panel.textContent).toContain('Roble macizo');
     expect(panel.querySelector('svg')).toBeNull();
+  });
+
+  it('translates the home breadcrumb and keeps the seller’s product name as written', async () => {
+    selectedProduct.set(productFixture({ title: 'Depth', assets: [] }));
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    const home = page.querySelector('nav a[href="/home"]');
+    expect(home?.textContent?.trim()).toBe('Inicio');
+    expect(page.querySelector('h1')?.textContent).toBe('Depth');
+
+    try {
+      TestBed.inject(I18nService).selectLanguage('en');
+      fixture.detectChanges();
+      expect(home?.textContent?.trim()).toBe('Home');
+      expect(page.querySelector('h1')?.textContent).toBe('Depth');
+    } finally {
+      localStorage.removeItem('muvia.language');
+    }
   });
 
   it('offers personalization only for enabled products with valid published dimensions', async () => {

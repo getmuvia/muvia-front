@@ -23,8 +23,9 @@ describe('UserService vendor profile state', () => {
     socialLinks: null,
     businessHours: null,
   };
+  const otherId = 'b694d2b1-e7a5-4be9-8897-d5d16078c280';
   const owner: User = {
-    id: 'seller-id',
+    id: '4b6ac6af-9ba0-4a86-8fab-1543160c6e1d',
     email: 'seller@example.com',
     role: USER_ROLES.VENDOR,
     vendorProfile: originalProfile,
@@ -81,7 +82,7 @@ describe('UserService vendor profile state', () => {
       );
 
     expect(service.isVendorProfileLoading()).toBe(false);
-    expect(service.vendorProfileError()).toBe('No pudimos cargar la información de tu negocio.');
+    expect(service.vendorProfileError()).toBe('errors.weCouldNotLoadYourBusinessInformation');
   });
 
   it('does not replace the owner profile when reading a public store', () => {
@@ -90,8 +91,8 @@ describe('UserService vendor profile state', () => {
       id: owner.id,
       vendorProfile: { ...originalProfile, businessName: 'My store' },
     });
-    service.getPublicVendorProfile('other').subscribe();
-    httpTesting.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/other`).flush({
+    service.getPublicVendorProfile(otherId).subscribe();
+    httpTesting.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${otherId}`).flush({
       vendorProfile: { businessName: 'Other store', offersRepairs: true },
     });
     expect(service.vendorProfile()?.businessName).toBe('My store');

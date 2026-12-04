@@ -37,7 +37,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
             const invalidated = authState.invalidateSession(session);
             if (invalidated && !request.context.get(SILENT_SESSION_CHECK)
                 && requiresSession(router.routerState.snapshot.root)) {
-                toastService.warning('Tu sesión ha expirado. Inicia sesión nuevamente.', 6000);
+                toastService.warning('errors.yourSessionHasExpiredSignInAgain');
                 void router.navigate(['/auth/login'], {
                     queryParams: { returnUrl: router.url },
                     replaceUrl: true,

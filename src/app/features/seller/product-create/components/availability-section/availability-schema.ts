@@ -1,3 +1,4 @@
+import type { I18nService } from '@core/services/i18n/i18n';
 import {
   disabled,
   min,
@@ -12,35 +13,34 @@ import {
 } from '@core/models/product/product-availability';
 import type { ProductFormData } from '@core/models/product/product-form.model';
 
-const PRODUCTION_RANGE_MESSAGE =
-  'Indica días enteros positivos y un máximo igual o mayor que el mínimo.';
-
 export function configureAvailability(
   path: SchemaPathTree<ProductFormData>,
+  i18n: I18nService,
   leadTimeLimit: () => number,
   leadTimeLimitMessage: () => string,
 ): void {
-  required(path.stock, { message: 'El stock es requerido' });
-  min(path.stock, 0, { message: 'El stock no puede ser negativo' });
+  const productionRangeMessage = () => i18n.t('seller.productionRangeHelp');
+  required(path.stock, { message: () => i18n.t('common.stockIsRequired') });
+  min(path.stock, 0, { message: () => i18n.t('common.stockCannotBeNegative') });
   disabled(path.stock, {
     when: ({ valueOf }) => valueOf(path.availabilityMode) === ProductAvailabilityMode.MADE_TO_ORDER,
   });
   validate(path.stock, ({ value }) =>
     Number.isInteger(value())
       ? null
-      : { kind: 'integer', message: 'El stock debe ser un número entero.' },
+      : { kind: 'integer', message: i18n.t('seller.stockIntegerError') },
   );
   validate(path.availabilityMode, ({ value }) =>
     isProductAvailabilityMode(value())
       ? null
-      : { kind: 'availability', message: 'Selecciona una modalidad de disponibilidad válida.' },
+      : { kind: 'availability', message: i18n.t('seller.availabilityModeError') },
   );
   for (const field of [path.leadTimeMinDays, path.leadTimeMaxDays]) {
     disabled(field, {
       when: ({ valueOf }) =>
         valueOf(path.availabilityMode) !== ProductAvailabilityMode.MADE_TO_ORDER,
     });
-    min(field, 1, { message: PRODUCTION_RANGE_MESSAGE });
+    min(field, 1, { message: productionRangeMessage });
     validate(field, ({ value }) => {
       const days = value();
       if (days > leadTimeLimit()) {
@@ -48,13 +48,13 @@ export function configureAvailability(
       }
       return isProductionDayCount(days)
         ? null
-        : { kind: 'productionDays', message: PRODUCTION_RANGE_MESSAGE };
+        : { kind: 'productionDays', message: productionRangeMessage() };
     });
   }
   validate(path.leadTimeMaxDays, ({ value, valueOf }) =>
     value() >= valueOf(path.leadTimeMinDays)
       ? null
-      : { kind: 'productionRange', message: PRODUCTION_RANGE_MESSAGE },
+      : { kind: 'productionRange', message: productionRangeMessage() },
   );
 }
 

@@ -11,6 +11,6 @@ export function injectFieldErrorMessages(): (field: FieldTree<unknown>) => strin
   const i18n = inject(I18nService);
   return (field) =>
     field().errors().map(({ message }) =>
-      message == null ? i18n.t('common.invalidField') : i18n.text(message),
+      message ?? i18n.t('common.invalidField'),
     );
 }

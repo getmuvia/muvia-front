@@ -22,7 +22,7 @@
           class="mx-auto mt-4 flex max-w-xl flex-col items-center justify-center gap-3 rounded-control border border-error/20 bg-error/5 p-4 text-sm font-medium text-error sm:flex-row"
           role="alert"
         >
-          <span>{{ quotaErrorMessage() | uiText }}</span>
+          <span>{{ quotaErrorMessage() | translate }}</span>
           <button
             type="button"
             (click)="retryQuota()"
@@ -185,7 +185,7 @@
             class="mb-4 rounded-control border border-warning/30 bg-warning/10 p-3 font-medium text-warning type-body"
             role="status"
           >
-            {{ selectionMessage() | uiText }}
+            {{ selectionMessage() | translate }}
           </p>
         }
 
@@ -395,7 +395,7 @@
 
     @if (errorMessage()) {
       <p class="mt-6 max-w-2xl text-center font-medium text-error type-body" role="alert">
-        {{ errorMessage() | uiText }}
+        {{ errorMessage() | translate }}
       </p>
     }
 

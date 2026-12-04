@@ -125,7 +125,7 @@ describe('NewArrivalsStore', () => {
     const store = createStore();
     const release = store.connect();
     expectProducts().flush({}, { status: 503, statusText: 'Unavailable' });
-    expect(store.error()).toBe('No pudimos cargar las novedades. Inténtalo nuevamente.');
+    expect(store.error()).toBe('errors.weCouldNotLoadTheNewArrivalsTryAgain');
     expect(store.isLoading()).toBe(false);
     store.retry();
     expect(store.error()).toBeNull();

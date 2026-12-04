@@ -11,7 +11,7 @@
       {{ 'errors.weCouldNotLoadYourProfile' | translate }}
     </h2>
     <p class="mt-2 text-error type-body">
-      {{ profileError() || ('errors.weCouldNotLoadYourBusinessInformation' | translate) | uiText }}
+      {{ (profileError() ?? 'errors.weCouldNotLoadYourBusinessInformation') | translate }}
     </p>
     <button
       type="button"
@@ -126,7 +126,7 @@
         role="alert"
       >
         <p class="font-medium text-error type-body">
-          {{ productsError() || ('errors.weCouldNotLoadYourProducts' | translate) | uiText }}
+          {{ (productsError() ?? 'errors.weCouldNotLoadYourProducts') | translate }}
         </p>
         @if (canRetryProducts()) {
           <button

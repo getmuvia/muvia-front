@@ -57,7 +57,7 @@ describe('SellerProfileImageService', () => {
 
     expect(await saving).toEqual({
       saved: false,
-      message: 'No pudimos procesar la imagen. Inténtalo nuevamente.',
+      message: 'errors.weCouldNotProcessTheImageTryAgain',
     });
     expect(user.vendorProfile()).toEqual(originalProfile);
     expect(deleteFile).toHaveBeenCalledExactlyOnceWith(upload.key);
