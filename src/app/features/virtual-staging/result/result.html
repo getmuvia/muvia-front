@@ -24,27 +24,23 @@
           />
         </div>
 
-        <!-- Slider Handle -->
-        <div
-          class="absolute top-0 bottom-0 w-0 cursor-ew-resize z-20"
-          [style.left.%]="sliderPosition()"
-        >
-          <div
-            class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 bg-paper rounded-full flex items-center justify-center text-ink"
-          >
-            <span class="material-symbols-outlined icon-lg">code</span>
-          </div>
-        </div>
-
-        <!-- Slider Input (Invisible) -->
         <input
           type="range"
           min="0"
           max="100"
           [value]="sliderPosition()"
+          [attr.aria-label]="'staging.comparisonSlider' | translate"
+          [attr.aria-valuetext]="'staging.comparisonVisibleOriginal' | translate: { percent: sliderPosition() }"
           (input)="onSliderChange($event)"
-          class="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize z-30 m-0 p-0"
+          class="peer absolute inset-0 z-30 m-0 h-full w-full cursor-ew-resize opacity-0 p-0"
         />
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute top-1/2 z-20 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-paper text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-ink"
+          [style.left.%]="sliderPosition()"
+        >
+          <span class="material-symbols-outlined icon-lg">code</span>
+        </div>
 
         <!-- Labels -->
         <div

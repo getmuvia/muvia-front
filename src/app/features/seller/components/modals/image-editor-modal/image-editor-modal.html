@@ -2,6 +2,7 @@
   titleId="image-editor-title"
   [title]="mode() === 'cover' ? 'common.editCover' : 'common.editLogo'"
   [isOpen]="isOpen()"
+  [returnFocusTo]="returnFocusTo()"
   [isSaving]="isLoading()"
   [canSave]="!!selectedFile()"
   [errorMessage]="displayedError()"

@@ -21,6 +21,7 @@ export interface ProfileMetadataFormData {
 })
 export class ProfileMetadataEditModal {
   readonly isOpen = input(false);
+  readonly returnFocusTo = input<HTMLElement | null>(null);
   readonly initialData = input<ProfileMetadataFormData | null>(null);
   readonly isLoading = input(false);
   readonly errorMessage = input<TranslationKey | null>(null);

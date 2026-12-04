@@ -15,7 +15,7 @@ export class StoreSidebar {
     readonly editable = input(false);
     readonly hasBusinessHours = computed(() => Object.keys(this.businessHours()).length > 0);
 
-    readonly editInfo = output<void>();
+    readonly editInfo = output<HTMLButtonElement>();
 
     readonly weekDays = [
         { key: 'monday', label: 'common.monday' },

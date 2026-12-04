@@ -8,6 +8,8 @@ describe('isUnreadQuotation', () => {
     ['2026-11-16T09:59:59Z', true],
     ['2026-11-16T10:00:00.500Z', false],
     ['2026-11-16T06:00:00-04:00', false],
+    ['2026-11-16T11:00:00+02:00', true],
+    ['2026-11-16T08:00:00-04:00', false],
     [null, true],
     ['invalid date', true],
   ] as const)('evaluates a valid response with customer view %s as unread=%s', (viewedAt, unread) => {

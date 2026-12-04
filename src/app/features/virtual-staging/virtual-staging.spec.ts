@@ -194,14 +194,14 @@ describe('VirtualStaging', () => {
 
   it('passes the offer selected on the next page to scene generation', async () => {
     const page: HTMLElement = fixture.nativeElement;
-    expect(page.querySelector('[role="radio"]')?.textContent).toContain('product-page-1');
+    expect(page.querySelector('input[type="radio"]')?.getAttribute('aria-label')).toContain('product-page-1');
     const offer = { ...createProduct('product-page-2'), price: 120, currencyCode: 'PEN', stock: 0 };
     searchProducts.mockReturnValueOnce(of({ ...productPage(offer.id, 2), data: [offer] }));
     page.querySelector<HTMLButtonElement>('app-pagination button[aria-label="Ir a la página siguiente"]')?.click();
     fixture.detectChanges();
 
-    const product = page.querySelector<HTMLButtonElement>('[role="radio"]');
-    expect(product?.textContent).toContain('product-page-2');
+    const product = page.querySelector<HTMLInputElement>('input[type="radio"]');
+    expect(product?.getAttribute('aria-label')).toContain('product-page-2');
     product?.click();
     const file = new File(['room image'], 'room.webp', { type: 'image/webp' });
     component.selectedFile.set(file);
@@ -209,6 +209,34 @@ describe('VirtualStaging', () => {
 
     expect(generateStagedRoom).toHaveBeenCalledExactlyOnceWith(file, offer);
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/virtual-staging/result']);
+  });
+
+  it('uses one native radio group and keeps exactly one selected product', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const products = [createProduct('chair'), createProduct('table')];
+    searchProducts.mockReturnValueOnce(of({ ...productPage('chair', 1), data: products }));
+    component.catalog.retry();
+    fixture.detectChanges();
+
+    const group = page.querySelector<HTMLElement>('[role="radiogroup"]')!;
+    const [chair, table] = group.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(group.getAttribute('aria-label')).toBe('Productos disponibles para la visualización');
+    expect(chair.name).toBe(table.name);
+    expect(chair.name).toBe('staging-product');
+    expect(chair.getAttribute('aria-label')).toBe(products[0].title);
+    expect(table.getAttribute('aria-label')).toBe(products[1].title);
+    expect(group.querySelector('input:checked')).toBeNull();
+
+    chair.click();
+    fixture.detectChanges();
+    expect(chair.checked).toBe(true);
+    table.click();
+    fixture.detectChanges();
+    expect(Array.from(group.querySelectorAll('input:checked'))).toEqual([table]);
+    expect(component.selectedProduct()).toBe(products[1]);
+    expect(TestBed.inject(Router).navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { productId: 'table' },
+    }));
   });
 
   it('releases the old selection and ignores a generation that resolves after an account switch', async () => {

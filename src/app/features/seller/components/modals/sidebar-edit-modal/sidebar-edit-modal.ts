@@ -49,6 +49,7 @@ export interface SidebarFormData {
 })
 export class SidebarEditModal {
   readonly isOpen = input(false);
+  readonly returnFocusTo = input<HTMLElement | null>(null);
   readonly initialData = input<SidebarFormData | null>(null);
   readonly isLoading = input(false);
   readonly errorMessage = input<TranslationKey | null>(null);
