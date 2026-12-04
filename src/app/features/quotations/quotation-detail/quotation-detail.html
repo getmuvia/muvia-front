@@ -129,7 +129,7 @@
           </p>
           <p class="mt-3 text-ink type-caption">
             {{ 'quotations.requestDate' | translate }}:
-            <time [attr.datetime]="quotation.createdAt">{{ date(quotation.createdAt) }}</time>
+            <time [attr.datetime]="quotation.createdAt">{{ quotation.createdAt | quotationDate: dateFormatter() }}</time>
           </p>
           <h3 class="mt-6 text-ink type-control">{{ 'quotations.notes' | translate }}</h3>
           <p class="mt-3 whitespace-pre-line break-words text-ink type-body">
@@ -168,7 +168,7 @@
               <p class="mt-3 text-ink type-caption">
                 {{ 'quotations.responseDate' | translate }}:
                 <time [attr.datetime]="quotation.respondedAt">{{
-                  date(quotation.respondedAt)
+                  quotation.respondedAt | quotationDate: dateFormatter()
                 }}</time>
               </p>
             }

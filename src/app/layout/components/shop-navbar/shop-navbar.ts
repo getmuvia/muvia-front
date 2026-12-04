@@ -1,5 +1,17 @@
 import { TranslatePipe, CountryNamePipe } from '@core/services/i18n/translation-pipes';
-import { Component, computed, inject, signal, OnInit, HostListener, DestroyRef, ElementRef, viewChild } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  inject,
+  OnInit,
+  Renderer2,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, Router, NavigationEnd, ActivatedRoute } from '@angular/router';
 import { AuthService } from '@core/auth/services/auth';
@@ -28,6 +40,7 @@ export class ShopNavbar implements OnInit {
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly renderer = inject(Renderer2);
   private readonly shopSearch = viewChild(ShopSearch);
   readonly marketService = inject(MarketService);
   private readonly i18n = inject(I18nService);
@@ -52,6 +65,25 @@ export class ShopNavbar implements OnInit {
   isMobileMenuOpen = signal<boolean>(false);
   isUserMenuOpen = signal<boolean>(false);
   isPreferencesOpen = signal(false);
+  private readonly hasDismissiblePanel = computed(() =>
+    this.isUserMenuOpen() || this.isPreferencesOpen() || this.isSearchOpen(),
+  );
+
+  constructor() {
+    afterRenderEffect({
+      write: onCleanup => {
+        if (!this.hasDismissiblePanel()) return;
+
+        const dismissOutside = (event: Event) => this.handleOutsideInteraction(event);
+        const stopClick = this.renderer.listen('document', 'click', dismissOutside);
+        const stopFocus = this.renderer.listen('document', 'focusin', dismissOutside);
+        onCleanup(() => {
+          stopClick();
+          stopFocus();
+        });
+      },
+    });
+  }
 
   /** Keep search shortcuts and dismissible navigation available from the keyboard. */
   @HostListener('document:keydown', ['$event'])
@@ -76,22 +108,19 @@ export class ShopNavbar implements OnInit {
     }
   }
 
-  @HostListener('document:click', ['$event'])
-  @HostListener('document:focusin', ['$event'])
-  handleDocumentClick(event: MouseEvent | FocusEvent): void {
-    if (!this.isUserMenuOpen() && !this.isPreferencesOpen() && !this.isSearchOpen()) return;
-    const target = event.target as Node | null;
-    if (!target) return;
-    if (this.isSearchOpen() && !this.elementRef.nativeElement.contains(target)) {
-      this.closeSearch(false);
+  private handleOutsideInteraction(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+
+    const navbar = this.elementRef.nativeElement;
+    if (this.isSearchOpen() && !navbar.contains(target)) this.closeSearch(false);
+    if (this.isUserMenuOpen()) {
+      const menu = navbar.querySelector('.user-menu');
+      if (menu && !menu.contains(target)) this.closeUserMenu();
     }
-    const userMenu = this.elementRef.nativeElement.querySelector('.user-menu');
-    if (this.isUserMenuOpen() && userMenu && !userMenu.contains(target)) {
-      this.closeUserMenu();
-    }
-    const preferences = this.elementRef.nativeElement.querySelector('.storefront-preferences');
-    if (this.isPreferencesOpen() && preferences && !preferences.contains(target)) {
-      this.closePreferences();
+    if (this.isPreferencesOpen()) {
+      const preferences = navbar.querySelector('.storefront-preferences');
+      if (preferences && !preferences.contains(target)) this.closePreferences();
     }
   }
 

@@ -66,10 +66,10 @@ describe('ToastContainer', () => {
         }
     });
 
-    it('changes an already visible safe error and its dismiss label when the language changes', () => {
+    it('changes an already visible safe error and its dismiss label when the language changes', async () => {
         toastService.error('errors.youMustSignInToContinue', 0);
         fixture.detectChanges();
-        TestBed.inject(I18nService).selectLanguage('en');
+        await TestBed.inject(I18nService).selectLanguage('en');
         fixture.detectChanges();
 
         expect(fixture.nativeElement.textContent).toContain('You must sign in to continue.');

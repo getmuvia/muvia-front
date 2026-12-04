@@ -84,7 +84,7 @@
             class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"
           >
             <time [attr.datetime]="quotation.createdAt" class="text-ink type-caption">{{
-              date(quotation.createdAt)
+              quotation.createdAt | quotationDate: dateFormatter()
             }}</time>
             <a
               [routerLink]="[baseRoute(), quotation.id]"

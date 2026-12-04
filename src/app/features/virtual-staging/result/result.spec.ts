@@ -64,17 +64,17 @@ describe('Result', () => {
     expect(page.querySelector('app-product-availability')?.textContent).toContain('Sin stock');
   });
 
-  it('updates the original room image label when the language changes', () => {
+  it('updates the original room image label when the language changes', async () => {
     const page: HTMLElement = fixture.nativeElement;
     const original = page.querySelector('img[src="blob:original-room"]');
     expect(original?.getAttribute('alt')).toBe('Habitación original');
 
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(original?.getAttribute('alt')).toBe('Original room');
   });
 
-  it('gives the native slider a localized name and current comparison value', () => {
+  it('gives the native slider a localized name and current comparison value', async () => {
     const page: HTMLElement = fixture.nativeElement;
     const slider = page.querySelector<HTMLInputElement>('input[type="range"]')!;
     expect(slider.getAttribute('aria-label')).toBe('Comparación entre la foto original y la escena');
@@ -85,7 +85,7 @@ describe('Result', () => {
     fixture.detectChanges();
     expect(slider.getAttribute('aria-valuetext')).toBe('70% de la foto original visible');
 
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(slider.getAttribute('aria-label')).toBe('Original photo and staged scene comparison');
     expect(slider.getAttribute('aria-valuetext')).toBe('70% of the original photo visible');

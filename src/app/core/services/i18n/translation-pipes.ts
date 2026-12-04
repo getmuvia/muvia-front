@@ -1,13 +1,36 @@
 import { Pipe, PipeTransform, inject } from '@angular/core';
-import { I18nService, type TranslationMessage, type TranslationParams } from './i18n';
+import {
+  I18nService,
+  type Language,
+  type TranslationKey,
+  type TranslationMessage,
+  type TranslationParams,
+} from './i18n';
 
-// Impure pipes also refresh when the selected language changes but the input does not.
+// Angular checks the binding on language changes. Reuse the text while its inputs match.
 @Pipe({ name: 'translate', pure: false })
 export class TranslatePipe implements PipeTransform {
   private readonly i18n = inject(I18nService);
+  private last?: {
+    language: Language;
+    key: TranslationKey;
+    params?: TranslationParams;
+    text: string;
+  };
+
   transform(message: TranslationMessage | null | undefined, params?: TranslationParams): string {
-    if (typeof message === 'string') return this.i18n.t(message, params);
-    return message ? this.i18n.t(message.key, message.params) : '';
+    if (!message) return '';
+
+    const language = this.i18n.language();
+    const key = typeof message === 'string' ? message : message.key;
+    const values = typeof message === 'string' ? params : message.params;
+    if (this.last?.language === language && this.last.key === key && this.last.params === values) {
+      return this.last.text;
+    }
+
+    const text = this.i18n.t(key, values);
+    this.last = { language, key, params: values, text };
+    return text;
   }
 }
 

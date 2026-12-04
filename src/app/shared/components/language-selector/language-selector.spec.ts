@@ -16,7 +16,7 @@ describe('LanguageSelector', () => {
   beforeEach(() => localStorage.removeItem('muvia.language'));
   afterEach(() => localStorage.removeItem('muvia.language'));
 
-  it('updates a translated binding and its own label when the user changes language', () => {
+  it('updates a translated binding and its own label when the user changes language', async () => {
     const fixture = TestBed.createComponent(LanguageSelectorHost);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
@@ -27,6 +27,7 @@ describe('LanguageSelector', () => {
 
     selector.value = 'en';
     selector.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(selector.getAttribute('aria-label')).toBe('Language');
     expect(translatedText?.textContent?.trim()).toBe('Save');

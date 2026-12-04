@@ -13,6 +13,7 @@ import { QuotationList } from './quotation-list';
 
 describe('Quotation list request feedback', () => {
   let http: HttpTestingController;
+  const locale = signal('es-BO');
   const receivedPageTwo = (request: HttpRequest<unknown>) =>
     request.method === 'GET' &&
     request.url === API_ENDPOINTS.QUOTATIONS.BASE &&
@@ -21,6 +22,7 @@ describe('Quotation list request feedback', () => {
 
   beforeEach(() => {
     localStorage.removeItem('muvia.language');
+    locale.set('es-BO');
     const queryParamMap = convertToParamMap({ page: '2' });
     const data = { view: 'received' };
     const currentUser = signal<User>({ id: 'seller', email: 'seller@example.test', role: 'vendor' });
@@ -32,7 +34,7 @@ describe('Quotation list request feedback', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { currentUser } },
-        { provide: MarketService, useValue: { locale: signal('es-BO') } },
+        { provide: MarketService, useValue: { locale } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -47,6 +49,31 @@ describe('Quotation list request feedback', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('shares the date formatter across rows and replaces it when the locale changes', () => {
+    const fixture = TestBed.createComponent(QuotationList);
+    fixture.detectChanges();
+    const quotes = [
+      quotationFixture(),
+      quotationFixture({ id: 'other-quote', createdAt: '2026-11-17T12:00:00Z' }),
+    ];
+    http.expectOne(receivedPageTwo).flush({ data: quotes, total: 2, page: 2, limit: 20, totalPages: 2 });
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const dates = () => Array.from(page.querySelectorAll('time'), time => time.textContent?.trim());
+    const dateFormatter = fixture.componentInstance.dateFormatter;
+    const spanish = dateFormatter();
+    expect(dates()).toEqual(quotes.map(quote => spanish.format(new Date(quote.createdAt))));
+    fixture.detectChanges();
+    expect(dateFormatter()).toBe(spanish);
+
+    locale.set('en-BO');
+    fixture.detectChanges();
+    const english = dateFormatter();
+    expect(english).not.toBe(spanish);
+    expect(dates()).toEqual(quotes.map(quote => english.format(new Date(quote.createdAt))));
+  });
 
   it('retries the same inbox page and shows an empty response as success', () => {
     const fixture = TestBed.createComponent(QuotationList);

@@ -3,7 +3,7 @@ import { HttpErrorResponse, HttpRequest } from '@angular/common/http';
 import { Injectable, InjectionToken, PLATFORM_ID, inject } from '@angular/core';
 
 import { toAppError } from '@core/models/errors/api-error.model';
-import { translate } from '@core/services/i18n/i18n';
+import { translateSpanish } from '@core/services/i18n/i18n';
 import { environment } from '@environments/environment';
 import { APP_RELEASE } from '@environments/release';
 import { BrowserErrorTelemetryTransport } from './browser-error-telemetry.transport';
@@ -69,7 +69,7 @@ export class ErrorTelemetryService {
     return this.capture({
       source: 'http',
       severity: error.status === 0 || error.status >= 500 ? 'error' : 'warning',
-      message: translate('es', appError.message),
+      message: translateSpanish(appError.message),
       errorName: 'HttpErrorResponse',
       stack: null,
       context: null,

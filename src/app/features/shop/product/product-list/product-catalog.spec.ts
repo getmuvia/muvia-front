@@ -67,7 +67,7 @@ describe('ProductCatalog request coordination', () => {
 
   afterEach(() => http.verify());
 
-  it('reorders visible category labels when only the language changes', () => {
+  it('reorders visible category labels when only the language changes', async () => {
     flushPage(initialRequest, 1, []);
     catalog.retryCategories();
     categoryRequest().flush([
@@ -78,7 +78,7 @@ describe('ProductCatalog request coordination', () => {
     expect(catalog.categories().map(category => i18n.categoryName(category))).toEqual(['Armarios y roperos', 'Mesas']);
 
     try {
-      i18n.selectLanguage('en');
+      await i18n.selectLanguage('en');
       locale.set('en-BO');
       TestBed.tick();
 

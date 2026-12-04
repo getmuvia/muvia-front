@@ -27,11 +27,12 @@ import { QuotationService } from '@core/services/quotation/quotation.service';
 import { QuotationStore } from '@core/services/quotation/quotation.store';
 import { ProductPrice } from '@shared/components/product-price/product-price';
 import { DimensionComparison } from '@shared/components/dimension-comparison/dimension-comparison';
+import { QuotationDatePipe } from '../quotation-date.pipe';
 import { QuotationResponse } from '../components/quotation-response/quotation-response';
 
 @Component({
   selector: 'app-quotation-detail',
-  imports: [RouterLink, TranslatePipe, ProductPrice, DimensionComparison, QuotationResponse],
+  imports: [RouterLink, TranslatePipe, QuotationDatePipe, ProductPrice, DimensionComparison, QuotationResponse],
   providers: [QuotationStore],
   templateUrl: './quotation-detail.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +41,12 @@ export class QuotationDetail {
   private readonly auth = inject(AuthService);
   private readonly api = inject(QuotationService);
   private readonly market = inject(MarketService);
+  readonly dateFormatter = computed(() =>
+    new Intl.DateTimeFormat(this.market.locale(), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }),
+  );
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -112,11 +119,5 @@ export class QuotationDetail {
     this.store.updateSelected(quotation);
     this.responseSaved.set(true);
     afterNextRender(() => this.answerHeading()?.nativeElement.focus(), { injector: this.injector });
-  }
-  date(value: string): string {
-    return new Intl.DateTimeFormat(this.market.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(value));
   }
 }

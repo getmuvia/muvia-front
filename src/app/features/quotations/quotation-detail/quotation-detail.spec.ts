@@ -108,8 +108,8 @@ describe('Private quotation detail', () => {
     expect(page.textContent).not.toContain('customer@example.test');
   });
 
-  it('renders the temporary failure in English and retries the same request', () => {
-    TestBed.inject(I18nService).selectLanguage('en');
+  it('renders the temporary failure in English and retries the same request', async () => {
+    await TestBed.inject(I18nService).selectLanguage('en');
     const fixture = TestBed.createComponent(QuotationDetail);
     fixture.componentRef.setInput('id', QUOTATION_FIXTURE_ID);
     fixture.detectChanges();

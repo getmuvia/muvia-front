@@ -9,6 +9,7 @@ import home from './home.json';
 import navigation from './navigation.json';
 import pagination from './pagination.json';
 import search from './search.json';
+import searchMaterials from './search-materials.json';
 import seller from './seller.json';
 import staging from './staging.json';
 import quotations from './quotations.json';
@@ -25,6 +26,7 @@ const dictionary = {
   ...navigation,
   ...pagination,
   ...search,
+  ...searchMaterials,
   ...seller,
   ...staging,
   ...quotations,

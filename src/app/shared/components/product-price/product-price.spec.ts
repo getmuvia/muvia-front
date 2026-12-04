@@ -54,12 +54,12 @@ describe('ProductPrice', () => {
 
   it.each(['', 'US', 'USD1', 'UſD', 'ZZZ', undefined])(
     'keeps the component usable when the currency is %s',
-    (currencyCode) => {
+    async (currencyCode) => {
       fixture.componentRef.setInput('currencyCode', currencyCode);
       fixture.detectChanges();
       expect(text()).toBe('Precio no disponible');
 
-      TestBed.inject(I18nService).selectLanguage('en');
+      await TestBed.inject(I18nService).selectLanguage('en');
       fixture.detectChanges();
       expect(text()).toBe('Price unavailable');
 

@@ -37,10 +37,10 @@ describe('VendorRepairBadge', () => {
         expect(details.textContent).toContain('comprados en otros comercios');
     });
 
-    it('translates interface labels while preserving seller-provided text', () => {
+    it('translates interface labels while preserving seller-provided text', async () => {
         fixture.componentRef.setInput('profile', { ...profile, repairsExternalProducts: false });
         fixture.detectChanges();
-        TestBed.inject(I18nService).selectLanguage('en');
+        await TestBed.inject(I18nService).selectLanguage('en');
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('Offers repairs');
         expect(fixture.nativeElement.textContent).toContain('purchased from this store');

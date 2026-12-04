@@ -9,7 +9,7 @@ describe('ProductMeasure translations', () => {
   beforeEach(() => localStorage.removeItem('muvia.language'));
   afterEach(() => localStorage.removeItem('muvia.language'));
 
-  it('updates the width limit label and interpolated summary in the same form', () => {
+  it('updates the width limit label and interpolated summary in the same form', async () => {
     TestBed.configureTestingModule({
       imports: [ProductMeasure],
       providers: [
@@ -29,7 +29,7 @@ describe('ProductMeasure translations', () => {
     fixture.detectChanges();
     expect(page.textContent).toContain('Ancho máximo: 80 cm');
 
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(label?.textContent?.trim()).toBe('Maximum dimension (cm)');
     expect(measurement.value).toBe('80');

@@ -106,7 +106,7 @@ describe('ProductForm validation recovery', () => {
     expect(page.querySelector(`#${field}-error`)?.textContent).toContain(message);
   });
 
-  it('labels the keyword removal control in both languages and removes the selected keyword', () => {
+  it('labels the keyword removal control in both languages and removes the selected keyword', async () => {
     fixture.componentRef.setInput('keywords', ['madera', 'roble']);
     component.openSection.set('keywords');
     const i18n = TestBed.inject(I18nService);
@@ -117,7 +117,7 @@ describe('ProductForm validation recovery', () => {
     const remove = page.querySelector<HTMLButtonElement>('button[aria-label="Eliminar palabra clave madera"]')!;
     expect(remove).not.toBeNull();
 
-    i18n.selectLanguage('en');
+    await i18n.selectLanguage('en');
     fixture.detectChanges();
     expect(remove.getAttribute('aria-label')).toBe('Remove keyword madera');
 
@@ -153,19 +153,19 @@ describe('ProductForm validation recovery', () => {
     expect(component.productModel().condition).toBe(ProductCondition.USED);
   });
 
-  it('requires a valid condition and translates its retained validation errors', () => {
+  it('requires a valid condition and translates its retained validation errors', async () => {
     component.productModel.update((value) => ({ ...value, condition: '' as ProductCondition }));
     component.productForm.condition().markAsTouched();
     fixture.detectChanges();
     expect(component.productForm.condition().errors().length).toBeGreaterThan(0);
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#product-condition-error').textContent).toContain(
       'Select the product condition',
     );
   });
 
-  it('switches labels and retained validation errors without resetting a draft', () => {
+  it('switches labels and retained validation errors without resetting a draft', async () => {
     component.productModel.update((value) => ({
       ...value,
       title: 'Mi escritorio',
@@ -175,7 +175,7 @@ describe('ProductForm validation recovery', () => {
     fixture.detectChanges();
     const draft = structuredClone(component.productModel());
     const i18n = TestBed.inject(I18nService);
-    i18n.selectLanguage('en');
+    await i18n.selectLanguage('en');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Product title');
@@ -255,7 +255,7 @@ describe('ProductForm validation recovery', () => {
       specifications: { dimensions: { width: 60, depth: 120, height: 90, unit: 'cm' } },
     });
 
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(page.querySelector('#product-dimensions-label')?.textContent).toContain(
       'Width × Depth × Height',
@@ -359,7 +359,7 @@ describe('ProductForm validation recovery', () => {
     expect(fixture.nativeElement.querySelector('#product-lead-time-help').textContent)
       .toContain('El plazo de fabricación no puede superar los 180 días.');
 
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#product-lead-time-help').textContent)
       .toContain('Production lead time cannot exceed 180 days.');

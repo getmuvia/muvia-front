@@ -106,12 +106,12 @@ describe('ProductList', () => {
     expect(component).toBeTruthy();
   });
 
-  it('changes category labels without changing filters or restarting product requests', () => {
+  it('changes category labels without changing filters or restarting product requests', async () => {
     queryParams.next(convertToParamMap({ category: 'DESK' }));
     fixture.detectChanges();
     const requests = searchProducts.mock.calls.length;
     const filters = { ...component.catalog.filters() };
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
 
     expect(component.pageTitle()).toBe('Desks');
