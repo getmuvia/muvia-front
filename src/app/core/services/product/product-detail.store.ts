@@ -41,8 +41,8 @@ export const ProductDetailStore = signalStore(
                   store,
                   setError(
                     toAppError(error, {
-                      fallbackMessage: 'No pudimos cargar el producto.',
-                      statusMessages: { 404: 'Producto no encontrado.' },
+                      fallbackMessage: 'errors.weCouldNotLoadTheProduct2',
+                      statusMessages: { 404: 'errors.productNotFound' },
                     }),
                   ),
                 ),

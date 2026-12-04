@@ -1,4 +1,4 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -13,14 +13,16 @@ import {
 import { AuthService } from '@core/auth/services/auth';
 import type { RegisterData, VendorRegisterFormData } from '@core/auth/models/auth.models';
 import { USER_ROLES } from '@core/models/user/user-role';
+import { I18nService } from '@core/services/i18n/i18n';
 
 @Component({
     selector: 'app-register',
-    imports: [TranslatePipe, UiTextPipe, RouterLink, FormField],
+    imports: [TranslatePipe, RouterLink, FormField],
     templateUrl: './register.html',
 })
 export class Register {
     private readonly authService = inject(AuthService);
+    private readonly i18n = inject(I18nService);
     private readonly router = inject(Router);
 
     registerModel = signal<VendorRegisterFormData>({
@@ -31,20 +33,20 @@ export class Register {
     });
 
     registerForm = form(this.registerModel, (path) => {
-        required(path.businessName, { message: 'El nombre del negocio es requerido' });
-        minLength(path.businessName, 2, { message: 'El nombre del negocio debe tener al menos 2 caracteres' });
+        required(path.businessName, { message: () => this.i18n.t('common.businessNameIsRequired') });
+        minLength(path.businessName, 2, { message: () => this.i18n.t('common.businessNameMustHaveAtLeast2Characters') });
 
-        required(path.email, { message: 'El correo electrónico es requerido' });
-        email(path.email, { message: 'Ingresa un correo electrónico válido' });
+        required(path.email, { message: () => this.i18n.t('common.emailIsRequired') });
+        email(path.email, { message: () => this.i18n.t('common.enterAValidEmailAddress') });
 
-        required(path.password, { message: 'La contraseña es requerida' });
-        minLength(path.password, 8, { message: 'La contraseña debe tener al menos 8 caracteres' });
+        required(path.password, { message: () => this.i18n.t('common.passwordIsRequired') });
+        minLength(path.password, 8, { message: () => this.i18n.t('common.passwordMustHaveAtLeast8Characters') });
         validate(path.password, ({ value }) => {
             const password = value();
             const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).+$/;
             if (password && !passwordRegex.test(password)) {
                 return {
-                    message: 'Incluye mayúscula, minúscula, número y carácter especial (@$!%*?&)',
+                    message: this.i18n.t('common.includeAnUppercaseLetterALowercaseLetterANumber'),
                     kind: 'error',
                 };
             }

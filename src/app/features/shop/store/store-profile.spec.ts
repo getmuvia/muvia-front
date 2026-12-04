@@ -14,8 +14,10 @@ describe('Public StoreProfile', () => {
     let http: HttpTestingController;
     let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
     let selectedMarket: ReturnType<typeof signal<{ code: string }>>;
+    const firstStoreId = '4b6ac6af-9ba0-4a86-8fab-1543160c6e1d';
+    const secondStoreId = 'b694d2b1-e7a5-4be9-8897-d5d16078c280';
     const response = {
-        id: 'store-one', role: 'vendor', createdAt: '',
+        id: firstStoreId, role: 'vendor', createdAt: '',
         vendorProfile: vendorProfileFixture(),
     };
     const product = {
@@ -23,7 +25,7 @@ describe('Public StoreProfile', () => {
         primaryImage: null, category: null,
     };
 
-    const catalogRequest = (sellerId = 'store-one', page = 1, marketCode = 'BO') => {
+    const catalogRequest = (sellerId = firstStoreId, page = 1, marketCode = 'BO') => {
         const request = http.expectOne(req => req.url === API_ENDPOINTS.PRODUCTS.BASE);
         expect(request.request.params.get('sellerId')).toBe(sellerId);
         expect(request.request.params.get('page')).toBe(String(page));
@@ -33,7 +35,7 @@ describe('Public StoreProfile', () => {
     };
 
     const loadStore = (total = 1) => {
-        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/store-one`).flush(response);
+        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${firstStoreId}`).flush(response);
         fixture.detectChanges();
         catalogRequest().flush({
             data: total ? [product] : [], total, page: 1, limit: 10, totalPages: Math.ceil(total / 10),
@@ -42,7 +44,7 @@ describe('Public StoreProfile', () => {
     };
 
     beforeEach(() => {
-        params = new BehaviorSubject(convertToParamMap({ id: 'store-one' }));
+        params = new BehaviorSubject(convertToParamMap({ id: firstStoreId }));
         selectedMarket = signal({ code: 'BO' });
         TestBed.configureTestingModule({
             imports: [StoreProfile],
@@ -81,11 +83,11 @@ describe('Public StoreProfile', () => {
         loadStore(32);
         fixture.componentInstance.changeProductPage(3);
         fixture.detectChanges();
-        const previous = catalogRequest('store-one', 3);
+        const previous = catalogRequest(firstStoreId, 3);
         selectedMarket.set({ code: 'PE' });
         fixture.detectChanges();
         expect(previous.cancelled).toBe(true);
-        catalogRequest('store-one', 1, 'PE').flush({
+        catalogRequest(firstStoreId, 1, 'PE').flush({
             data: [product], total: 12, page: 1, limit: 10, totalPages: 2,
         });
         fixture.detectChanges();
@@ -93,7 +95,7 @@ describe('Public StoreProfile', () => {
 
         fixture.componentInstance.changeProductPage(2);
         fixture.detectChanges();
-        catalogRequest('store-one', 2, 'PE').flush({
+        catalogRequest(firstStoreId, 2, 'PE').flush({
             data: [{ ...product, id: 'product-two', title: 'Table' }],
             total: 12, page: 2, limit: 10, totalPages: 2,
         });
@@ -103,14 +105,14 @@ describe('Public StoreProfile', () => {
     });
 
     it('cancels the previous lookup when navigating to another store', () => {
-        const previous = http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/store-one`);
-        params.next(convertToParamMap({ id: 'store-two' }));
+        const previous = http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${firstStoreId}`);
+        params.next(convertToParamMap({ id: secondStoreId }));
         expect(previous.cancelled).toBe(true);
-        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/store-two`).flush({
-            ...response, id: 'store-two', vendorProfile: { ...response.vendorProfile, businessName: 'Store two' },
+        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${secondStoreId}`).flush({
+            ...response, id: secondStoreId, vendorProfile: { ...response.vendorProfile, businessName: 'Store two' },
         });
         fixture.detectChanges();
-        catalogRequest('store-two').flush({ data: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+        catalogRequest(secondStoreId).flush({ data: [], total: 0, page: 1, limit: 10, totalPages: 0 });
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('Store two');
     });
@@ -119,19 +121,19 @@ describe('Public StoreProfile', () => {
         loadStore(32);
         fixture.componentInstance.changeProductPage(3);
         fixture.detectChanges();
-        const previous = catalogRequest('store-one', 3);
-        params.next(convertToParamMap({ id: 'store-two' }));
+        const previous = catalogRequest(firstStoreId, 3);
+        params.next(convertToParamMap({ id: secondStoreId }));
         fixture.detectChanges();
         expect(previous.cancelled).toBe(true);
         expect(fixture.nativeElement.querySelector('[data-store-profile]')).toBeNull();
-        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/store-two`).flush({ ...response, id: 'store-two' });
+        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${secondStoreId}`).flush({ ...response, id: secondStoreId });
         fixture.detectChanges();
-        catalogRequest('store-two').flush({ data: [], total: 0, page: 1, limit: 10, totalPages: 0 });
+        catalogRequest(secondStoreId).flush({ data: [], total: 0, page: 1, limit: 10, totalPages: 0 });
         fixture.detectChanges();
     });
 
     it('retries products independently while retaining the profile', () => {
-        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/store-one`).flush(response);
+        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${firstStoreId}`).flush(response);
         fixture.detectChanges();
         catalogRequest().flush({}, { status: 503, statusText: 'Unavailable' });
         fixture.detectChanges();
@@ -149,7 +151,7 @@ describe('Public StoreProfile', () => {
         loadStore(12);
         fixture.componentInstance.changeProductPage(2);
         fixture.detectChanges();
-        catalogRequest('store-one', 2).flush({ data: [], total: 1, page: 2, limit: 10, totalPages: 1 });
+        catalogRequest(firstStoreId, 2).flush({ data: [], total: 1, page: 2, limit: 10, totalPages: 1 });
         fixture.detectChanges();
         catalogRequest().flush({ data: [product], total: 1, page: 1, limit: 10, totalPages: 1 });
         fixture.detectChanges();
@@ -165,7 +167,7 @@ describe('Public StoreProfile', () => {
     });
 
     it('provides a retry after a temporary profile failure', () => {
-        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/store-one`).flush({}, { status: 503, statusText: 'Unavailable' });
+        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${firstStoreId}`).flush({}, { status: 503, statusText: 'Unavailable' });
         fixture.detectChanges();
         (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
         loadStore();
@@ -173,7 +175,7 @@ describe('Public StoreProfile', () => {
     });
 
     it.each([400, 404])('shows unavailable profiles without a retry or catalog request (%s)', status => {
-        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/store-one`).flush({}, { status, statusText: 'Unavailable' });
+        http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${firstStoreId}`).flush({}, { status, statusText: 'Unavailable' });
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
         expect(fixture.nativeElement.querySelector('button')).toBeNull();

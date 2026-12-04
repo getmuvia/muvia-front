@@ -8,7 +8,7 @@
       >
         <img
           [ngSrc]="promo.resultImage"
-          [alt]="promo.resultImageAlt | uiText"
+          [alt]="promo.resultImageAlt | translate"
           fill
           sizes="(min-width: 768px) 58vw, 100vw"
           class="object-cover object-center"
@@ -25,7 +25,7 @@
           <div class="relative aspect-square">
             <img
               [ngSrc]="promo.beforeImage"
-              [alt]="promo.beforeImageAlt | uiText"
+              [alt]="promo.beforeImageAlt | translate"
               fill
               sizes="(min-width: 768px) 20vw, 36vw"
               class="object-cover"
@@ -43,7 +43,7 @@
         >
           <img
             [ngSrc]="promo.productImage"
-            [alt]="promo.productImageAlt | uiText"
+            [alt]="promo.productImageAlt | translate"
             width="80"
             height="60"
             class="h-14 w-20 shrink-0 rounded-control object-cover"
@@ -62,14 +62,14 @@
       <div class="flex items-center bg-graphite px-6 py-12 text-on-graphite sm:px-10 md:px-12 lg:px-16 xl:px-20">
         <div class="max-w-xl">
           <p class="mb-3 font-semibold text-on-graphite type-caption">
-            {{ promo.eyebrow | uiText }}
+            {{ promo.eyebrow | translate }}
           </p>
           <h2 class="tracking-[-0.03em] type-section-title">
-            {{ promo.title | uiText }}
+            {{ promo.title | translate }}
           </h2>
 
           <p class="mt-5 max-w-lg font-body leading-7 type-body">
-            {{ promo.description | uiText }}
+            {{ promo.description | translate }}
           </p>
 
           <div class="mt-8">
@@ -77,7 +77,7 @@
               [routerLink]="promo.link"
               class="inline-flex min-h-(--control-height) items-center gap-2 rounded-control bg-action px-4 py-2 text-sm font-semibold text-on-action transition-colors hover:bg-action/90 focus-visible:outline-on-graphite"
             >
-              <span>{{ promo.cta | uiText }}</span>
+              <span>{{ promo.cta | translate }}</span>
               <span class="material-symbols-outlined icon-sm" aria-hidden="true"
                 >arrow_forward</span
               >

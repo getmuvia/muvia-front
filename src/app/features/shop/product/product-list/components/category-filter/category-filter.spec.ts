@@ -63,7 +63,7 @@ describe('CategoryFilter', () => {
   });
 
   it('provides a local retry when the categories fail to load', () => {
-    fixture.componentRef.setInput('error', 'No pudimos cargar las categorías.');
+    fixture.componentRef.setInput('error', 'errors.weCouldNotLoadTheCategoriesTryAgain');
     fixture.detectChanges();
     const retrySpy = vi.spyOn(fixture.componentInstance.retry, 'emit');
 

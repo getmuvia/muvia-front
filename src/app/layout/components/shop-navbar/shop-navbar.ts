@@ -42,7 +42,7 @@ export class ShopNavbar implements OnInit {
   vendorDisplayName = computed(() =>
     this.currentUser()?.vendorProfile?.businessName
       || this.currentUser()?.email
-      || this.i18n.text('Mi Cuenta')
+      || this.i18n.t('common.myAccount')
   );
 
   readonly isProductDetail = signal(false);

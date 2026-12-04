@@ -1,3 +1,4 @@
+import type { TranslationKey } from '@core/services/i18n/i18n';
 import { Component, effect, inject, input, output } from '@angular/core';
 import {
   FormBuilder,
@@ -50,7 +51,7 @@ export class SidebarEditModal {
   readonly isOpen = input(false);
   readonly initialData = input<SidebarFormData | null>(null);
   readonly isLoading = input(false);
-  readonly errorMessage = input<string | null>(null);
+  readonly errorMessage = input<TranslationKey | null>(null);
 
   readonly save = output<SidebarFormData>();
   readonly closeModal = output<void>();

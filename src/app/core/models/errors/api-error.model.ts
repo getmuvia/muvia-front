@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { CORRELATION_ID_HEADER } from '@core/constants/http-headers';
+import { isTranslationKey, type TranslationKey } from '@core/services/i18n/i18n';
 
 /**
  * Error payload returned by the API. Every property is optional because error
@@ -29,7 +30,7 @@ export type AppErrorKind =
  */
 export interface AppError {
     kind: AppErrorKind;
-    message: string;
+    message: TranslationKey;
     status: number | null;
     code: string | null;
     retryable: boolean;
@@ -37,42 +38,42 @@ export interface AppError {
 }
 
 export interface NormalizeErrorOptions {
-    fallbackMessage?: string;
-    statusMessages?: Readonly<Partial<Record<number, string>>>;
-    codeMessages?: Readonly<Record<string, string>>;
+    fallbackMessage?: TranslationKey;
+    statusMessages?: Readonly<Partial<Record<number, TranslationKey>>>;
+    codeMessages?: Readonly<Record<string, TranslationKey>>;
 }
 
-const DEFAULT_MESSAGES: Readonly<Record<AppErrorKind, string>> = {
-    network: 'No pudimos conectarnos al servidor. Verifica tu conexión e inténtalo nuevamente.',
-    authentication: 'Debes iniciar sesión para continuar.',
-    authorization: 'No tienes permiso para realizar esta acción.',
-    validation: 'Revisa los datos ingresados e inténtalo nuevamente.',
-    'not-found': 'El recurso solicitado no está disponible.',
-    conflict: 'No pudimos completar la acción porque la información ya existe o cambió.',
-    'rate-limit': 'Has realizado demasiadas solicitudes. Espera un momento e inténtalo nuevamente.',
-    server: 'El servicio no está disponible en este momento. Inténtalo nuevamente.',
-    unknown: 'Ocurrió un error inesperado. Inténtalo nuevamente.',
+const DEFAULT_MESSAGES: Readonly<Record<AppErrorKind, TranslationKey>> = {
+    network: 'errors.weCouldNotConnectToTheServerCheckYour',
+    authentication: 'errors.youMustSignInToContinue',
+    authorization: 'errors.youDoNotHavePermissionToPerformThisAction',
+    validation: 'errors.reviewTheInformationYouEnteredAndTryAgain',
+    'not-found': 'errors.theRequestedResourceIsUnavailable',
+    conflict: 'errors.weCouldNotCompleteTheActionBecauseTheInformation',
+    'rate-limit': 'errors.youHaveMadeTooManyRequestsWaitAMoment',
+    server: 'errors.theServiceIsCurrentlyUnavailableTryAgain',
+    unknown: 'errors.anUnexpectedErrorOccurredTryAgain',
 };
 
 /**
  * Only explicitly reviewed backend messages may reach the UI. Unknown backend
  * text is intentionally replaced to avoid exposing unreviewed technical details.
  */
-const KNOWN_BACKEND_MESSAGES: Readonly<Record<string, string>> = {
-    'Invalid credentials': 'Credenciales inválidas.',
-    'Email has already been registered': 'El correo electrónico ya está registrado.',
-    'Invalid current password': 'La contraseña actual es incorrecta.',
+const KNOWN_BACKEND_MESSAGES: Readonly<Record<string, TranslationKey>> = {
+    'Invalid credentials': 'errors.invalidCredentials',
+    'Email has already been registered': 'errors.theEmailAddressIsAlreadyRegistered',
+    'Invalid current password': 'errors.theCurrentPasswordIsIncorrect',
     'Complete the vendor business location before creating products':
-        'Completa la ubicación de tu negocio antes de crear productos.',
+        'errors.completeYourBusinessLocationBeforeCreatingProducts',
     'You do not have permission to modify this product':
-        'No tienes permiso para modificar este producto.',
-    'File type not allowed.': 'El tipo de archivo seleccionado no está permitido.',
+        'errors.youDoNotHavePermissionToModifyThisProduct',
+    'File type not allowed.': 'errors.theSelectedFileTypeIsNotAllowed',
 };
 
-const KNOWN_CODE_MESSAGES: Readonly<Record<string, string>> = {
+const KNOWN_CODE_MESSAGES: Readonly<Record<string, TranslationKey>> = {
     SEARCH_PRICE_INVALID:
-        'Indica un presupuesto válido, por ejemplo «hasta 2.000» o «entre 500 y 2.000».',
-    SEARCH_PRICE_CURRENCY_MISMATCH: 'Escribe el precio en la moneda de este país.',
+        'errors.invalidSearchPrice',
+    SEARCH_PRICE_CURRENCY_MISMATCH: 'errors.searchPriceCurrencyMismatch',
 };
 
 /**
@@ -113,8 +114,8 @@ export function toAppError(error: unknown, options: NormalizeErrorOptions = {}):
  */
 export function getErrorMessage(
     error: unknown,
-    fallbackOrOptions?: string | NormalizeErrorOptions,
-): string {
+    fallbackOrOptions?: TranslationKey | NormalizeErrorOptions,
+): TranslationKey {
     const options = typeof fallbackOrOptions === 'string'
         ? { fallbackMessage: fallbackOrOptions }
         : fallbackOrOptions;
@@ -174,7 +175,7 @@ function getCorrelationId(error: HttpErrorResponse | null, body: ApiError | null
 function getStatusMessage(
     statusMessages: NormalizeErrorOptions['statusMessages'],
     status: number | null,
-): string | null {
+): TranslationKey | null {
     if (status === null) return null;
     return statusMessages?.[status] ?? null;
 }
@@ -182,15 +183,15 @@ function getStatusMessage(
 function getCodeMessage(
     code: string | null,
     codeMessages: NormalizeErrorOptions['codeMessages'],
-): string | null {
+): TranslationKey | null {
     if (!code) return null;
-    return codeMessages?.[code] ?? null;
+    return codeMessages && Object.hasOwn(codeMessages, code) ? codeMessages[code] : null;
 }
 
-function getKnownBackendMessage(messages: string[]): string | null {
+function getKnownBackendMessage(messages: string[]): TranslationKey | null {
     for (const message of messages) {
-        const translatedMessage = KNOWN_BACKEND_MESSAGES[message];
-        if (translatedMessage) return translatedMessage;
+        const key = Object.hasOwn(KNOWN_BACKEND_MESSAGES, message) ? KNOWN_BACKEND_MESSAGES[message] : null;
+        if (key) return key;
     }
 
     return null;
@@ -202,7 +203,7 @@ export function isAppError(error: unknown): error is AppError {
     const candidate = error as Partial<AppError>;
     return (
         typeof candidate.kind === 'string'
-        && typeof candidate.message === 'string'
+        && isTranslationKey(candidate.message)
         && typeof candidate.retryable === 'boolean'
         && (typeof candidate.correlationId === 'string' || candidate.correlationId === null)
         && (typeof candidate.status === 'number' || candidate.status === null)

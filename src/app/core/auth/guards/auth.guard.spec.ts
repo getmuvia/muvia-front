@@ -1,7 +1,12 @@
-import { PLATFORM_ID, signal, type WritableSignal } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, PLATFORM_ID, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, provideRouter, Router, RouterOutlet, RouterStateSnapshot } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of, throwError } from 'rxjs';
 import type { UserRole } from '@core/models/user/user-role';
+import { routes } from '../../../app.routes';
+import { AuthStateService } from '../services/auth-state';
 import { AuthService } from '../services/auth';
 import { authGuard, guestGuard, vendorGuard } from './auth.guard';
 
@@ -54,6 +59,7 @@ describe('session-aware route guards', () => {
     verifySession.mockResolvedValue(true);
 
     await expect(TestBed.runInInjectionContext(() => vendorGuard(route, state))).resolves.toBe(true);
+    expect(verifySession).toHaveBeenCalledWith({ refresh: true });
   });
 
   it.each(['consumer', 'admin'] as const)(
@@ -83,5 +89,48 @@ describe('session-aware route guards', () => {
     TestBed.overrideProvider(PLATFORM_ID, { useValue: 'server' });
     await expect(TestBed.runInInjectionContext(() => authGuard(route, state))).resolves.toBe(true);
     expect(verifySession).not.toHaveBeenCalled();
+  });
+});
+
+@Component({ imports: [RouterOutlet], template: '<router-outlet />' })
+class SellerOutlet {}
+
+@Component({ template: '' })
+class Page {}
+
+describe('Seller child navigation', () => {
+  it('lets an active vendor change pages and sends an expired session back to login', async () => {
+    const seller = { id: 'vendor', email: 'vendor@example.test', role: 'vendor' as const };
+    const get = vi.fn().mockReturnValue(of(seller));
+    const sellerRoute = routes.find(route => route.path === 'seller')!;
+    const children = sellerRoute.children!
+      .filter(route => ['profile', 'products/create', 'quotations'].includes(route.path ?? ''))
+      .map(route => ({ path: route.path, component: Page }));
+    TestBed.configureTestingModule({ providers: [
+      { provide: HttpClient, useValue: { get } },
+      provideRouter([
+        { ...sellerRoute, loadComponent: undefined, component: SellerOutlet, children },
+        { path: 'auth/login', component: Page },
+      ]),
+    ] });
+    const auth = TestBed.inject(AuthStateService);
+    auth.startSession({ accessToken: 'seller-session', user: seller });
+
+    try {
+      const harness = await RouterTestingHarness.create('/seller/profile');
+      const router = TestBed.inject(Router);
+      expect(router.url).toBe('/seller/profile');
+      await harness.navigateByUrl('/seller/quotations');
+      expect(router.url).toBe('/seller/quotations');
+      expect(get).toHaveBeenCalledTimes(2);
+
+      get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 401 })));
+      await harness.navigateByUrl('/seller/products/create');
+      expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe('/seller/products/create');
+      expect(router.url.split('?')[0]).toBe('/auth/login');
+      expect(auth.currentUser()).toBeNull();
+    } finally {
+      auth.endSession();
+    }
   });
 });

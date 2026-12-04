@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import type { VirtualStagingResult } from '@core/models/ai/virtual-staging.models';
+import { I18nService } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
 import { VirtualStagingService } from '@core/services/virtual-staging/virtual-staging';
 import { Result } from './result';
@@ -53,6 +54,7 @@ describe('Result', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    localStorage.removeItem('muvia.language');
   });
 
   it('renders the selected offer with its own currency and out-of-stock status', () => {
@@ -60,6 +62,16 @@ describe('Result', () => {
     const expectedPrice = new Intl.NumberFormat('es-BO', { style: 'currency', currency: 'PEN' }).format(120);
     expect(page.querySelector('app-product-price')?.textContent?.trim()).toBe(expectedPrice);
     expect(page.querySelector('app-product-availability')?.textContent).toContain('Sin stock');
+  });
+
+  it('updates the original room image label when the language changes', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const original = page.querySelector('img[src="blob:original-room"]');
+    expect(original?.getAttribute('alt')).toBe('Habitación original');
+
+    TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+    expect(original?.getAttribute('alt')).toBe('Original room');
   });
 
   it('returns to staging when the active result is cleared', () => {

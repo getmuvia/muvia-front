@@ -36,7 +36,7 @@
     </div>
   } @else if (error(); as message) {
     <div role="alert" class="flex flex-col items-center justify-center gap-4 py-24 text-center">
-      <h1 class="text-ink type-section-title md:type-page-title">{{ message | uiText }}</h1>
+      <h1 class="text-ink type-section-title md:type-page-title">{{ message | translate }}</h1>
       <div class="flex flex-wrap justify-center gap-4">
         @if (canRetry()) {
           <button

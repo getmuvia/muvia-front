@@ -1,4 +1,5 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import type { TranslationKey } from '@core/services/i18n/i18n';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { SellerInventoryStore } from '@core/services/product/seller-inventory.store';
 import { UserService } from '@core/services/user/user';
@@ -26,7 +27,6 @@ import { SellerProfileImageService, type ProfileImageField } from './seller-prof
   selector: 'app-seller-profile',
   imports: [
     TranslatePipe,
-    UiTextPipe,
     StoreCoverBanner,
     StoreProfileHeader,
     StoreSidebar,
@@ -89,9 +89,9 @@ export class SellerProfile implements OnInit {
   isModalOpen = signal(false);
   activeField = signal<ProfileImageField | null>(null);
   isSaving = signal(false);
-  imageSaveError = signal<string | null>(null);
-  metadataSaveError = signal<string | null>(null);
-  sidebarSaveError = signal<string | null>(null);
+  imageSaveError = signal<TranslationKey | null>(null);
+  metadataSaveError = signal<TranslationKey | null>(null);
+  sidebarSaveError = signal<TranslationKey | null>(null);
 
   isSidebarModalOpen = signal(false);
   isMetadataModalOpen = signal(false);
@@ -188,7 +188,7 @@ export class SellerProfile implements OnInit {
       this.logger.error('Failed to update sidebar info', error, 'SellerProfile');
       this.sidebarSaveError.set(getErrorMessage(
         error,
-        'No pudimos guardar la información. Tus cambios siguen en el formulario.',
+        'errors.weCouldNotSaveTheInformationYourChangesAre',
       ));
     } finally {
       this.isSaving.set(false);
@@ -208,10 +208,10 @@ export class SellerProfile implements OnInit {
       this.metadataSaveError.set(getErrorMessage(
         error,
         {
-          fallbackMessage: 'No pudimos guardar el perfil. Tus cambios siguen en el formulario.',
+          fallbackMessage: 'errors.weCouldNotSaveTheProfileYourChangesAre',
           codeMessages: {
-            VENDOR_REPAIR_SCOPE_REQUIRED: 'Indica qué reparas antes de activar el servicio.',
-            VENDOR_PROFILE_FORBIDDEN: 'Solo las cuentas de comercio pueden configurar reparaciones.',
+            VENDOR_REPAIR_SCOPE_REQUIRED: 'seller.repairScopeRequired',
+            VENDOR_PROFILE_FORBIDDEN: 'seller.repairProfileForbidden',
           },
         },
       ));

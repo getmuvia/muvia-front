@@ -7,7 +7,7 @@
       @if (editable()) {
         <app-edit-trigger-button
           (editRequested)="editInfo.emit()"
-          tooltip="Editar Información"
+          tooltip="seller.editInformation"
           customClass="top-2 right-2 group-hover/sidebar:opacity-100"
           icon="edit"
         >
@@ -58,7 +58,7 @@
               <div class="flex flex-col gap-2 px-3">
                 @for (day of weekDays; track day.key) {
                   <div class="flex justify-between items-center text-sm font-body">
-                    <span class="text-ink w-24">{{ day.label | uiText }}</span>
+                    <span class="text-ink w-24">{{ day.label | translate }}</span>
                     @if (businessHours()[day.key]?.isClosed) {
                       <span class="text-error/80 font-medium font-body">{{
                         'seller.closed' | translate

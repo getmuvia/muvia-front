@@ -28,7 +28,7 @@ export const SellerInventoryStore = signalStore(
             error: (error) =>
               patchState(
                 store,
-                setError(toAppError(error, { fallbackMessage: 'No pudimos cargar tus productos.' })),
+                setError(toAppError(error, { fallbackMessage: 'errors.weCouldNotLoadYourProducts' })),
               ),
           }),
         );

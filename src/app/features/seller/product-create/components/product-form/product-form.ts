@@ -1,4 +1,4 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import {
   ChangeDetectionStrategy,
   afterNextRender,
@@ -29,7 +29,7 @@ import {
   MAX_PRODUCT_LEAD_TIME_DAYS,
   ProductAvailabilityMode,
 } from '@core/models/product/product-availability';
-import { I18nService } from '@core/services/i18n/i18n';
+import { I18nService, type TranslationKey, type TranslationMessage } from '@core/services/i18n/i18n';
 import { BasicInfoSection } from '../basic-info-section/basic-info-section';
 import { SpecificationsSection } from '../specifications-section/specifications-section';
 import { KeywordsSection } from '../keywords-section/keywords-section';
@@ -52,7 +52,7 @@ const MIN_DESCRIPTION_LENGTH = 10;
 
 interface ProductValidationSummaryItem {
   section: ProductFormSection;
-  label: string;
+  label: TranslationKey;
   message: string;
 }
 
@@ -64,7 +64,6 @@ interface ProductValidationSummaryItem {
   selector: 'app-product-form',
   imports: [
     TranslatePipe,
-    UiTextPipe,
     BasicInfoSection,
     AvailabilitySection,
     SpecificationsSection,
@@ -93,7 +92,7 @@ export class ProductForm {
   readonly keywords = input<string[]>([]);
   readonly isSubmitting = input(false);
   readonly isEditMode = input(false);
-  readonly submissionError = input<string | null>(null);
+  readonly submissionError = input<TranslationMessage | null>(null);
 
   // Signal Outputs
   readonly formSubmit = output<ProductFormData>();
@@ -169,14 +168,14 @@ export class ProductForm {
   readonly completionPercentage = computed(() => this.completedSectionCount() * 25);
 
   productForm = form(this.productModel, (path) => {
-    required(path.condition, { message: 'Selecciona la condición del producto' });
+    required(path.condition, { message: () => this.i18n.t('seller.conditionRequired') });
     validate(path.condition, ({ value }) =>
       isProductCondition(value())
         ? null
-        : { message: 'La condición debe ser Nuevo o Usado', kind: 'error' },
+        : { message: this.i18n.t('seller.conditionInvalid'), kind: 'error' },
     );
 
-    required(path.title, { message: 'El título es requerido' });
+    required(path.title, { message: () => this.i18n.t('common.titleIsRequired') });
     validate(path.title, ({ value }) =>
       trimmedTextLengthError(value(), MIN_TITLE_LENGTH, {
         blank: this.i18n.t('common.titleCannotContainOnlySpaces'),
@@ -184,7 +183,7 @@ export class ProductForm {
       }),
     );
 
-    required(path.description, { message: 'La descripción es requerida' });
+    required(path.description, { message: () => this.i18n.t('common.descriptionIsRequired') });
     validate(path.description, ({ value }) =>
       trimmedTextLengthError(value(), MIN_DESCRIPTION_LENGTH, {
         blank: this.i18n.t('common.descriptionCannotContainOnlySpaces'),
@@ -192,51 +191,51 @@ export class ProductForm {
       }),
     );
 
-    required(path.price, { message: 'El precio es requerido' });
-    min(path.price, 0.01, { message: 'El precio debe ser mayor a 0' });
+    required(path.price, { message: () => this.i18n.t('common.priceIsRequired') });
+    min(path.price, 0.01, { message: () => this.i18n.t('common.priceMustBeGreaterThan0') });
 
-    configureAvailability(path, this.leadTimeLimit, () =>
+    configureAvailability(path, this.i18n, this.leadTimeLimit, () =>
       this.i18n.t('seller.productionRangeLimit', { max: MAX_PRODUCT_LEAD_TIME_DAYS }),
     );
-    required(path.categoryId, { message: 'Selecciona una categoría' });
+    required(path.categoryId, { message: () => this.i18n.t('catalog.selectCategory') });
     disabled(path.categoryId, { when: () => !this.categoriesReady() });
 
-    required(path.weight, { message: 'El peso es requerido' });
-    required(path.material, { message: 'El material es requerido' });
-    required(path.color, { message: 'El color es requerido' });
+    required(path.weight, { message: () => this.i18n.t('common.weightIsRequired') });
+    required(path.material, { message: () => this.i18n.t('common.materialIsRequired') });
+    required(path.color, { message: () => this.i18n.t('common.colorIsRequired') });
     validate(path.weight, ({ value }) =>
       value().trim().length > 0
         ? null
-        : { message: 'El peso no puede contener solo espacios', kind: 'error' },
+        : { message: this.i18n.t('common.weightCannotContainOnlySpaces'), kind: 'error' },
     );
     validate(path.material, ({ value }) =>
       value().trim().length > 0
         ? null
-        : { message: 'El material no puede contener solo espacios', kind: 'error' },
+        : { message: this.i18n.t('common.materialCannotContainOnlySpaces'), kind: 'error' },
     );
     validate(path.color, ({ value }) =>
       value().trim().length > 0
         ? null
-        : { message: 'El color no puede contener solo espacios', kind: 'error' },
+        : { message: this.i18n.t('common.colorCannotContainOnlySpaces'), kind: 'error' },
     );
 
-    required(path.dimensionWidth, { message: 'El ancho es requerido' });
-    required(path.dimensionHeight, { message: 'El alto es requerido' });
-    required(path.dimensionDepth, { message: 'El largo es requerido' });
-    min(path.dimensionWidth, 0.01, { message: 'El ancho debe ser mayor a 0' });
-    min(path.dimensionHeight, 0.01, { message: 'El alto debe ser mayor a 0' });
-    min(path.dimensionDepth, 0.01, { message: 'El largo debe ser mayor a 0' });
+    required(path.dimensionWidth, { message: () => this.i18n.t('common.widthIsRequired') });
+    required(path.dimensionHeight, { message: () => this.i18n.t('common.heightIsRequired') });
+    required(path.dimensionDepth, { message: () => this.i18n.t('common.depthIsRequired') });
+    min(path.dimensionWidth, 0.01, { message: () => this.i18n.t('common.widthMustBeGreaterThan0') });
+    min(path.dimensionHeight, 0.01, { message: () => this.i18n.t('common.heightMustBeGreaterThan0') });
+    min(path.dimensionDepth, 0.01, { message: () => this.i18n.t('common.depthMustBeGreaterThan0') });
   });
 
   // Validation error signals
-  keywordsError = signal<string | null>(null);
-  imagesError = signal<string | null>(null);
+  keywordsError = signal<TranslationKey | null>(null);
+  imagesError = signal<TranslationKey | null>(null);
   readonly showValidationSummary = signal(false);
   readonly validationSummary = computed<ProductValidationSummaryItem[]>(() => {
     if (!this.showValidationSummary()) return [];
 
     const items: ProductValidationSummaryItem[] = [];
-    this.addFieldError(items, 'basic', 'Información básica', [
+    this.addFieldError(items, 'basic', 'seller.basicInformation', [
       this.productForm.title,
       this.productForm.condition,
       this.productForm.description,
@@ -247,7 +246,7 @@ export class ProductForm {
       this.productForm.leadTimeMaxDays,
       this.productForm.categoryId,
     ]);
-    this.addFieldError(items, 'specifications', 'Especificaciones', [
+    this.addFieldError(items, 'specifications', 'seller.specifications', [
       this.productForm.dimensionWidth,
       this.productForm.dimensionDepth,
       this.productForm.dimensionHeight,
@@ -256,18 +255,20 @@ export class ProductForm {
       this.productForm.color,
     ]);
 
-    if (this.keywordsError()) {
+    const keywordsError = this.keywordsError();
+    if (keywordsError) {
       items.push({
         section: 'keywords',
-        label: 'Palabras clave',
-        message: this.keywordsError()!,
+        label: 'seller.keywords',
+        message: this.i18n.t(keywordsError),
       });
     }
-    if (this.imagesError()) {
+    const imagesError = this.imagesError();
+    if (imagesError) {
       items.push({
         section: 'media',
-        label: 'Imágenes y modelos 3D',
-        message: this.imagesError()!,
+        label: 'seller.imagesAnd3dModels',
+        message: this.i18n.t(imagesError),
       });
     }
 
@@ -316,9 +317,9 @@ export class ProductForm {
 
     const keywords = this.confirmKeyword();
     this.keywordsError.set(
-      keywords.length === 0 ? 'Agrega al menos una palabra clave.' : null,
+      keywords.length === 0 ? 'common.addAtLeastOneKeyword' : null,
     );
-    this.imagesError.set(this.imageAssets().length === 0 ? 'Agrega al menos una imagen.' : null);
+    this.imagesError.set(this.imageAssets().length === 0 ? 'common.addAtLeastOneImage' : null);
     const hasManualErrors = !!this.keywordsError() || !!this.imagesError();
 
     const formIsValid = await submit(this.productForm, {
@@ -370,7 +371,7 @@ export class ProductForm {
   private addFieldError(
     items: ProductValidationSummaryItem[],
     section: ProductFormSection,
-    label: string,
+    label: TranslationKey,
     fields: FieldTree<unknown>[],
   ): void {
     const error = fields
@@ -380,7 +381,7 @@ export class ProductForm {
       items.push({
         section,
         label,
-        message: error.message ?? 'Revisa los campos de esta sección.',
+        message: error.message ?? this.i18n.t('common.reviewTheFieldsInThisSection'),
       });
     }
   }

@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
+import { AuthStateService } from '@core/auth/services/auth-state';
 
 import { ProductSummary } from '@core/models/product/product-summary';
 import { MarketService } from '@core/services/market/market';
@@ -177,9 +178,18 @@ describe('VirtualStaging', () => {
     }).compileComponents();
 
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    TestBed.inject(AuthStateService).startSession({
+      accessToken: 'staging-session',
+      user: { id: 'shopper', email: 'shopper@example.test', role: 'consumer' },
+    });
     fixture = TestBed.createComponent(VirtualStaging);
     component = fixture.componentInstance;
     await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    TestBed.inject(AuthStateService).endSession();
   });
 
   it('passes the offer selected on the next page to scene generation', async () => {
@@ -201,6 +211,28 @@ describe('VirtualStaging', () => {
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/virtual-staging/result']);
   });
 
+  it('releases the old selection and ignores a generation that resolves after an account switch', async () => {
+    const response = new Subject<{ stagedImageUrl: string }>();
+    generateStagedRoom.mockReturnValueOnce(response);
+    component.selectedFile.set(new File(['room'], 'room.webp', { type: 'image/webp' }));
+    component.selectedProduct.set(createProduct('armchair'));
+    const pending = component.generateImage();
+
+    const authState = TestBed.inject(AuthStateService);
+    authState.endSession();
+    authState.startSession({
+      accessToken: 'next-session',
+      user: { id: 'next-shopper', email: 'next@example.test', role: 'consumer' },
+    });
+    response.next({ stagedImageUrl: 'https://storage.example/old-scene.webp' });
+    await pending;
+
+    expect(component.selectedFile()).toBeNull();
+    expect(component.selectedProduct()).toBeNull();
+    expect(component.isGenerating()).toBe(false);
+    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
+  });
+
   it('exposes a recoverable quota error', async () => {
     getQuota.mockReturnValueOnce(throwError(() => new Error('offline')));
 
@@ -208,7 +240,7 @@ describe('VirtualStaging', () => {
 
     expect(component.isQuotaLoading()).toBe(false);
     expect(component.quotaErrorMessage()).toBe(
-      'No pudimos consultar tus generaciones disponibles. Inténtalo nuevamente.',
+      'errors.weCouldNotCheckYourAvailableGenerationsTryAgain',
     );
 
     getQuota.mockReturnValueOnce(of({ limit: 10, remaining: 9 }));

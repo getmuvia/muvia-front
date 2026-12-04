@@ -1,14 +1,14 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
-import { catchError, defer, merge, Observable, Subject, switchMap, takeUntil, tap, throwError } from 'rxjs';
+import { catchError, defer, EMPTY, filter, merge, Observable, Subject, switchMap, takeUntil, tap, throwError } from 'rxjs';
 import { UploadFileService } from '../uploadFile/upload-file';
 import type {
     VirtualStagingQuota,
     VirtualStagingRequest,
     VirtualStagingResponse,
     VirtualStagingResult,
-} from '../../models/ai/virtual-staging.models';
+} from '@core/models/ai/virtual-staging.models';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { AuthStateService } from '@core/auth/services/auth-state';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
@@ -20,7 +20,8 @@ import type { ProductSummary } from '@core/models/product/product-summary';
 export class VirtualStagingService {
     private readonly http = inject(HttpClient);
     private readonly uploadService = inject(UploadFileService);
-    private readonly sessionChanges = inject(AuthStateService).sessionChanges;
+    private readonly authState = inject(AuthStateService);
+    private readonly sessionChanges = this.authState.sessionChanges;
     private readonly generationStarted = new Subject<void>();
     private resultExpiryTimer?: ReturnType<typeof setTimeout>;
 
@@ -42,18 +43,25 @@ export class VirtualStagingService {
     }
 
     getQuota(): Observable<VirtualStagingQuota> {
-        return this.http
-            .get<VirtualStagingQuota>(`${API_ENDPOINTS.AI.VIRTUAL_STAGING}/quota`, {
+        const session = this.authState.getSession();
+        return defer(() => {
+            if (!session || !this.authState.isCurrentSession(session)) return EMPTY;
+
+            return this.http.get<VirtualStagingQuota>(`${API_ENDPOINTS.AI.VIRTUAL_STAGING}/quota`, {
                 context: createHttpErrorFeedbackContext('local'),
-            })
-            .pipe(
+            }).pipe(
                 takeUntil(this.sessionChanges),
+                filter(() => this.authState.isCurrentSession(session)),
                 tap(quota => this._quota.set(quota)),
             );
+        });
     }
 
     generateStagedRoom(file: File, selectedProduct: ProductSummary): Observable<VirtualStagingResponse> {
+        const session = this.authState.getSession();
         return defer(() => {
+            if (!session || !this.authState.isCurrentSession(session)) return EMPTY;
+
             this.generationStarted.next();
             this.clearResult();
             this._originalImageUrl.set(URL.createObjectURL(file));
@@ -77,8 +85,10 @@ export class VirtualStagingService {
                     });
                 }),
                 takeUntil(merge(this.generationStarted, this.sessionChanges)),
+                filter(() => this.authState.isCurrentSession(session)),
                 tap(response => this.saveResult(response, selectedProduct)),
                 catchError(error => {
+                    if (!this.authState.isCurrentSession(session)) return EMPTY;
                     this.clearResult();
                     return throwError(() => error);
                 }),

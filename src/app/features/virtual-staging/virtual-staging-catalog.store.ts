@@ -22,7 +22,7 @@ interface CatalogPage {
   totalPages: number;
 }
 
-type ProductLookup = { product: ProductSummary; message: null } | { product: null; message: string };
+type ProductLookup = { product: ProductSummary; message: null } | { product: null; message: TranslationKey };
 
 const emptyPage: CatalogPage = { products: [], page: 1, total: 0, totalPages: 0 };
 
@@ -120,14 +120,14 @@ export const VirtualStagingCatalogStore = signalStore(
             const product = selectedProductSummary(details, market.selectedMarket().code);
             return product ? { product, message: null } : {
               product: null,
-              message: 'El producto seleccionado no tiene una imagen disponible. Elige otro producto.',
+              message: 'common.theSelectedProductHasNoAvailableImageChooseAnother',
             };
           }),
           catchError((error: unknown) => {
             logger.warn('Could not preload selected product', error, 'VirtualStagingCatalog');
             return of<ProductLookup>({
               product: null,
-              message: 'El producto del enlace ya no está disponible. Elige otro producto.',
+              message: 'common.theLinkedProductIsNoLongerAvailableChooseAnother',
             });
           }),
         );

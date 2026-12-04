@@ -1,18 +1,18 @@
 export const PRODUCT_DIMENSIONS = [
   {
     value: 'width',
-    label: 'Ancho',
-    description: 'El espacio disponible de lado a lado.',
+    labelKey: 'common.width',
+    descriptionKey: 'common.theAvailableSpaceFromSideToSide',
   },
   {
     value: 'depth',
-    label: 'Largo',
-    description: 'La distancia desde el frente hasta el fondo.',
+    labelKey: 'common.depth',
+    descriptionKey: 'common.theDistanceFromTheFrontToTheBack',
   },
   {
     value: 'height',
-    label: 'Alto',
-    description: 'La distancia vertical disponible.',
+    labelKey: 'common.height',
+    descriptionKey: 'common.theAvailableVerticalDistance',
   },
 ] as const;
 

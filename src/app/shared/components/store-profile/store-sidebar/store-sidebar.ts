@@ -1,11 +1,11 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, computed, input, output } from '@angular/core';
 import { EditTriggerButton } from '@shared/components/buttons/edit-trigger-button/edit-trigger-button';
 import { BusinessHours, SocialLink } from '@core/models/user/vendor-profile';
 
 @Component({
     selector: 'app-store-sidebar',
-    imports: [TranslatePipe, UiTextPipe, EditTriggerButton],
+    imports: [TranslatePipe, EditTriggerButton],
     templateUrl: './store-sidebar.html',
 })
 export class StoreSidebar {
@@ -17,13 +17,13 @@ export class StoreSidebar {
 
     readonly editInfo = output<void>();
 
-    weekDays = [
-        { key: 'monday', label: 'Lunes' },
-        { key: 'tuesday', label: 'Martes' },
-        { key: 'wednesday', label: 'Miércoles' },
-        { key: 'thursday', label: 'Jueves' },
-        { key: 'friday', label: 'Viernes' },
-        { key: 'saturday', label: 'Sábado' },
-        { key: 'sunday', label: 'Domingo' }
-    ];
+    readonly weekDays = [
+        { key: 'monday', label: 'common.monday' },
+        { key: 'tuesday', label: 'common.tuesday' },
+        { key: 'wednesday', label: 'common.wednesday' },
+        { key: 'thursday', label: 'common.thursday' },
+        { key: 'friday', label: 'common.friday' },
+        { key: 'saturday', label: 'common.saturday' },
+        { key: 'sunday', label: 'common.sunday' }
+    ] as const;
 }

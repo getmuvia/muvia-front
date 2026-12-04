@@ -20,8 +20,8 @@ import {
   HybridSearchInterpretation,
   HybridSearchResult,
 } from '@core/models/search/hybrid-search.model';
-import { I18nService } from '@core/services/i18n/i18n';
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+import type { TranslationKey } from '@core/services/i18n/i18n';
 import { LoggerService } from '@core/services/logger/logger';
 import { HybridSearchService, HYBRID_SEARCH_LIMITS } from '@core/services/search/hybrid-search';
 import { SearchInterpretation } from '@features/shop/search-interpretation/search-interpretation';
@@ -29,7 +29,7 @@ import { ProductPrice } from '@shared/components/product-price/product-price';
 
 @Component({
   selector: 'app-shop-search',
-  imports: [TranslatePipe, UiTextPipe, NgOptimizedImage, SearchInterpretation, ProductPrice],
+  imports: [TranslatePipe, NgOptimizedImage, SearchInterpretation, ProductPrice],
   templateUrl: './shop-search.html',
   styleUrl: './shop-search.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,7 +39,6 @@ export class ShopSearch {
   private readonly router = inject(Router);
   private readonly searchService = inject(HybridSearchService);
   private readonly logger = inject(LoggerService);
-  private readonly i18n = inject(I18nService);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly requests = new Subject<string>();
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
@@ -54,7 +53,7 @@ export class ShopSearch {
   readonly relatedResults = signal<HybridSearchResult[]>([]);
   readonly results = computed(() => [...this.primaryResults(), ...this.relatedResults()]);
   readonly isLoading = signal(false);
-  readonly error = signal<string | null>(null);
+  readonly error = signal<TranslationKey | null>(null);
   readonly selectedIndex = signal(-1);
   readonly activeOptionId = computed(() => this.selectedIndex() >= 0
     ? `shop-search-option-${this.selectedIndex()}`
@@ -82,7 +81,7 @@ export class ShopSearch {
           catchError(error => {
             this.logger.error('Hybrid search failed', error, 'ShopSearch');
             this.error.set(toAppError(error, {
-              fallbackMessage: this.i18n.t('errors.searchFailedTryAgain'),
+              fallbackMessage: 'errors.searchFailedTryAgain',
             }).message);
             return of(null);
           }),

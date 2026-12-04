@@ -67,7 +67,7 @@ describe('NewArrivals', () => {
     fixture.detectChanges();
 
     expect(component.isLoading()).toBe(false);
-    expect(component.error()).toBe('No pudimos cargar las novedades. Inténtalo nuevamente.');
+    expect(component.error()).toBe('errors.weCouldNotLoadTheNewArrivalsTryAgain');
     expect(fixture.nativeElement.textContent).toContain('No pudimos cargar las novedades');
     expect(fixture.nativeElement.textContent).not.toContain('No hay novedades por el momento');
 

@@ -23,7 +23,7 @@
   @if (editable() && !isLoading()) {
     <app-edit-trigger-button
       (editRequested)="edit.emit()"
-      tooltip="Cambiar portada"
+      tooltip="seller.changeCover"
       customClass="bottom-4 right-4 group-hover/banner:opacity-100"
       [class.opacity-100]="!coverImageUrl()"
     >

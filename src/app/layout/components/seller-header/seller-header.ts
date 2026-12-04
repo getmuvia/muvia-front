@@ -28,7 +28,7 @@ export class SellerHeader implements OnInit {
   vendorDisplayName = computed(() =>
     this.currentUser()?.vendorProfile?.businessName
       || this.currentUser()?.email
-      || this.i18n.text('Mi Cuenta')
+      || this.i18n.t('common.myAccount')
   );
   isTransparent = signal<boolean>(false);
   isProfilePage = signal(false);

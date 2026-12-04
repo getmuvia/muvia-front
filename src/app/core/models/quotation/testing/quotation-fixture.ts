@@ -1,8 +1,10 @@
 import type { Quotation } from '../quotation';
 
+export const QUOTATION_FIXTURE_ID = 'b694d2b1-e7a5-4be9-8897-d5d16078c280';
+
 export function quotationFixture(overrides: Partial<Quotation> = {}): Quotation {
   return {
-    id: 'quotation-1',
+    id: QUOTATION_FIXTURE_ID,
     productId: 'desk',
     customerId: 'customer',
     sellerId: 'seller',

@@ -1,183 +1,55 @@
-# Virtual Staging Feature
+# Virtual Staging
 
-## Overview
-
-Virtual Staging is a feature that allows users to upload an image of an empty room and receive:
-1. An AI-generated image with virtual furniture
-2. Suggested products from the catalog that match the design
-
-## Architecture
-
-```
-src/app/
-├── core/
-│   ├── models/ai/
-│   │   └── virtual-staging.models.ts    # Request/Response interfaces
-│   └── services/virtual-staging/
-│       └── virtual-staging.ts           # Main service
-└── features/virtual-staging/
-    ├── virtual-staging.ts               # Upload component
-    ├── virtual-staging.html             # Upload template
-    ├── virtual-staging.css              # Upload styles
-    ├── virtual-staging.routes.ts        # Module routes
-    └── result/
-        ├── result.ts                    # Results component
-        ├── result.html                  # Results template
-        └── result.css                   # Results styles
-```
-
-## Data Flow
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant VS as VirtualStaging
-    participant Service as VirtualStagingService
-    participant Upload as UploadFileService
-    participant API as Backend /ai/virtual-staging
-    participant Result as Result Component
-
-    U->>VS: Uploads image (drag & drop or click)
-    VS->>Service: analyzeRoom(file)
-    Service->>Upload: uploadFile(file, folder)
-    Upload-->>Service: { url, key }
-    Service->>API: POST { imageKey, preferredStyle, maxProducts }
-    API-->>Service: VirtualStagingResponse
-    Service->>Service: Stores result in signal
-    VS->>Result: Navigates to /virtual-staging/result
-    Result->>Service: Reads currentResult()
-    Result->>U: Displays comparison and products
-```
-
-## Models
-
-### VirtualStagingRequest
-```typescript
-interface VirtualStagingRequest {
-    imageKey: string;       // File key in Storage
-    preferredStyle: string; // E.g.: 'modern', 'classic'
-    maxProducts: number;    // Maximum suggested products
-}
-```
-
-### VirtualStagingResponse
-```typescript
-interface VirtualStagingResponse {
-    analysis: StagingAnalysis;
-    suggestedProducts: StagingProduct[];
-    stagedImageUrl: string;
-    metadata: StagingMetadata;
-}
-```
-
-### StagingProduct
-```typescript
-interface StagingProduct {
-    id: string;
-    title: string;
-    description: string;
-    price: number;
-    imageUrl: string;
-    score: number;      // Relevance 0-1
-    matchType: string;  // 'exact', 'similar', 'category'
-}
-```
-
-## Components
-
-### VirtualStaging (Upload)
-**Route:** `/virtual-staging`
-
-Handles image upload with:
-- Drag & drop support
-- Click to select file
-- Type validation (images only)
-- Loading state with spinner
-
-### Result
-**Route:** `/virtual-staging/result`
-
-Displays:
-- Image comparison slider (original vs decorated)
-- Suggested products using shared `ProductCard`
-- Download button for generated image
-
-#### Comparison Slider
-Uses CSS `clip-path` to reveal/hide the original image over the generated one:
-```html
-<div [style.clip-path]="'polygon(0 0, ' + sliderPosition() + '% 0, ...)'">
-```
-
-#### Product Mapping
-API products (`StagingProduct`) are adapted to the `Product` model to reuse the shared component:
-```typescript
-mapToProduct(stagingProduct: StagingProduct): Product
-```
-
-## VirtualStagingService
-
-### Signals (State)
-- `currentResult`: Result of the last analysis
-- `originalImageUrl`: URL of the uploaded original image
-
-### Methods
-- `analyzeRoom(file: File)`: Uploads image and runs analysis
-- `clearState()`: Clears current state
-
-## API Endpoint
-
-**POST** `/ai/virtual-staging`
-
-**Request Body:**
-```json
-{
-  "imageKey": "virtual-staging/uploads/abc123.jpg",
-  "preferredStyle": "modern",
-  "maxProducts": 3
-}
-```
-
-**Response:**
-```json
-{
-  "analysis": {
-    "roomType": "living room",
-    "style": "modern",
-    "emptyAreas": ["center", "corner"],
-    "suggestedFurniture": ["sofa", "coffee table"],
-    "colorPalette": ["#E6E3DB", "#DAD4C4"]
-  },
-  "suggestedProducts": [...],
-  "stagedImageUrl": "https://storage.../staged-image.png",
-  "metadata": {
-    "processingTimeMs": 5420,
-    "productsFound": 3
-  }
-}
-```
-
-## Download Feature
-
-The `Result` component allows downloading the generated image:
-```typescript
-async downloadImage(): Promise<void> {
-    const response = await fetch(imageUrl);
-    const blob = await response.blob();
-    // Creates temporary link and triggers download
-}
-```
+A signed-in shopper selects a room photo and a catalog product with an image.
+Muvia generates a scene with that product once the shopper confirms.
 
 ## Routes
 
-```typescript
-export const VIRTUAL_STAGING_ROUTES: Routes = [
-    { path: '', component: VirtualStaging },
-    { path: 'result', component: Result }
-];
+- [`/virtual-staging`](../../src/app/features/virtual-staging/virtual-staging.ts)
+  loads the remaining quota and the catalog picker. A link from a product can
+  include its UUID in the `productId` query parameter.
+- [`/virtual-staging/result`](../../src/app/features/virtual-staging/result/result.ts)
+  compares the original and staged images, shows the selected offer, and supports
+  downloading the staged image. If the active scene is unavailable, the page
+  returns to the picker.
+
+The [catalog store](../../src/app/features/virtual-staging/virtual-staging-catalog.store.ts)
+loads catalog pages with `requireImage: true`. A linked product is resolved
+through the product detail endpoint and uses the offer for the selected market.
+
+## Generation and session
+
+[`VirtualStagingService`](../../src/app/core/services/virtual-staging/virtual-staging.ts)
+uses the following flow.
+
+1. `getQuota()` reads `GET /ai/virtual-staging/quota`.
+2. `generateStagedRoom(file, selectedProduct)` requests a private upload URL
+   with `POST /ai/virtual-staging/upload-url` and uploads the photo to the signed
+   URL with `PUT`.
+3. The service posts the private object key and selected product ID to
+   `POST /ai/virtual-staging`.
+4. The response supplies the scene and its expiration. The service keeps the
+   current scene and selected market offer in memory while the shopper opens a
+   product and returns. Expiration releases the original image preview.
+
+Quota and generation requests belong to the session that started them.
+Signing out or changing accounts releases the photo preview, clears the result
+and quota, and discards pending responses from the previous session.
+
+## API models
+
+The [current request and response types](../../src/app/core/models/ai/virtual-staging.models.ts)
+define the payload. A generation request looks like this.
+
+```json
+{
+  "gcsStorageKey": "virtual-staging/uploads/39833e54-1918-48f2-bbe8-ed3016779a04/c0c31ab6-5562-4aca-b284-c1906f4d7ff6.webp",
+  "productId": "4b6ac6af-9ba0-4a86-8fab-1543160c6e1d",
+  "preferredStyle": "modern"
+}
 ```
 
-## Dependencies
-
-- `UploadFileService`: File uploads to Google Cloud Storage
-- `ProductCard`: Shared component for displaying products
-- `LoggerService`: Error and event logging
+Use the key returned by the private upload. The response includes `analysis`,
+`selectedProduct`, `stagedImageUrl`, `stagedImageExpiresAt`, `quota`, and
+`metadata`. The UI uses the catalog's selected offer for the result card and
+the response's `quota.limit` and `quota.remaining` for usage.

@@ -42,7 +42,9 @@
 
   @if (submissionError()) {
     <div class="mb-6 rounded-panel border border-error/20 bg-error/5 p-4" role="alert">
-      <p class="font-body font-medium text-error type-body">{{ submissionError() | uiText }}</p>
+      <p class="font-body font-medium text-error type-body">
+        {{ submissionError() | translate }} {{ 'seller.productDraftRetained' | translate }}
+      </p>
       <p class="mt-1 font-body text-ink type-body">
         {{ 'seller.fixTheIssueAndSaveAgainWhenYouAre' | translate }}
       </p>
@@ -87,7 +89,7 @@
               (click)="navigateToSection(item.section)"
               class="text-left font-body text-error underline underline-offset-2 hover:no-underline type-control"
             >
-              {{ item.label | uiText }}: {{ item.message | uiText }}
+              {{ item.label | translate }}: {{ item.message }}
             </button>
           </li>
         }
@@ -278,7 +280,7 @@
                 role="alert"
               >
                 <span class="material-symbols-outlined icon-xs">error</span>
-                <span>{{ keywordsError() | uiText }}</span>
+                <span>{{ keywordsError() | translate }}</span>
               </p>
             }
           </div>
@@ -341,7 +343,7 @@
                     role="alert"
                   >
                     <span class="material-symbols-outlined icon-xs">error</span>
-                    <span>{{ imagesError() | uiText }}</span>
+                    <span>{{ imagesError() | translate }}</span>
                   </p>
                 }
               </div>

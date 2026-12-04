@@ -9,6 +9,7 @@
   "errors.couldNotShareTheLink": "Could not share the link.",
   "errors.couldNotUpdateTheProduct": "Could not update the product.",
   "errors.invalidCredentials": "Invalid credentials.",
+  "errors.productNotFound": "Product not found.",
   "errors.reviewTheInformationYouEntered": "Review the information you entered.",
   "errors.reviewTheInformationYouEnteredAndTryAgain": "Review the information you entered and try again.",
   "errors.searchFailedTryAgain": "Search failed. Try again.",

@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import type { VendorProfile } from '@core/models/user/vendor-profile';
+import type { TranslationKey } from '@core/services/i18n/i18n';
 import type { AuthResponse, User } from '../models/auth.models';
 import { AuthStorageService } from './storage';
 
@@ -19,7 +20,7 @@ export class AuthStateService {
     private readonly sessionUser = signal<{ token: string; user: User } | null>(null);
     private readonly sessionChange = new Subject<void>();
     private readonly _loading = signal<boolean>(false);
-    private readonly _error = signal<string | null>(null);
+    private readonly _error = signal<TranslationKey | null>(null);
     private readonly _sessionStatus = signal<SessionStatus>('anonymous');
     private sessionVersion = 0;
 
@@ -120,7 +121,7 @@ export class AuthStateService {
     /**
      * Sets an error message.
      */
-    setError(error: string | null): void {
+    setError(error: TranslationKey | null): void {
         this._error.set(error);
     }
 

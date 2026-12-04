@@ -1,6 +1,6 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlSerializer } from '@angular/router';
 import {
   FormField,
   form,
@@ -11,16 +11,21 @@ import {
 } from '@angular/forms/signals';
 import { AuthService } from '@core/auth/services/auth';
 import type { LoginData } from '@core/auth/models/auth.models';
+import { returnDestination } from '@core/auth/services/return-url';
+import { USER_ROLES } from '@core/models/user/user-role';
+import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 
 @Component({
   selector: 'app-login',
-  imports: [TranslatePipe, UiTextPipe, FormField],
+  imports: [TranslatePipe, FormField],
   templateUrl: './login.html',
 })
 export class Login {
   private readonly authService = inject(AuthService);
+  private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly urlSerializer = inject(UrlSerializer);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly demoCredentials: LoginData = {
@@ -34,18 +39,18 @@ export class Login {
 
   loginForm = form(this.loginModel, (path) => {
 
-    required(path.email, { message: 'El correo electrónico es requerido' });
+    required(path.email, { message: () => this.i18n.t('common.emailIsRequired') });
 
-    email(path.email, { message: 'Ingresa un correo electrónico válido' });
+    email(path.email, { message: () => this.i18n.t('common.enterAValidEmailAddress') });
 
-    required(path.password, { message: 'La contraseña es requerida' });
-    minLength(path.password, 6, { message: 'La contraseña debe tener al menos 6 caracteres' });
+    required(path.password, { message: () => this.i18n.t('common.passwordIsRequired') });
+    minLength(path.password, 6, { message: () => this.i18n.t('common.passwordMustHaveAtLeast6Characters') });
   });
 
   showPassword = signal(false);
 
   readonly isLoading = this.authService.isLoading;
-  readonly error = signal<string | null>(null);
+  readonly error = signal<TranslationKey | null>(null);
 
   togglePasswordVisibility(): void {
     this.showPassword.update((v) => !v);
@@ -68,17 +73,16 @@ export class Login {
       if (this.destroyRef.destroyed) return;
 
       if (result.success) {
-        await this.router.navigateByUrl(this.getSafeReturnUrl());
+        const destination = returnDestination(
+          this.route.snapshot.queryParamMap.get('returnUrl'),
+          this.urlSerializer,
+          this.authService.currentUser()?.role === USER_ROLES.VENDOR,
+        );
+        await this.router.navigateByUrl(destination ?? this.authService.getPostAuthRoute());
       } else {
         this.error.set(result.message);
       }
     });
   }
 
-  private getSafeReturnUrl(): string {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    return returnUrl?.startsWith('/') && !returnUrl.startsWith('//')
-      ? returnUrl
-      : this.authService.getPostAuthRoute();
-  }
 }

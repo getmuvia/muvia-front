@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import { I18nService } from '@core/services/i18n/i18n';
 import type { AuthResponse, LoginData } from '../models/auth.models';
 import { AuthService } from './auth';
 import { AuthStateService } from './auth-state';
@@ -75,7 +74,7 @@ describe('Auth session persistence', () => {
     http.expectOne({ method: 'POST', url: API_ENDPOINTS.AUTH.LOGIN }).flush(response);
     await expect(failed).resolves.toEqual({
       success: false,
-      message: TestBed.inject(I18nService).t('auth.sessionStorageUnavailable'),
+      message: 'auth.sessionStorageUnavailable',
     });
     expect(auth.sessionStatus()).toBe('anonymous');
     expect(auth.currentUser()).toBeNull();

@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { MarketService } from '@core/services/market/market';
 import {
   QUOTATION_STATUS_LABELS,
@@ -21,7 +21,7 @@ import { Pagination } from '@shared/components/pagination/pagination';
 
 @Component({
   selector: 'app-quotation-list',
-  imports: [RouterLink, TranslatePipe, UiTextPipe, Pagination],
+  imports: [RouterLink, TranslatePipe, Pagination],
   providers: [QuotationStore],
   templateUrl: './quotation-list.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

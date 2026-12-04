@@ -95,8 +95,7 @@ describe('application HTTP interceptors', () => {
     expect(storage.getUser()).toBeNull();
     expect(toastWarning).toHaveBeenCalledOnce();
     expect(toastWarning).toHaveBeenCalledWith(
-      'Tu sesión ha expirado. Inicia sesión nuevamente.',
-      6000,
+      'errors.yourSessionHasExpiredSignInAgain',
     );
     expect(navigate).toHaveBeenCalledOnce();
     expect(navigate).toHaveBeenCalledWith(['/auth/login'], {

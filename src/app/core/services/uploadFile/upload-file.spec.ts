@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
 
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { HTTP_ERROR_FEEDBACK } from '@core/models/errors/http-error-feedback';
@@ -24,7 +25,7 @@ describe('UploadFileService', () => {
   });
 
   it('deletes a draft upload without triggering global feedback', () => {
-    const key = 'products/seller-id/chair.glb';
+    const key = 'products/4b6ac6af-9ba0-4a86-8fab-1543160c6e1d/c0c31ab6-5562-4aca-b284-c1906f4d7ff6.glb';
 
     service.deleteFile(key).subscribe();
 
@@ -34,6 +35,13 @@ describe('UploadFileService', () => {
     expect(request.request.method).toBe('DELETE');
     expect(request.request.context.get(HTTP_ERROR_FEEDBACK)).toBe('none');
     request.flush(null);
+  });
+
+  it('rejects an invalid draft key without making a delete request', async () => {
+    const result = firstValueFrom(service.deleteFile('products/incomplete-id/chair.glb'));
+
+    await expect(result).rejects.toMatchObject({ status: 404 });
+    httpTesting.expectNone(request => request.method === 'DELETE');
   });
 
   it('posts a size-limited form and finalizes the stored object', () => {

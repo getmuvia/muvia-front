@@ -1,60 +1,60 @@
-# API Reference: Hybrid Search
+# Hybrid search API
 
-## Endpoint
 `POST /ai/hybrid`
 
-### Request Body
-```typescript
-interface HybridSearchRequest {
-    query: string; // The search term
-    limit: number; // Max results (Modal: 10, List: 20)
-    marketCode: string;
-    locale: string;
+The [frontend contract](../../src/app/core/models/search/hybrid-search.model.ts)
+defines the request, interpretation, and product result.
+[`HybridSearchService`](../../src/app/core/services/search/hybrid-search.ts)
+supplies the market and locale.
+
+## Request
+
+This example searches the Bolivian catalog for new desks with a maximum depth
+of 60 cm.
+
+```json
+{
+  "query": "escritorio de madera",
+  "limit": 20,
+  "condition": "NEW",
+  "marketCode": "BO",
+  "locale": "es-BO",
+  "categoryCode": "DESK",
+  "dimension": "depth",
+  "maxDimensionCm": 60
 }
 ```
 
-### Response Body
-```typescript
-interface HybridSearchResponse {
-    query: string;
-    interpretation: HybridSearchInterpretation;
-    results: HybridSearchResult[];
-    count: number;
-    relatedResults: HybridSearchResult[];
-}
+The `query` is required. The header requests 10 preview results. The catalog
+can supply `condition`, `categoryCode`, and the pair `dimension` and
+`maxDimensionCm`. Allowed dimensions are `width`, `height`, and `depth`.
 
-interface HybridSearchInterpretation {
-    summary: string;
-    source: 'ai' | 'deterministic';
-    category?: {
-        code: string;
-        label: string;
-    };
-    material?: {
-        code: string;
-        label: string;
-    };
-    measurement?: {
-        dimension: 'width' | 'height' | 'depth';
-        maxDimensionCm: number;
-    };
-}
+## Response
 
-interface HybridSearchResult {
-    id: string;
-    title: string;
-    description: string;
-    price: number;
-    imageUrl: string;
-    score: number;      // Relevance probability (0-1)
-    matchType: string;  // 'semantic', 'lexical', 'hybrid'
+`HybridSearchResponse` contains `query`, `interpretation`, `results`, and
+`count`. The API may also return `relatedResults` for broader suggestions.
+Each result pairs `price` with `currencyCode` and carries its category, image,
+availability, relevance score, and match type.
+
+The interpretation contains a summary and a source. It may also include a
+category, material, price limits, and an array of `measurements`. Each
+measurement has a dimension and an optional inclusive or exclusive minimum
+and maximum, expressed in centimeters.
+
+```json
+{
+  "summary": "Escritorios de madera con hasta 60 cm de profundidad",
+  "source": "ai",
+  "category": { "code": "DESK", "label": "Escritorios" },
+  "material": { "label": "Madera" },
+  "measurements": [
+    {
+      "dimension": "depth",
+      "maximum": { "valueCm": 60, "inclusive": true }
+    }
+  ]
 }
 ```
 
-`results` contains direct matches ordered by product type, requested material
-and hybrid relevance. `relatedResults` contains fallback suggestions and is
-rendered separately at the end of `/products`.
-
-`interpretation` is the validated buyer-facing intent applied by the backend.
-The UI displays `summary` but does not expose the technical `source` value or
-present the structured fields as traditional filters.
+The interpretation component formats the structured fields in the selected
+interface language and uses the summary when there are no fields to display.

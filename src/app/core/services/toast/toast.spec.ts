@@ -16,26 +16,26 @@ describe('ToastService', () => {
     });
 
     it('deduplicates an identical active notification', () => {
-        service.error('No pudimos cargar los productos.', 0);
-        service.error('No pudimos cargar los productos.', 0);
+        service.error('errors.weCouldNotLoadTheProducts', 0);
+        service.error('errors.weCouldNotLoadTheProducts', 0);
 
         expect(service.toasts()).toHaveLength(1);
     });
 
     it('assigns stable unique identifiers without relying on timestamps', () => {
-        service.success('Primer mensaje', 0);
-        service.success('Segundo mensaje', 0);
+        service.success('catalog.productShared', 0);
+        service.success('catalog.productLinkCopied', 0);
 
         const [firstToast, secondToast] = service.toasts();
         expect(firstToast.id).not.toBe(secondToast.id);
     });
 
     it('allows the same notification after the active one is dismissed', () => {
-        service.warning('Revisa la información.', 0);
+        service.warning('errors.reviewTheInformationYouEntered', 0);
         const [toast] = service.toasts();
 
         service.remove(toast.id);
-        service.warning('Revisa la información.', 0);
+        service.warning('errors.reviewTheInformationYouEntered', 0);
 
         expect(service.toasts()).toHaveLength(1);
         expect(service.toasts()[0].id).not.toBe(toast.id);

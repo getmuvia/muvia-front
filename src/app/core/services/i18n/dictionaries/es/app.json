@@ -1,4 +1,21 @@
 {
   "app.description": "Muvia reúne mobiliario, decoración e inspiración para crear espacios que se sienten tuyos.",
-  "app.title": "Muvia | Espacios que se sienten tuyos"
+  "app.title": "Muvia | Espacios que se sienten tuyos",
+  "app.metadata.pageTitle": "{title} · Muvia",
+  "app.metadata.catalog": "Explora muebles y decoración en el catálogo de Muvia.",
+  "app.metadata.product": "Ficha del producto",
+  "app.metadata.productDescription": "Consulta la información y las medidas de este producto en Muvia.",
+  "app.metadata.store": "Tienda",
+  "app.metadata.storeDescription": "Conoce el comercio y explora sus productos en Muvia.",
+  "app.metadata.quotations": "Cotizaciones",
+  "app.metadata.quotation": "Detalle de cotización",
+  "app.metadata.quotationsDescription": "Consulta tus solicitudes de cotización y las respuestas de los comercios.",
+  "app.metadata.sellerQuotations": "Consulta y responde las solicitudes de cotización de tus compradores.",
+  "app.metadata.sellerProfile": "Mi tienda",
+  "app.metadata.sellerProfileDescription": "Administra el perfil y los productos de tu tienda en Muvia.",
+  "app.metadata.publishProduct": "Publicar producto",
+  "app.metadata.editProduct": "Editar producto",
+  "app.metadata.sellerProductDescription": "Gestiona los datos, las imágenes y la disponibilidad de tu producto.",
+  "app.metadata.signIn": "Iniciar sesión",
+  "app.metadata.signInDescription": "Inicia sesión para acceder a tu cuenta de Muvia."
 }

@@ -74,7 +74,7 @@
 
         @if (categoryError(); as error) {
           <div role="alert" class="mt-3 flex flex-wrap items-center gap-3">
-            <p class="text-error type-body">{{ error | uiText }}</p>
+            <p class="text-error type-body">{{ error | translate }}</p>
             <button
               type="button"
               (click)="retryCategories()"
@@ -102,9 +102,9 @@
                 [class.border-line]="selectedDimension() !== dimension.value"
                 [class.bg-canvas]="selectedDimension() !== dimension.value"
               >
-                <span class="block text-sm font-bold">{{ dimension.label | uiText }}</span>
+                <span class="block text-sm font-bold">{{ dimension.labelKey | translate }}</span>
                 <span class="mt-1 block text-sm leading-5 opacity-70">{{
-                  dimension.description | uiText
+                  dimension.descriptionKey | translate
                 }}</span>
               </button>
             }

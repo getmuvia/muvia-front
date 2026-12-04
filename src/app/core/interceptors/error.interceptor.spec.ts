@@ -33,7 +33,7 @@ describe('errorInterceptor', () => {
         httpTesting.verify();
     });
 
-    it('shows the normalized Spanish message for global errors', () => {
+    it('publishes the normalized translation key for global errors', () => {
         const url = '/api/products';
 
         http.get(url).subscribe({ error: () => undefined });
@@ -43,7 +43,7 @@ describe('errorInterceptor', () => {
         );
 
         expect(toastError).toHaveBeenCalledWith(
-            'El servicio no está disponible en este momento. Inténtalo nuevamente.',
+            'errors.theServiceIsCurrentlyUnavailableTryAgain',
         );
     });
 

@@ -105,8 +105,8 @@ describe('ImageGalleryUpload', () => {
     selectFiles(fifth, image('six.jpg'));
 
     expect(selected).toHaveBeenCalledExactlyOnceWith([fifth]);
-    expect(component.fileErrors()[0]).toContain('six.jpg');
-    expect(component.fileErrors()[0]).toContain('máximo es de 5');
+    expect(fixture.nativeElement.textContent).toContain('six.jpg');
+    expect(fixture.nativeElement.textContent).toContain('máximo es de 5');
   });
 
   it('identifies a rejected image and explains the supported formats', () => {
@@ -117,8 +117,7 @@ describe('ImageGalleryUpload', () => {
     selectFiles(file);
 
     expect(selected).not.toHaveBeenCalled();
-    expect(component.fileErrors()[0]).toContain('catalogo.pdf');
-    expect(component.fileErrors()[0]).toContain('JPG, PNG o WEBP');
+    expect(fixture.nativeElement.textContent).toContain('JPG, PNG o WEBP');
     expect(fixture.nativeElement.textContent).toContain('catalogo.pdf');
   });
 
@@ -133,8 +132,8 @@ describe('ImageGalleryUpload', () => {
     selectFiles(file);
 
     expect(component.assets()).toEqual([existing]);
-    expect(component.fileErrors()[0]).toContain('sala-grande.png');
-    expect(component.fileErrors()[0]).toContain('5 MB');
+    expect(fixture.nativeElement.textContent).toContain('sala-grande.png');
+    expect(fixture.nativeElement.textContent).toContain('5 MB');
     expect(selected).not.toHaveBeenCalled();
   });
 

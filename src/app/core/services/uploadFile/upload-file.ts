@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { map, Observable, switchMap } from 'rxjs';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { draftFilePathSegment, invalidResourcePath } from '@core/constants/resource-path';
 import {
   createHttpErrorFeedbackContext,
   HttpErrorFeedback,
@@ -82,8 +83,10 @@ export class UploadFileService {
     key: string,
     errorFeedback: HttpErrorFeedback = 'none',
   ): Observable<void> {
+    const segment = draftFilePathSegment(key);
+    if (!segment) return invalidResourcePath();
     return this.http.delete<void>(
-      `${API_ENDPOINTS.FILES.BASE}/${encodeURIComponent(key)}`,
+      `${API_ENDPOINTS.FILES.BASE}/${segment}`,
       { context: this.createErrorContext(errorFeedback) },
     );
   }

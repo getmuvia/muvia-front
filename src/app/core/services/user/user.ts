@@ -5,14 +5,16 @@ import { defer, finalize, Observable, Subscription, tap } from 'rxjs';
 import { AuthStateService } from '@core/auth/services/auth-state';
 import { RETRY_AS_GUEST } from '@core/auth/models/auth-http-context';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import {
+import { invalidResourcePath, uuidPathSegment } from '@core/constants/resource-path';
+import type {
   VendorResponse,
   UpdateVendorProfilePayload,
-} from '../../models/user/vendor-profile';
-import type { User } from '../../auth/models/auth.models';
+} from '@core/models/user/vendor-profile';
+import type { User } from '@core/auth/models/auth.models';
 import { LoggerService } from '../logger/logger';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
 import { getErrorMessage } from '@core/models/errors/api-error.model';
+import type { TranslationKey } from '@core/services/i18n/i18n';
 
 @Injectable({
   providedIn: 'root',
@@ -26,7 +28,7 @@ export class UserService {
   readonly vendorProfile = computed(() => this.authState.currentUser()?.vendorProfile ?? null);
   private readonly _isVendorProfileLoading = signal(false);
   readonly isVendorProfileLoading = this._isVendorProfileLoading.asReadonly();
-  private readonly _vendorProfileError = signal<string | null>(null);
+  private readonly _vendorProfileError = signal<TranslationKey | null>(null);
   readonly vendorProfileError = this._vendorProfileError.asReadonly();
 
   constructor() {
@@ -54,8 +56,10 @@ export class UserService {
   }
 
   getPublicVendorProfile(userId: string): Observable<VendorResponse> {
+    const segment = uuidPathSegment(userId);
+    if (!segment) return invalidResourcePath();
     return this.http
-      .get<VendorResponse>(`${API_ENDPOINTS.USERS.VENDOR}/${userId}`, {
+      .get<VendorResponse>(`${API_ENDPOINTS.USERS.VENDOR}/${segment}`, {
         context: createHttpErrorFeedbackContext('none').set(RETRY_AS_GUEST, true),
       });
   }
@@ -87,7 +91,7 @@ export class UserService {
 
           this.logger.error('Background profile refresh failed', error, 'UserService');
           this._vendorProfileError.set(
-            getErrorMessage(error, 'No pudimos cargar la información de tu negocio.'),
+            getErrorMessage(error, 'errors.weCouldNotLoadYourBusinessInformation'),
           );
         },
       });

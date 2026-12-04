@@ -316,7 +316,7 @@ describe('ProductCreate', () => {
     isStoreError.set(true);
     productError.set({
       kind: 'network',
-      message: 'No pudimos conectarnos al servidor.',
+      message: 'errors.weCouldNotConnectToTheServerCheckYour',
       status: 0,
       code: null,
       retryable: true,
@@ -347,7 +347,7 @@ describe('ProductCreate', () => {
     isStoreError.set(true);
     productError.set({
       kind: 'not-found',
-      message: 'Producto no encontrado.',
+      message: 'errors.productNotFound',
       status: 404,
       code: null,
       retryable: false,
@@ -392,7 +392,8 @@ describe('ProductCreate', () => {
     expect(component.imageAssets()[0]?.url).toBe(localUrl);
     expect(revokeObjectURL).not.toHaveBeenCalled();
     expect(draftFiles.pendingCount()).toBe(1);
-    expect(component.submissionError()).toContain('Tus datos siguen guardados en el formulario.');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Tus datos siguen guardados en el formulario.');
     expect(component.isSubmitting()).toBe(false);
   });
 
@@ -416,6 +417,25 @@ describe('ProductCreate', () => {
     await submission;
 
     expect(uploadFile).toHaveBeenCalledWith(optimized, 'product_image', 'local');
+  });
+
+  it('translates a failed upload with the original file name and preserves the draft', async () => {
+    const file = image('Silla {count} [1].webp');
+    uploadFile.mockReturnValueOnce(throwError(() => new Error('upload failed')));
+    component.onImageFilesSelected([file]);
+    await component.onFormSubmit(validForm);
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const alert = page.querySelector('app-product-form [role="alert"]');
+    expect(alert?.textContent).toContain(`No pudimos subir “${file.name}”.`);
+    expect(alert?.textContent).toContain('Tus datos siguen guardados en el formulario.');
+
+    TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+    expect(alert?.textContent).toContain(`We could not upload “${file.name}”.`);
+    expect(alert?.textContent).toContain('Your information is still saved in the form.');
+    expect(draftFiles.pendingCount()).toBe(1);
   });
 
   it('captures form data and keywords before asynchronous file preparation', async () => {
@@ -677,7 +697,7 @@ describe('ProductCreate', () => {
 
     await component.onFormSubmit(validForm);
 
-    expect(component.submissionError()).toContain('Alcanzaste el límite de productos permitidos.');
+    expect(component.submissionError()).toBe('errors.youHaveReachedTheProductLimit');
     expect(component.submissionError()).not.toContain('Internal limit details');
   });
 });

@@ -40,7 +40,7 @@ export class SearchInterpretation {
       intent.category
         ? this.i18n.label(`search.category.${intent.category.code}`, intent.category.label)
         : '',
-      intent.material ? this.i18n.text(intent.material.label) : '',
+      intent.material ? this.i18n.searchMaterialName(intent.material) : '',
       intent.price ? this.priceLabel(intent.price) : '',
       ...(intent.measurements ?? []).map((measurement) => this.measurementLabel(measurement)),
     ].filter(Boolean);

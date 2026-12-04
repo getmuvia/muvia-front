@@ -13,6 +13,9 @@ describe('Scoped product requests', () => {
   let inventory: InstanceType<typeof SellerInventoryStore>;
   let detail: InstanceType<typeof ProductDetailStore>;
 
+  const currentId = 'c0c31ab6-5562-4aca-b284-c1906f4d7ff6';
+  const slowId = '901aacb7-965b-4297-8393-d9b88202baeb';
+  const missingId = '26071219-7d5d-4efe-a53c-96c8897fc8ac';
   const inventoryUrl = API_ENDPOINTS.PRODUCTS.MY_PRODUCTS;
   const detailUrl = (id: string) => `${API_ENDPOINTS.PRODUCTS.BASE}/${id}`;
 
@@ -33,7 +36,7 @@ describe('Scoped product requests', () => {
   afterEach(() => http.verify());
 
   it('keeps inventory failures and retries independent of a successful detail request', () => {
-    const item = productFixture();
+    const item = productFixture({ id: currentId });
     inventory.loadUserProducts();
     detail.loadProduct(item.id);
     expect(inventory.isLoading()).toBe(true);
@@ -59,18 +62,18 @@ describe('Scoped product requests', () => {
   });
 
   it('clears the old product and cancels a superseded detail request', () => {
-    const oldItem = productFixture({ id: 'previous-product' });
+    const oldItem = productFixture({ id: currentId });
     detail.loadProduct(oldItem.id);
     http.expectOne(detailUrl(oldItem.id)).flush(oldItem);
     expect(detail.product()).toEqual(oldItem);
 
-    detail.loadProduct('slow-product');
-    const slowRequest = http.expectOne(detailUrl('slow-product'));
+    detail.loadProduct(slowId);
+    const slowRequest = http.expectOne(detailUrl(slowId));
     expect(detail.product()).toBeNull();
-    detail.loadProduct('missing-product');
+    detail.loadProduct(missingId);
     expect(slowRequest.cancelled).toBe(true);
 
-    const missing = http.expectOne(detailUrl('missing-product'));
+    const missing = http.expectOne(detailUrl(missingId));
     expect(missing.request.context.get(HTTP_ERROR_FEEDBACK)).toBe('local');
     expect(missing.request.context.get(HTTP_ERROR_TELEMETRY).expectedStatuses).toEqual([404]);
     missing.flush(
@@ -79,7 +82,7 @@ describe('Scoped product requests', () => {
     );
     expect(detail.error()).toMatchObject({
       kind: 'not-found',
-      message: 'Producto no encontrado.',
+      message: 'errors.productNotFound',
       code: 'PRODUCT_NOT_FOUND',
       retryable: false,
       correlationId: 'not-found-request',
@@ -88,8 +91,16 @@ describe('Scoped product requests', () => {
     expect(inventory.requestStatus()).toBe('idle');
   });
 
+  it('rejects a malformed product link locally with the usual not-found state', () => {
+    detail.loadProduct('incomplete-id');
+
+    http.expectNone(request => request.url.startsWith(API_ENDPOINTS.PRODUCTS.BASE));
+    expect(detail.error()).toMatchObject({ kind: 'not-found', message: 'errors.productNotFound', retryable: false });
+    expect(detail.product()).toBeNull();
+  });
+
   it('can reload the same product after a connection failure', () => {
-    const item = productFixture();
+    const item = productFixture({ id: currentId });
     detail.loadProduct(item.id);
     http.expectOne(detailUrl(item.id)).error(new ProgressEvent('error'));
     expect(detail.error()).toMatchObject({ kind: 'network', retryable: true });
@@ -103,8 +114,8 @@ describe('Scoped product requests', () => {
   });
 
   it('resets to idle and cancels the pending product when the editor clears its ID', () => {
-    detail.loadProduct('editing-product');
-    const pending = http.expectOne(detailUrl('editing-product'));
+    detail.loadProduct(currentId);
+    const pending = http.expectOne(detailUrl(currentId));
 
     detail.loadProduct(null);
     expect(pending.cancelled).toBe(true);
@@ -120,9 +131,9 @@ describe('Scoped product requests', () => {
     );
 
     routeInjector.get(SellerInventoryStore).loadUserProducts();
-    routeInjector.get(ProductDetailStore).loadProduct('editing-product');
+    routeInjector.get(ProductDetailStore).loadProduct(currentId);
     const inventoryRequest = http.expectOne(inventoryUrl);
-    const detailRequest = http.expectOne(detailUrl('editing-product'));
+    const detailRequest = http.expectOne(detailUrl(currentId));
 
     routeInjector.destroy();
     expect(inventoryRequest.cancelled).toBe(true);

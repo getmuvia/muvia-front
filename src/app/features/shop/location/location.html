@@ -14,7 +14,7 @@
 
     @for (group of marketGroups(); track group.regionCode) {
       <div class="mt-12">
-        <h2 class="text-ink type-section-title">{{ group.name | uiText }}</h2>
+        <h2 class="text-ink type-section-title">{{ group.name }}</h2>
         <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           @for (market of group.markets; track market.code) {
             <button

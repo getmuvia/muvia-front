@@ -5,6 +5,6 @@
   "files.modelSize": "We did not add “{file}”: it exceeds the 50 MB limit. Optimize the model and try again.",
   "files.modelType": "We did not add “{file}”: use a GLB or GLTF file.",
   "files.profileImageType": "We did not add “{file}”: use a PNG, JPG or WEBP file.",
-  "files.uploadFailed": "We could not upload “{file}”. Check your connection and try again; your information is still saved in the form.",
+  "files.uploadFailed": "We could not upload “{file}”. Check your connection and try again.",
   "files.usdzType": "We did not add “{file}”: use a USDZ file."
 }

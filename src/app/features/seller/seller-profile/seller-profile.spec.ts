@@ -11,6 +11,7 @@ import type { VendorProfile } from '@core/models/user/vendor-profile';
 import { AuthService } from '@core/auth/services/auth';
 import { SellerInventoryStore } from '@core/services/product/seller-inventory.store';
 import { UserService } from '@core/services/user/user';
+import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
 import { ImageOptimizerService } from '@core/services/image-optimizer/image-optimizer.service';
 import { UploadFileService } from '@core/services/uploadFile/upload-file';
@@ -28,7 +29,7 @@ describe('SellerProfile', () => {
   let updateProfile: ReturnType<typeof vi.fn>;
   let vendorProfileState: WritableSignal<VendorProfile | null>;
   let profileLoadingState: WritableSignal<boolean>;
-  let profileErrorState: WritableSignal<string | null>;
+  let profileErrorState: WritableSignal<TranslationKey | null>;
   let uploadFile: ReturnType<typeof vi.fn>;
   let deleteFile: ReturnType<typeof vi.fn>;
 
@@ -39,7 +40,7 @@ describe('SellerProfile', () => {
     updateProfile = vi.fn().mockReturnValue(of({}));
     vendorProfileState = signal<VendorProfile | null>(null);
     profileLoadingState = signal(true);
-    profileErrorState = signal<string | null>(null);
+    profileErrorState = signal<TranslationKey | null>(null);
     uploadFile = vi.fn().mockReturnValue(of({
       key: 'users/seller-id/logo.webp',
       url: 'https://storage.example/logo.webp',
@@ -140,6 +141,35 @@ describe('SellerProfile', () => {
     ).toBeTruthy();
   });
 
+  it('localizes the cover and its preview while the editor is open', async () => {
+    vendorProfileState.set({ ...vendorProfileFixture(), coverImage: 'https://storage.example/cover.webp' });
+    profileLoadingState.set(false);
+    component.openEditModal('cover');
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const cover = page.querySelector('app-store-cover-banner img');
+    const input = page.querySelector('app-image-editor-modal input[type="file"]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['preview'], 'cover.png', { type: 'image/png' })] });
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page.querySelector('app-image-editor-modal img')).not.toBeNull();
+    });
+    const preview = page.querySelector('app-image-editor-modal img');
+
+    expect(cover?.getAttribute('alt')).toBe('Imagen de portada');
+    expect(preview?.getAttribute('alt')).toBe('Vista previa');
+    try {
+      TestBed.inject(I18nService).selectLanguage('en');
+      fixture.detectChanges();
+      expect(cover?.getAttribute('alt')).toBe('Cover image');
+      expect(preview?.getAttribute('alt')).toBe('Preview');
+    } finally {
+      localStorage.removeItem('muvia.language');
+    }
+  });
+
   it('shows the store and connects its editing controls in the seller panel', () => {
     vendorProfileState.set(vendorProfileFixture());
     profileLoadingState.set(false);
@@ -205,7 +235,7 @@ describe('SellerProfile', () => {
 
   it('should expose a recoverable profile error after the initial request fails', () => {
     profileLoadingState.set(false);
-    profileErrorState.set('No pudimos cargar la información de tu negocio.');
+    profileErrorState.set('errors.weCouldNotLoadYourBusinessInformation');
     fixture.detectChanges();
     loadVendorProfile.mockClear();
 
@@ -316,7 +346,7 @@ describe('SellerProfile', () => {
     expect(uploadFile).toHaveBeenCalledWith(file, 'profile_image', 'local');
     expect(deleteFile).toHaveBeenCalledWith('users/seller-id/logo.webp');
     expect(component.isModalOpen()).toBe(true);
-    expect(component.imageSaveError()).toContain('No pudimos guardar la imagen');
+    expect(component.imageSaveError()).toBe('errors.weCouldNotSaveTheImageTryAgain');
     expect(component.isSaving()).toBe(false);
   });
 
@@ -346,7 +376,7 @@ describe('SellerProfile', () => {
 
     await component.onSaveImage(new File(['image'], 'logo.webp', { type: 'image/webp' }));
 
-    expect(component.imageSaveError()).toBe('No pudimos procesar la imagen. Inténtalo nuevamente.');
+    expect(component.imageSaveError()).toBe('errors.weCouldNotProcessTheImageTryAgain');
     expect(component.isModalOpen()).toBe(true);
     expect(deleteFile).toHaveBeenCalledWith('users/seller-id/logo.webp');
     expect(component.isSaving()).toBe(false);
@@ -358,9 +388,7 @@ describe('SellerProfile', () => {
 
     await component.onSaveImage(new File(['image'], 'cover.jpg', { type: 'image/jpeg' }));
 
-    expect(component.imageSaveError()).toBe(
-      'No pudimos conectarnos al servidor. Verifica tu conexión e inténtalo nuevamente.',
-    );
+    expect(component.imageSaveError()).toBe('errors.weCouldNotConnectToTheServerCheckYour');
     expect(component.isModalOpen()).toBe(true);
     expect(updateProfile).not.toHaveBeenCalled();
     expect(deleteFile).not.toHaveBeenCalled();

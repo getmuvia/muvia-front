@@ -8,6 +8,7 @@ import { BehaviorSubject, map } from 'rxjs';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { HTTP_ERROR_FEEDBACK } from '@core/models/errors/http-error-feedback';
 import { ProductSummary } from '@core/models/product/product-summary';
+import { I18nService } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
 import { ProductCatalog } from './product-catalog';
 import { parseProductListFilters } from './product-list-filters';
@@ -65,6 +66,29 @@ describe('ProductCatalog request coordination', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('reorders visible category labels when only the language changes', () => {
+    flushPage(initialRequest, 1, []);
+    catalog.retryCategories();
+    categoryRequest().flush([
+      { ...categories[0], code: 'TABLE', name: 'Mesas' },
+      { ...categories[0], code: 'WARDROBE', name: 'Armarios' },
+    ]);
+    const i18n = TestBed.inject(I18nService);
+    expect(catalog.categories().map(category => i18n.categoryName(category))).toEqual(['Armarios y roperos', 'Mesas']);
+
+    try {
+      i18n.selectLanguage('en');
+      locale.set('en-BO');
+      TestBed.tick();
+
+      expect(catalog.categories().map(category => i18n.categoryName(category))).toEqual(['Tables', 'Wardrobes']);
+      expect(selectedMarket().code).toBe('BO');
+      http.expectNone(() => true);
+    } finally {
+      localStorage.removeItem('muvia.language');
+    }
+  });
 
   it('cancels a normal request when switching to smart search', () => {
     params.next(convertToParamMap({ search: 'escritorio de madera' }));
@@ -269,7 +293,7 @@ describe('ProductCatalog request coordination', () => {
     request.flush({ message: 'Internal embedding error' }, { status: 500, statusText: 'Server Error' },
     );
     expect(catalog.displayLoading()).toBe(false);
-    expect(catalog.displayError()).toBe('No pudimos completar la búsqueda. Inténtalo de nuevo.');
+    expect(catalog.displayError()).toBe('errors.weCouldNotCompleteTheSearchTryAgain');
     catalog.retryProducts();
     const retry = hybridRequest();
     expect(retry.request.body.query).toBe('escritorio');

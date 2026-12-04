@@ -1,4 +1,4 @@
-import { TranslatePipe, UiTextPipe, CategoryNamePipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe, CategoryNamePipe } from '@core/services/i18n/translation-pipes';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,13 +21,13 @@ import {
 import { CategoryService } from '@core/services/category/category';
 import { LoggerService } from '@core/services/logger/logger';
 import { catchError, finalize, of } from 'rxjs';
-import { I18nService } from '@core/services/i18n/i18n';
+import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
 import { isProductCondition } from '@core/models/product/product-condition';
 
 @Component({
   selector: 'app-product-measure',
-  imports: [CategoryNamePipe, TranslatePipe, UiTextPipe],
+  imports: [CategoryNamePipe, TranslatePipe],
   templateUrl: './product-measure.html',
   styleUrl: './product-measure.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,7 +44,7 @@ export class ProductMeasure implements OnInit {
   readonly dimensionOptions = PRODUCT_DIMENSIONS;
   readonly categories = signal<Category[]>([]);
   readonly isLoadingCategories = signal(true);
-  readonly categoryError = signal<string | null>(null);
+  readonly categoryError = signal<TranslationKey | null>(null);
   readonly selectedCategoryCode = signal('');
   readonly selectedDimension = signal<ProductDimension>('width');
   readonly measurementInput = signal('');
@@ -67,8 +67,9 @@ export class ProductMeasure implements OnInit {
   readonly measurementValue = computed(() => parseMaxDimensionCm(this.measurementInput()));
   readonly resultSummary = computed(() => {
     const value = this.measurementValue();
-    return value ? this.i18n.t('catalog.maximumDimension', {
-      dimension: this.i18n.text(this.dimensionDetails()?.label),
+    const dimension = this.dimensionDetails();
+    return value && dimension ? this.i18n.t('catalog.maximumDimension', {
+      dimension: this.i18n.t(dimension.labelKey),
       value: formatDimensionCm(value, this.market.locale()),
     }) : '';
   });
@@ -134,7 +135,7 @@ export class ProductMeasure implements OnInit {
     this.categoryService.getCategories().pipe(
       catchError((error: unknown) => {
         this.logger.error('Measurement categories failed to load', error, 'ProductMeasure');
-        this.categoryError.set('No pudimos cargar las categorías. Inténtalo de nuevo.');
+        this.categoryError.set('errors.weCouldNotLoadTheCategoriesTryAgain');
         return of([] as Category[]);
       }),
       finalize(() => this.isLoadingCategories.set(false)),
@@ -142,7 +143,7 @@ export class ProductMeasure implements OnInit {
     ).subscribe((categories) => {
       this.categories.set(categories);
       if (categories.length === 0 && !this.categoryError()) {
-        this.categoryError.set('No hay categorías disponibles en este momento.');
+        this.categoryError.set('common.thereAreNoCategoriesAvailableAtTheMoment');
       }
       const selectedCategory = categories.find(({ code }) => code === this.sourceCategory);
       this.selectedCategoryCode.set(selectedCategory?.code ?? '');

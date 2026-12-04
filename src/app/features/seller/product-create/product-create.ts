@@ -1,4 +1,4 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, inject, signal, input, afterNextRender, DestroyRef, effect, computed, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -8,7 +8,7 @@ import { ProductService } from '@core/services/product/product';
 import { CategoryService } from '@core/services/category/category';
 import { LoggerService } from '@core/services/logger/logger';
 import { MarketService } from '@core/services/market/market';
-import { I18nService } from '@core/services/i18n/i18n';
+import type { TranslationMessage } from '@core/services/i18n/i18n';
 import { firstValueFrom } from 'rxjs';
 import { Category } from '@core/models/category/category';
 import { Product, ProductAsset } from '@core/models/product/product';
@@ -59,7 +59,7 @@ const PRODUCT_MUTATION_OPTIONS = {
 
 @Component({
     selector: 'app-product-create',
-    imports: [TranslatePipe, UiTextPipe, ProductForm],
+    imports: [TranslatePipe, ProductForm],
     templateUrl: './product-create.html',
     styleUrl: './product-create.css',
     providers: [ProductDetailStore, ProductDraftFiles]
@@ -73,7 +73,6 @@ export class ProductCreate {
     private readonly categoryService = inject(CategoryService);
     private readonly draftFiles = inject(ProductDraftFiles);
     private readonly market = inject(MarketService);
-    private readonly i18n = inject(I18nService);
 
     // Edit mode state
     readonly id = input<string | null>(null);
@@ -88,7 +87,7 @@ export class ProductCreate {
     isLoadingCategories = signal(true);
     hasCategoryLoadError = signal(false);
     isSubmitting = signal(false);
-    submissionError = signal<string | null>(null);
+    submissionError = signal<TranslationMessage | null>(null);
 
     // Asset state
     keywords = signal<string[]>([]);
@@ -106,7 +105,7 @@ export class ProductCreate {
             return null;
         }
 
-        return this.productDetailStore.error()?.message || 'No pudimos cargar el producto.';
+        return this.productDetailStore.error()?.message || 'errors.weCouldNotLoadTheProduct2';
     });
 
     readonly canRetryProductLoad = computed(() =>
@@ -146,7 +145,7 @@ export class ProductCreate {
 
         effect(() => {
             const product = this.productDetailStore.product();
-            if (product && product.id === this.id()) {
+            if (product && product.id.toLowerCase() === this.id()?.toLowerCase()) {
                 this.populateFromProduct(product);
             }
         });
@@ -190,7 +189,7 @@ export class ProductCreate {
             },
             error: (error: unknown) => {
                 if (!this.isCurrentEditor(version)) return;
-                const unavailable = this.i18n.t('seller.publicationMarketUnavailable');
+                const unavailable = 'seller.publicationMarketUnavailable';
                 this.pricingError.set(toAppError(error, {
                     fallbackMessage: unavailable,
                     codeMessages: {
@@ -344,19 +343,19 @@ export class ProductCreate {
         this.submissionError.set(null);
     }
 
-    private getSubmissionErrorMessage(error: unknown): string {
+    private getSubmissionErrorMessage(error: unknown): TranslationMessage {
         if (error instanceof DraftFileUploadError) {
-            return `No pudimos subir “${error.fileName}”. Revisa tu conexión e inténtalo nuevamente; tus datos siguen guardados en el formulario.`;
+            return { key: 'files.uploadFailed', params: { file: error.fileName } };
         }
 
         const appError = toAppError(error, {
-            fallbackMessage: 'No pudimos guardar el producto.',
+            fallbackMessage: 'errors.weCouldNotSaveTheProduct',
             codeMessages: {
-                PRODUCT_LIMIT_REACHED: 'Alcanzaste el límite de productos permitidos.',
-                PRODUCT_CURRENCY_CHANGED: this.i18n.t('seller.priceCurrencyChanged'),
+                PRODUCT_LIMIT_REACHED: 'errors.youHaveReachedTheProductLimit',
+                PRODUCT_CURRENCY_CHANGED: 'seller.priceCurrencyChanged',
             },
         });
-        return `${appError.message} Tus datos siguen guardados en el formulario.`;
+        return appError.message;
     }
 
     private captureSubmission(formValue: ProductFormData, pricing: ProductPricing): ProductSubmission {

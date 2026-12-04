@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
-import { quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
+import { QUOTATION_FIXTURE_ID, quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
 import { QuotationResponse } from './quotation-response';
 
 describe('Seller quotation response', () => {
@@ -49,7 +49,7 @@ describe('Seller quotation response', () => {
     });
     const pending = component.send(new Event('submit'));
     await component.send(new Event('submit'));
-    const req = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1/response`);
+    const req = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/${QUOTATION_FIXTURE_ID}/response`);
     expect(req.request.body).toEqual({
       status: 'QUOTED',
       price: 2850.5,
@@ -79,7 +79,7 @@ describe('Seller quotation response', () => {
       message: 'No fabricamos ese ancho.',
     });
     const pending = component.send(new Event('submit'));
-    const req = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/quotation-1/response`);
+    const req = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/${QUOTATION_FIXTURE_ID}/response`);
     expect(req.request.body).toEqual({ status: 'DECLINED', message: 'No fabricamos ese ancho.' });
     req.flush(quotationFixture({ status: 'DECLINED' }));
     await pending;

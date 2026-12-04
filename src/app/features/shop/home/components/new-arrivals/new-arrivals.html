@@ -22,7 +22,7 @@
         class="mb-6 flex flex-col items-center justify-between gap-3 rounded-control border border-error/20 bg-error/5 p-4 text-center sm:flex-row sm:text-left"
         role="alert"
       >
-        <p class="font-medium text-error type-body">{{ error() | uiText }}</p>
+        <p class="font-medium text-error type-body">{{ error() | translate }}</p>
         <button
           type="button"
           (click)="retry()"

@@ -17,11 +17,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
 import { resolveStorefrontOrigin } from '@core/constants/storefront-origin';
 import type { ProductSummary } from '@core/models/product/product-summary';
-import { CategoryNamePipe, TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import { CategoryNamePipe, TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { ProductDetailStore } from '@core/services/product/product-detail.store';
 import { ProductService } from '@core/services/product/product';
 import { MarketService } from '@core/services/market/market';
 import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
+import { RouteMetadata } from '@core/services/i18n/route-metadata';
 import { quotationDimensions } from '@core/models/quotation/quotation-dimensions';
 import { ImageGallery, ProductOverview, SimilarProducts } from './components';
 import { DimensionStudio } from './components/dimension-studio/dimension-studio';
@@ -39,7 +40,6 @@ const SIMILAR_PRODUCT_LIMIT = 4;
   imports: [
     CategoryNamePipe,
     TranslatePipe,
-    UiTextPipe,
     RouterLink,
     ImageGallery,
     ProductOverview,
@@ -62,6 +62,7 @@ export class ProductDetail {
   private readonly marketCode = computed(() => this.market.selectedMarket().code);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nService);
+  private readonly metadata = inject(RouteMetadata);
   private readonly similarProductRequests = new Subject<SimilarProductRequest | null>();
 
   readonly id = input.required<string>();
@@ -121,8 +122,10 @@ export class ProductDetail {
   }
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.metadata.setProduct(null));
     this.observeSimilarProducts();
     effect(() => this.loadProduct(this.id()));
+    effect(() => this.metadata.setProduct(this.product()));
     effect(() => {
       const product = this.product();
       this.loadSimilarProducts(product?.categoryId ?? '', product?.id ?? '', this.marketCode());

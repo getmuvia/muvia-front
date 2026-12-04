@@ -1,4 +1,21 @@
 {
   "app.description": "Muvia brings together furniture, decor and inspiration to create spaces that feel like yours.",
-  "app.title": "Muvia | Spaces that feel like yours"
+  "app.title": "Muvia | Spaces that feel like yours",
+  "app.metadata.pageTitle": "{title} · Muvia",
+  "app.metadata.catalog": "Explore furniture and home decor in the Muvia catalog.",
+  "app.metadata.product": "Product details",
+  "app.metadata.productDescription": "See the details and dimensions of this product on Muvia.",
+  "app.metadata.store": "Store",
+  "app.metadata.storeDescription": "Learn about the seller and explore their products on Muvia.",
+  "app.metadata.quotations": "Quotations",
+  "app.metadata.quotation": "Quotation details",
+  "app.metadata.quotationsDescription": "View your quotation requests and replies from sellers.",
+  "app.metadata.sellerQuotations": "View and respond to quotation requests from your shoppers.",
+  "app.metadata.sellerProfile": "My store",
+  "app.metadata.sellerProfileDescription": "Manage your Muvia storefront and product listings.",
+  "app.metadata.publishProduct": "Publish product",
+  "app.metadata.editProduct": "Edit product",
+  "app.metadata.sellerProductDescription": "Manage your product details, images, and availability.",
+  "app.metadata.signIn": "Sign in",
+  "app.metadata.signInDescription": "Sign in to access your Muvia account."
 }

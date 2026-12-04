@@ -16,7 +16,7 @@
         [value]="searchQuery()"
         (input)="onSearchInput($event)"
         id="product-search"
-        [placeholder]="searchPlaceholder() | uiText"
+        [placeholder]="searchPlaceholder() | translate"
         enterkeyhint="search"
       />
       <button type="submit" [attr.aria-label]="'catalog.search' | translate">

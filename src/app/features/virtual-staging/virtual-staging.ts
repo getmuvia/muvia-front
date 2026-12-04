@@ -1,4 +1,5 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import type { TranslationKey } from '@core/services/i18n/i18n';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import {
     Component,
     DestroyRef,
@@ -14,14 +15,15 @@ import { LoggerService } from '@core/services/logger/logger';
 import type { ProductSummary } from '@core/models/product/product-summary';
 import { toAppError } from '@core/models/errors/api-error.model';
 import { Pagination } from '@shared/components/pagination/pagination';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthStateService, type SessionSnapshot } from '@core/auth/services/auth-state';
 import { ProductPrice } from '@shared/components/product-price/product-price';
 import { VirtualStagingCatalogStore } from './virtual-staging-catalog.store';
 
 @Component({
     selector: 'app-virtual-staging',
-    imports: [TranslatePipe, UiTextPipe, Pagination, ProductPrice],
+    imports: [TranslatePipe, Pagination, ProductPrice],
     providers: [VirtualStagingCatalogStore],
     templateUrl: './virtual-staging.html',
     styleUrl: './virtual-staging.css'
@@ -32,14 +34,15 @@ export class VirtualStaging implements OnInit, OnDestroy {
     private readonly route = inject(ActivatedRoute);
     private readonly logger = inject(LoggerService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly authState = inject(AuthStateService);
 
     readonly catalog = inject(VirtualStagingCatalogStore);
     isGenerating = signal(false);
     isQuotaLoading = signal(true);
     dragActive = signal(false);
-    errorMessage = signal<string | null>(null);
-    quotaErrorMessage = signal<string | null>(null);
-    selectionMessage = signal<string | null>(null);
+    errorMessage = signal<TranslationKey | null>(null);
+    quotaErrorMessage = signal<TranslationKey | null>(null);
+    selectionMessage = signal<TranslationKey | null>(null);
     selectedFile = signal<File | null>(null);
     selectedProduct = signal<ProductSummary | null>(null);
     readonly selectedProductId = computed(() => this.selectedProduct()?.id ?? null);
@@ -55,6 +58,17 @@ export class VirtualStaging implements OnInit, OnDestroy {
     });
 
     ngOnInit(): void {
+        this.authState.sessionChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+            this.revokePreviewUrl();
+            this.selectedFile.set(null);
+            this.selectedProduct.set(null);
+            this.selectionMessage.set(null);
+            this.errorMessage.set(null);
+            this.quotaErrorMessage.set(null);
+            this.dragActive.set(false);
+            this.isGenerating.set(false);
+            void this.loadQuota();
+        });
         this.catalog.load();
         void this.loadQuota();
         const requestedProductId = this.route.snapshot.queryParamMap.get('productId');
@@ -132,9 +146,12 @@ export class VirtualStaging implements OnInit, OnDestroy {
     async generateImage(): Promise<void> {
         const file = this.selectedFile();
         const product = this.selectedProduct();
+        const session = this.authState.getSession();
+
+        if (!session) return;
 
         if (!file || !product || !this.canGenerate()) {
-            this.errorMessage.set('Selecciona una fotografía y un producto antes de generar la imagen.');
+            this.errorMessage.set('common.selectAPhotoAndAProductBeforeGeneratingThe');
             return;
         }
 
@@ -145,17 +162,17 @@ export class VirtualStaging implements OnInit, OnDestroy {
             const response = await firstValueFrom(this.stagingService.generateStagedRoom(file, product), {
                 defaultValue: null,
             });
-            if (response && !this.destroyRef.destroyed) {
+            if (response && this.isActiveSession(session)) {
                 this.logger.info('Staged room generated successfully', undefined, 'VirtualStaging');
                 await this.router.navigate(['/virtual-staging/result']);
             }
         } catch (error) {
-            if (this.destroyRef.destroyed) return;
+            if (!this.isActiveSession(session)) return;
             this.logger.error('Generation failed', error, 'VirtualStaging');
             this.errorMessage.set(this.getGenerationErrorMessage(error));
             await this.refreshQuota();
         } finally {
-            this.isGenerating.set(false);
+            if (this.isActiveSession(session)) this.isGenerating.set(false);
         }
     }
 
@@ -166,7 +183,7 @@ export class VirtualStaging implements OnInit, OnDestroy {
         }
 
         if (!file.type.startsWith('image/')) {
-            this.errorMessage.set('Selecciona un archivo de imagen válido.');
+            this.errorMessage.set('common.selectAValidImageFile');
             return;
         }
 
@@ -177,21 +194,30 @@ export class VirtualStaging implements OnInit, OnDestroy {
     }
 
     private async loadQuota(): Promise<void> {
+        const session = this.authState.getSession();
+        if (!session) {
+            this.isQuotaLoading.set(false);
+            return;
+        }
         this.isQuotaLoading.set(true);
         this.quotaErrorMessage.set(null);
 
         try {
             await firstValueFrom(this.stagingService.getQuota(), { defaultValue: null });
         } catch (error) {
+            if (!this.isActiveSession(session)) return;
             this.logger.error('Could not load quota', error, 'VirtualStaging');
-            this.quotaErrorMessage.set('No pudimos consultar tus generaciones disponibles. Inténtalo nuevamente.');
+            this.quotaErrorMessage.set('errors.weCouldNotCheckYourAvailableGenerationsTryAgain');
         } finally {
-            this.isQuotaLoading.set(false);
+            if (this.isActiveSession(session)) this.isQuotaLoading.set(false);
         }
     }
 
     private loadSelectedProduct(productId: string): void {
-        this.catalog.findProduct(productId).pipe(takeUntilDestroyed(this.destroyRef))
+        this.catalog.findProduct(productId).pipe(
+            takeUntil(this.authState.sessionChanges),
+            takeUntilDestroyed(this.destroyRef),
+        )
             .subscribe(({ product, message }) => {
                 if (this.selectedProductId()) return;
                 this.selectionMessage.set(message);
@@ -220,24 +246,29 @@ export class VirtualStaging implements OnInit, OnDestroy {
         }
     }
 
-    private getGenerationErrorMessage(error: unknown): string {
+    private getGenerationErrorMessage(error: unknown): TranslationKey {
         const appError = toAppError(error);
 
         if (appError.kind === 'rate-limit') {
-            return 'Has alcanzado el límite de 10 generaciones de hoy. Inténtalo nuevamente mañana.';
+            return 'errors.youHaveReachedTodaySLimitOf10Generations';
         }
 
         if (appError.kind === 'validation' || appError.kind === 'not-found') {
-            return 'El producto seleccionado ya no está disponible para generar esta visualización.';
+            return 'common.theSelectedProductIsNoLongerAvailableForThis';
         }
 
-        return 'No pudimos generar la imagen. Inténtalo nuevamente.';
+        return 'errors.weCouldNotGenerateTheImageTryAgain';
     }
 
     private revokePreviewUrl(): void {
         const currentUrl = this.previewUrl();
         if (currentUrl) {
             URL.revokeObjectURL(currentUrl);
+            this.previewUrl.set(null);
         }
+    }
+
+    private isActiveSession(session: SessionSnapshot): boolean {
+        return !this.destroyRef.destroyed && this.authState.isCurrentSession(session);
     }
 }

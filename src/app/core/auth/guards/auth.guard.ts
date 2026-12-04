@@ -1,6 +1,6 @@
 import { inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { USER_ROLES } from '@core/models/user/user-role';
 import { AuthService } from '../services/auth';
 
@@ -57,7 +57,7 @@ export const guestGuard: CanActivateFn = async () => {
 /**
  * Guard that restricts seller pages to vendor accounts.
  */
-export const vendorGuard: CanActivateFn = async () => {
+export const vendorGuard: CanActivateChildFn = async (_route, state) => {
     const platformId = inject(PLATFORM_ID);
     const authService = inject(AuthService);
     const router = inject(Router);
@@ -66,10 +66,12 @@ export const vendorGuard: CanActivateFn = async () => {
         return true;
     }
 
-    const verified = await authService.verifySession();
+    const verified = await authService.verifySession({ refresh: true });
     const user = verified ? authService.currentUser() : null;
     if (!user) {
-        return router.createUrlTree(['/auth/login']);
+        return router.createUrlTree(['/auth/login'], {
+            queryParams: { returnUrl: state.url },
+        });
     }
 
     return user.role === USER_ROLES.VENDOR

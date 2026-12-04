@@ -19,7 +19,7 @@ describe('ToastContainer', () => {
     });
 
     it('announces errors assertively and exposes an accessible dismiss button', () => {
-        toastService.error('No pudimos guardar los cambios.', 0);
+        toastService.error('errors.weCouldNotSaveTheProduct', 0);
         fixture.detectChanges();
 
         const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
@@ -33,7 +33,7 @@ describe('ToastContainer', () => {
     });
 
     it('announces successful actions politely', () => {
-        toastService.success('Cambios guardados.', 0);
+        toastService.success('catalog.productLinkCopied', 0);
         fixture.detectChanges();
 
         const status = fixture.nativeElement.querySelector('[role="status"]') as HTMLElement;
@@ -43,8 +43,8 @@ describe('ToastContainer', () => {
     it('updates visible notifications after dismissal and automatic expiration', () => {
         vi.useFakeTimers();
         try {
-            toastService.success('Mensaje para cerrar', 0);
-            toastService.success('Cambios guardados.', 1000);
+            toastService.success('catalog.productShared', 0);
+            toastService.success('catalog.productLinkCopied', 1000);
             fixture.detectChanges();
 
             const container = fixture.nativeElement as HTMLElement;
@@ -53,10 +53,10 @@ describe('ToastContainer', () => {
             dismissButtons[0].click();
             fixture.detectChanges();
 
-            expect(container.textContent).not.toContain('Mensaje para cerrar');
+            expect(container.textContent).not.toContain('Producto compartido.');
             vi.advanceTimersByTime(999);
             fixture.detectChanges();
-            expect(container.textContent).toContain('Cambios guardados.');
+            expect(container.textContent).toContain('Enlace copiado.');
 
             vi.advanceTimersByTime(1);
             fixture.detectChanges();
@@ -67,7 +67,7 @@ describe('ToastContainer', () => {
     });
 
     it('changes an already visible safe error and its dismiss label when the language changes', () => {
-        toastService.error('Debes iniciar sesión para continuar.', 0);
+        toastService.error('errors.youMustSignInToContinue', 0);
         fixture.detectChanges();
         TestBed.inject(I18nService).selectLanguage('en');
         fixture.detectChanges();
@@ -75,6 +75,6 @@ describe('ToastContainer', () => {
         expect(fixture.nativeElement.textContent).toContain('You must sign in to continue.');
         expect(fixture.nativeElement.querySelector('button').getAttribute('aria-label')).toBe('Dismiss notification');
         expect(toastService.toasts()).toHaveLength(1);
-        expect(toastService.toasts()[0].message).toBe('Debes iniciar sesión para continuar.');
+        expect(toastService.toasts()[0].message).toBe('errors.youMustSignInToContinue');
     });
 });

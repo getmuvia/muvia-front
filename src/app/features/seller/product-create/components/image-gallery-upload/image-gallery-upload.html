@@ -146,7 +146,7 @@
     >
       <ul class="space-y-1 text-sm font-medium text-error">
         @for (message of fileErrors(); track message) {
-          <li>{{ message | uiText }}</li>
+          <li>{{ message | translate }}</li>
         }
       </ul>
     </div>

@@ -1,11 +1,12 @@
-import { TranslatePipe, UiTextPipe } from '@core/services/i18n/translation-pipes';
+import type { TranslationMessage } from '@core/services/i18n/i18n';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { Component, computed, input, model, output, signal } from '@angular/core';
 import { CreateProductAsset } from '@core/models/product/create-product.dto';
-import { MAX_PRODUCT_IMAGES } from '../../utils/asset-helpers';
+import { MAX_PRODUCT_IMAGES } from '@features/seller/product-create/utils/asset-helpers';
 
 @Component({
     selector: 'app-image-gallery-upload',
-    imports: [TranslatePipe, UiTextPipe],
+    imports: [TranslatePipe],
     templateUrl: './image-gallery-upload.html',
     styleUrl: './image-gallery-upload.css',
 })
@@ -15,7 +16,7 @@ export class ImageGalleryUpload {
     readonly filesSelected = output<readonly File[]>();
 
     isDragging = signal(false);
-    fileErrors = signal<string[]>([]);
+    fileErrors = signal<TranslationMessage[]>([]);
     readonly maxImages = MAX_PRODUCT_IMAGES;
     readonly maxFileSize = 5 * 1024 * 1024;
     readonly acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
@@ -57,19 +58,19 @@ export class ImageGalleryUpload {
     private handleFiles(files: FileList): void {
         const existingCount = this.assets().length;
         const selected: File[] = [];
-        const errors: string[] = [];
+        const errors: TranslationMessage[] = [];
 
         for (const file of Array.from(files)) {
             if (existingCount + selected.length >= this.maxImages) {
-                errors.push(`No agregamos “${file.name}”: el máximo es de ${this.maxImages} imágenes. Elimina una imagen antes de intentarlo nuevamente.`);
+                errors.push({ key: 'files.imageLimit', params: { file: file.name, count: this.maxImages } });
                 continue;
             }
             if (!this.acceptedTypes.includes(file.type)) {
-                errors.push(`No agregamos “${file.name}”: usa un archivo JPG, PNG o WEBP.`);
+                errors.push({ key: 'files.imageType', params: { file: file.name } });
                 continue;
             }
             if (file.size > this.maxFileSize) {
-                errors.push(`No agregamos “${file.name}”: supera el límite de 5 MB. Reduce su tamaño e inténtalo nuevamente.`);
+                errors.push({ key: 'files.imageSize', params: { file: file.name } });
                 continue;
             }
 
