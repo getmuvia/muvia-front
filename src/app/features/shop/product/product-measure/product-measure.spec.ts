@@ -6,12 +6,10 @@ import { of } from 'rxjs';
 import { ProductMeasure } from './product-measure';
 
 describe('ProductMeasure translations', () => {
+  beforeEach(() => localStorage.removeItem('muvia.language'));
   afterEach(() => localStorage.removeItem('muvia.language'));
 
-  it.each([
-    ['es', 'Medida máxima (cm)', 'Ancho máximo: 80 cm'],
-    ['en', 'Maximum dimension (cm)', 'Maximum Width: 80 cm'],
-  ] as const)('renders a fixed label and an interpolated summary in %s', (language, label, summary) => {
+  it('updates the width limit label and interpolated summary in the same form', () => {
     TestBed.configureTestingModule({
       imports: [ProductMeasure],
       providers: [
@@ -19,17 +17,23 @@ describe('ProductMeasure translations', () => {
         { provide: CategoryService, useValue: { getCategories: () => of([]) } },
       ],
     });
-    TestBed.inject(I18nService).selectLanguage(language);
     const fixture = TestBed.createComponent(ProductMeasure);
     fixture.detectChanges();
-    const page: HTMLElement = fixture.nativeElement;
-    expect(page.querySelector('label[for="measurement-value"]')?.textContent?.trim()).toBe(label);
 
+    const page: HTMLElement = fixture.nativeElement;
     const measurement = page.querySelector<HTMLInputElement>('#measurement-value')!;
+    const label = measurement.labels?.[0];
+    expect(label?.textContent?.trim()).toBe('Medida máxima (cm)');
     measurement.value = '80';
     measurement.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
+    expect(page.textContent).toContain('Ancho máximo: 80 cm');
 
-    expect(page.textContent).toContain(summary);
+    TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+    expect(label?.textContent?.trim()).toBe('Maximum dimension (cm)');
+    expect(measurement.value).toBe('80');
+    expect(page.textContent).toContain('Maximum Width: 80 cm');
+    expect(page.textContent).not.toMatch(/\{(?:dimension|value)\}/);
   });
 });

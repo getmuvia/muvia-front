@@ -35,12 +35,18 @@ describe('Published product overview', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Por pedido');
   });
 
-  it('preserves seller text and handles a product without specifications or description', () => {
+  it('preserves seller text when localizing the product details and handles missing specifications', () => {
     const fixture = TestBed.createComponent(ProductOverview);
-    fixture.componentRef.setInput('product', productFixture());
+    fixture.componentRef.setInput('product', productFixture({ title: 'Guardar' }));
     fixture.detectChanges();
+
+    const i18n = TestBed.inject(I18nService);
+    i18n.selectLanguage('en');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Guardar');
     expect(fixture.nativeElement.textContent).toContain('Descripción original del vendedor.');
     expect(fixture.nativeElement.textContent).toContain('Roble macizo');
+    i18n.selectLanguage('es');
     fixture.componentRef.setInput(
       'product',
       productFixture({ specifications: null, description: '' }),

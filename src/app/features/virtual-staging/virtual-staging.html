@@ -323,45 +323,49 @@
               [attr.aria-label]="'staging.productsAvailableForVisualization' | translate"
             >
               @for (product of catalog.products(); track product.id) {
-                <button
-                  type="button"
-                  role="radio"
-                  class="relative overflow-hidden rounded-panel border-2 bg-canvas text-left transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-60"
-                  [class.border-ink]="selectedProductId() === product.id"
-                  [class.border-line]="selectedProductId() !== product.id"
-                  [attr.aria-checked]="selectedProductId() === product.id"
-                  [disabled]="isGenerating()"
-                  (click)="selectProduct(product)"
-                >
-                  <div
-                    class="relative aspect-square overflow-hidden bg-paper"
+                <label class="relative min-w-0">
+                  <input
+                    type="radio"
+                    name="staging-product"
+                    class="peer sr-only"
+                    [checked]="selectedProductId() === product.id"
+                    [disabled]="isGenerating()"
+                    [attr.aria-label]="product.title"
+                    [attr.aria-describedby]="'staging-product-price-' + product.id"
+                    (change)="selectProduct(product)"
+                  />
+                  <span
+                    class="block h-full cursor-pointer overflow-hidden rounded-panel border-2 border-line bg-canvas text-left transition-all hover:-translate-y-0.5 peer-checked:border-ink peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-disabled:cursor-not-allowed peer-disabled:opacity-60"
                   >
-                    <img
-                      [src]="product.primaryImage?.url ?? ''"
-                      [alt]="product.title"
-                      class="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
-                      loading="lazy"
-                    />
-                    @if (selectedProductId() === product.id) {
-                      <span
-                        class="material-symbols-outlined absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-ink icon-md text-canvas"
-                      >
-                        check
-                      </span>
-                    }
-                  </div>
-                  <div class="p-3">
-                    <p class="line-clamp-2 font-bold text-ink type-body">
-                      {{ product.title }}
-                    </p>
-                    <p class="mt-1 font-semibold text-ink type-body">
-                      <app-product-price
-                        [amount]="product.price"
-                        [currencyCode]="product.currencyCode"
+                    <span class="relative block aspect-square overflow-hidden bg-paper">
+                      <img
+                        [src]="product.primaryImage?.url ?? ''"
+                        alt=""
+                        class="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+                        loading="lazy"
                       />
-                    </p>
-                  </div>
-                </button>
+                      @if (selectedProductId() === product.id) {
+                        <span
+                          aria-hidden="true"
+                          class="material-symbols-outlined absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-ink icon-md text-canvas"
+                        >
+                          check
+                        </span>
+                      }
+                    </span>
+                    <span class="block p-3">
+                      <span class="line-clamp-2 font-bold text-ink type-body">
+                        {{ product.title }}
+                      </span>
+                      <span
+                        [id]="'staging-product-price-' + product.id"
+                        class="mt-1 block font-semibold text-ink type-body"
+                      >
+                        <app-product-price [amount]="product.price" [currencyCode]="product.currencyCode" />
+                      </span>
+                    </span>
+                  </span>
+                </label>
               }
             </div>
           }

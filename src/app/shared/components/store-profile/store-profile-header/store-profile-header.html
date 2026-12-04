@@ -20,7 +20,7 @@
         <!-- Edit Avatar Button -->
         @if (editable() && !isLoading()) {
           <app-edit-trigger-button
-            (editRequested)="editAvatar.emit()"
+            (editRequested)="editAvatar.emit($event)"
             tooltip="seller.changeLogo"
             customClass="bottom-0 right-0 group-hover/header:opacity-100"
             icon="photo_camera"
@@ -60,8 +60,9 @@
         @if (editable()) {
           <div class="flex w-full flex-wrap items-center justify-end gap-3">
             <button
+              #editProfileButton
               type="button"
-              (click)="editProfile.emit()"
+              (click)="editProfile.emit(editProfileButton)"
               class="inline-flex items-center gap-2 rounded-control border border-line px-4 py-2 font-bold uppercase tracking-wider text-ink transition-colors enabled:hover:border-ink enabled:hover:bg-mist disabled:animate-pulse disabled:bg-mist disabled:text-transparent type-control"
               [attr.aria-label]="'seller.editProfile' | translate"
               [attr.aria-hidden]="isLoading() || null"

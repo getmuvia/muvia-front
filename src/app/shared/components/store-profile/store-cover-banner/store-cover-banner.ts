@@ -12,7 +12,7 @@ export class StoreCoverBanner {
     readonly isLoading = input(false);
     readonly editable = input(false);
     private readonly failedImage = signal<string | null>(null);
-    readonly edit = output<void>();
+    readonly edit = output<HTMLButtonElement>();
 
     coverImageUrl = computed(() => {
         const image = this.coverImage();

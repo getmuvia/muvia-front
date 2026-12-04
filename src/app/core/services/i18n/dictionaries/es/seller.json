@@ -1,4 +1,6 @@
 {
+  "seller.chooseGlbOrGltfModel": "Elegir modelo GLB o GLTF",
+  "seller.chooseUsdzModel": "Elegir modelo USDZ",
   "seller.offersRepairs": "Ofrece reparaciones",
   "seller.offerRepairServices": "Ofrezco servicios de reparación",
   "seller.repairScope": "¿Qué reparas?",

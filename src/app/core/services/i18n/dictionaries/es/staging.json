@@ -1,4 +1,6 @@
 {
+  "staging.comparisonSlider": "Comparación entre la foto original y la escena",
+  "staging.comparisonVisibleOriginal": "{percent}% de la foto original visible",
   "staging.advancedAi": "IA avanzada",
   "staging.availabilityNotConfirmed": "Disponibilidad no confirmada",
   "staging.changePhoto": "Cambiar fotografía",

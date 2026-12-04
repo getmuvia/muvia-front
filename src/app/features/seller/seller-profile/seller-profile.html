@@ -31,7 +31,7 @@
       [coverImage]="coverImageUrl()"
       [isLoading]="profileLoading"
       [editable]="true"
-      (edit)="openEditModal('cover')"
+      (edit)="openEditModal('cover', $event)"
     />
 
     <app-store-profile-header
@@ -41,14 +41,15 @@
       [isLoading]="profileLoading"
       [repairSettings]="vendorProfile()"
       [editable]="true"
-      (editAvatar)="openEditModal('avatar')"
-      (editProfile)="openMetadataModal()"
+      (editAvatar)="openEditModal('avatar', $event)"
+      (editProfile)="openMetadataModal($event)"
     />
   </div>
 }
 
 <app-image-editor-modal
   [isOpen]="isModalOpen()"
+  [returnFocusTo]="editTrigger()"
   [isLoading]="isSaving()"
   [errorMessage]="imageSaveError()"
   [mode]="activeField() === 'coverImage' ? 'cover' : 'avatar'"
@@ -60,6 +61,7 @@
 
 <app-profile-metadata-edit-modal
   [isOpen]="isMetadataModalOpen()"
+  [returnFocusTo]="editTrigger()"
   [initialData]="metadataData()"
   [isLoading]="isSaving()"
   [errorMessage]="metadataSaveError()"
@@ -94,7 +96,7 @@
       [businessHours]="businessHours()"
       [socialLinks]="socialLinks()"
       [editable]="true"
-      (editInfo)="openSidebarModal()"
+      (editInfo)="openSidebarModal($event)"
     />
   }
 
@@ -153,6 +155,7 @@
 
 <app-sidebar-edit-modal
   [isOpen]="isSidebarModalOpen()"
+  [returnFocusTo]="editTrigger()"
   [initialData]="sidebarData()"
   [isLoading]="isSaving()"
   [errorMessage]="sidebarSaveError()"

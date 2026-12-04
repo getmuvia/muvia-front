@@ -23,6 +23,7 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 })
 export class ImageEditorModal {
   readonly isOpen = input(false);
+  readonly returnFocusTo = input<HTMLElement | null>(null);
   readonly mode = input<'cover' | 'avatar'>('cover');
   readonly isLoading = input(false);
   readonly errorMessage = input<TranslationKey | null>(null);

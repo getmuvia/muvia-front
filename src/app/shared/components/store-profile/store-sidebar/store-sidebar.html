@@ -6,7 +6,7 @@
       <!-- Header with Title & Edit Trigger -->
       @if (editable()) {
         <app-edit-trigger-button
-          (editRequested)="editInfo.emit()"
+          (editRequested)="editInfo.emit($event)"
           tooltip="seller.editInformation"
           customClass="top-2 right-2 group-hover/sidebar:opacity-100"
           icon="edit"

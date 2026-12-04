@@ -17,6 +17,6 @@ export class StoreProfileHeader {
     readonly repairSettings = input<VendorProfile | null>(null);
     readonly editable = input(false);
 
-    readonly editAvatar = output<void>();
-    readonly editProfile = output<void>();
+    readonly editAvatar = output<HTMLButtonElement>();
+    readonly editProfile = output<HTMLButtonElement>();
 }

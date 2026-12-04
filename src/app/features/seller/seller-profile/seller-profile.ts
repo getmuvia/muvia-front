@@ -86,6 +86,7 @@ export class SellerProfile implements OnInit {
   productsError = computed(() => this.inventoryStore.error()?.message ?? null);
   canRetryProducts = computed(() => this.inventoryStore.error()?.retryable ?? false);
 
+  readonly editTrigger = signal<HTMLButtonElement | null>(null);
   isModalOpen = signal(false);
   activeField = signal<ProfileImageField | null>(null);
   isSaving = signal(false);
@@ -141,18 +142,21 @@ export class SellerProfile implements OnInit {
     }
   }
 
-  openEditModal(type: 'cover' | 'avatar'): void {
+  openEditModal(type: 'cover' | 'avatar', trigger: HTMLButtonElement | null = null): void {
+    this.editTrigger.set(trigger);
     this.imageSaveError.set(null);
     this.activeField.set(type === 'cover' ? 'coverImage' : 'logoUrl');
     this.isModalOpen.set(true);
   }
 
-  openMetadataModal(): void {
+  openMetadataModal(trigger: HTMLButtonElement | null = null): void {
+    this.editTrigger.set(trigger);
     this.metadataSaveError.set(null);
     this.isMetadataModalOpen.set(true);
   }
 
-  openSidebarModal(): void {
+  openSidebarModal(trigger: HTMLButtonElement | null = null): void {
+    this.editTrigger.set(trigger);
     this.sidebarSaveError.set(null);
     this.isSidebarModalOpen.set(true);
   }

@@ -200,6 +200,7 @@ describe('SellerProfile', () => {
     const sidebar = page.querySelector('app-store-sidebar');
     const openImageEditor = vi.spyOn(component, 'openEditModal');
     const openSidebarEditor = vi.spyOn(component, 'openSidebarModal');
+    const openMetadataEditor = vi.spyOn(component, 'openMetadataModal');
     const [coverEdit, avatarEdit, sidebarEdit] =
       page.querySelectorAll<HTMLButtonElement>('app-edit-trigger-button button');
 
@@ -212,25 +213,75 @@ describe('SellerProfile', () => {
 
     expect([coverEdit.type, avatarEdit.type, sidebarEdit.type]).toEqual(['button', 'button', 'button']);
     coverEdit.click();
-    expect(openImageEditor).toHaveBeenCalledExactlyOnceWith('cover');
+    expect(openImageEditor).toHaveBeenCalledExactlyOnceWith('cover', coverEdit);
     expect(component.isModalOpen()).toBe(true);
     expect(component.activeField()).toBe('coverImage');
     component.isModalOpen.set(false);
 
     avatarEdit.click();
     expect(openImageEditor).toHaveBeenCalledTimes(2);
-    expect(openImageEditor).toHaveBeenLastCalledWith('avatar');
+    expect(openImageEditor).toHaveBeenLastCalledWith('avatar', avatarEdit);
     expect(component.isModalOpen()).toBe(true);
     expect(component.activeField()).toBe('logoUrl');
     component.isModalOpen.set(false);
 
-    page.querySelector<HTMLButtonElement>('button[aria-label="Editar perfil"]')?.click();
+    const profileEdit = page.querySelector<HTMLButtonElement>('button[aria-label="Editar perfil"]')!;
+    profileEdit.click();
+    expect(openMetadataEditor).toHaveBeenCalledExactlyOnceWith(profileEdit);
     expect(component.isMetadataModalOpen()).toBe(true);
     component.isMetadataModalOpen.set(false);
 
     sidebarEdit.click();
-    expect(openSidebarEditor).toHaveBeenCalledTimes(1);
+    expect(openSidebarEditor).toHaveBeenCalledExactlyOnceWith(sidebarEdit);
     expect(component.isSidebarModalOpen()).toBe(true);
+  });
+
+  it.each([
+    ['cover', 'app-store-cover-banner button', 'app-image-editor-modal dialog'],
+    ['avatar', 'app-store-profile-header app-edit-trigger-button button', 'app-image-editor-modal dialog'],
+    ['profile', 'button[aria-label="Editar perfil"]', 'app-profile-metadata-edit-modal dialog'],
+    ['sidebar', 'app-store-sidebar button', 'app-sidebar-edit-modal dialog'],
+  ])('keeps the keyboard inside the %s editor and returns focus after Escape', (_, triggerSelector, dialogSelector) => {
+    vendorProfileState.set(vendorProfileFixture());
+    profileLoadingState.set(false);
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const opener = page.querySelector<HTMLButtonElement>(triggerSelector)!;
+    const dialog = page.querySelector<HTMLDialogElement>(dialogSelector)!;
+    opener.focus();
+    opener.click();
+    fixture.detectChanges();
+    const heading = dialog.querySelector('h3');
+    expect(dialog.open).toBe(true);
+    expect(dialog.ownerDocument.activeElement).toBe(heading);
+
+    const first = dialog.querySelector<HTMLButtonElement>('header button')!;
+    const last = Array.from(dialog.querySelectorAll<HTMLButtonElement>('footer button'))
+      .filter(button => !button.disabled).at(-1)!;
+    // JSDOM renders no layout. Treat the boundary controls as visible.
+    const visibleRects = { length: 1 } as DOMRectList;
+    vi.spyOn(first, 'getClientRects').mockReturnValue(visibleRects);
+    vi.spyOn(last, 'getClientRects').mockReturnValue(visibleRects);
+
+    const tab = (shiftKey = false) =>
+      dialog.ownerDocument.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Tab', shiftKey, bubbles: true, cancelable: true,
+      }));
+    tab();
+    expect(dialog.ownerDocument.activeElement).toBe(first);
+    tab(true);
+    expect(dialog.ownerDocument.activeElement).toBe(last);
+    tab();
+    expect(dialog.ownerDocument.activeElement).toBe(first);
+
+    const cancel = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(cancel);
+    fixture.detectChanges();
+
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(dialog.open).toBe(false);
+    expect(dialog.ownerDocument.activeElement).toBe(opener);
   });
 
   it('should expose a recoverable profile error after the initial request fails', () => {
@@ -298,10 +349,12 @@ describe('SellerProfile', () => {
     updateProfile.mockReturnValueOnce(pendingSave);
     vendorProfileState.set(vendorProfileFixture());
     profileLoadingState.set(false);
-    component.openSidebarModal();
     fixture.detectChanges();
 
     const page: HTMLElement = fixture.nativeElement;
+    const opener = page.querySelector<HTMLButtonElement>('app-store-sidebar button')!;
+    opener.click();
+    fixture.detectChanges();
     const dialog = page.querySelector<HTMLDialogElement>('app-sidebar-edit-modal dialog')!;
     const about = dialog.querySelector<HTMLTextAreaElement>('#seller-about-me')!;
     const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
@@ -334,6 +387,7 @@ describe('SellerProfile', () => {
     expect(updateProfile).toHaveBeenCalledTimes(2);
     expect(updateProfile.mock.calls[1]).toEqual(updateProfile.mock.calls[0]);
     expect(dialog.open).toBe(false);
+    expect(dialog.ownerDocument.activeElement).toBe(opener);
   });
 
   it('should remove a newly uploaded image when saving the profile fails', async () => {

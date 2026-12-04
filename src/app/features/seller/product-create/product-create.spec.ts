@@ -547,7 +547,7 @@ describe('ProductCreate', () => {
     expect(deleteFile).not.toHaveBeenCalled();
   });
 
-  it('shows a localized update conflict and keeps the edited values for the next save', async () => {
+  it('saves the price edited in the form and retains it after a localized update conflict', async () => {
     const conflict = new HttpErrorResponse({
       status: 409,
       error: {
@@ -567,11 +567,11 @@ describe('ProductCreate', () => {
     fixture.detectChanges();
 
     const page: HTMLElement = fixture.nativeElement;
-    const title = page.querySelector<HTMLInputElement>('#product-title')!;
+    const price = page.querySelector<HTMLInputElement>('#product-price')!;
     const save = page.querySelector<HTMLButtonElement>('app-product-form button[type="submit"]')!;
-    const editedTitle = 'Silla Nórdica restaurada';
-    title.value = editedTitle;
-    title.dispatchEvent(new Event('input', { bubbles: true }));
+    const editedPrice = '149.50';
+    price.value = editedPrice;
+    price.dispatchEvent(new Event('input', { bubbles: true }));
     save.click();
 
     await vi.waitFor(() => {
@@ -582,12 +582,12 @@ describe('ProductCreate', () => {
       expect(save.disabled).toBe(false);
     });
 
-    const dto = expect.objectContaining({ title: editedTitle });
+    const dto = expect.objectContaining({ price: 149.5 });
     const feedback = expect.objectContaining({ errorFeedback: 'local' });
     expect(updateProduct).toHaveBeenCalledExactlyOnceWith(existingProduct.id, dto, feedback);
     expect(logger.error).toHaveBeenCalledWith('Failed to save product', conflict, 'ProductCreate');
     expect(navigate).not.toHaveBeenCalled();
-    expect(title.value).toBe(editedTitle);
+    expect(Number(price.value)).toBe(149.5);
 
     save.click();
 

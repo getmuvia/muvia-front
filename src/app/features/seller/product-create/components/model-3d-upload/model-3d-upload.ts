@@ -33,6 +33,7 @@ interface ModelPicker {
   label: TranslationKey;
   uploadedLabel: TranslationKey;
   help: TranslationKey;
+  chooseLabel: TranslationKey;
   removeLabel: TranslationKey;
   invalidType: InvalidModelTypeKey;
   emptyIcon: string;
@@ -65,6 +66,7 @@ export class Model3dUpload {
       label: 'seller.webViewer',
       uploadedLabel: 'seller.glbUploaded',
       help: 'seller.glbOrGltfFilesUpTo50Mb',
+      chooseLabel: 'seller.chooseGlbOrGltfModel',
       removeLabel: 'seller.removeGlbOrGltfModel',
       invalidType: 'files.modelType',
       emptyIcon: 'deployed_code',
@@ -79,6 +81,7 @@ export class Model3dUpload {
       label: 'seller.arOnIos',
       uploadedLabel: 'seller.usdzUploaded',
       help: 'seller.usdzFilesUpTo50Mb',
+      chooseLabel: 'seller.chooseUsdzModel',
       removeLabel: 'seller.removeUsdzModel',
       invalidType: 'files.usdzType',
       emptyIcon: 'phone_iphone',

@@ -74,6 +74,23 @@ describe('Result', () => {
     expect(original?.getAttribute('alt')).toBe('Original room');
   });
 
+  it('gives the native slider a localized name and current comparison value', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const slider = page.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(slider.getAttribute('aria-label')).toBe('Comparación entre la foto original y la escena');
+    expect(slider.getAttribute('aria-valuetext')).toBe('50% de la foto original visible');
+
+    slider.value = '70';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(slider.getAttribute('aria-valuetext')).toBe('70% de la foto original visible');
+
+    TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+    expect(slider.getAttribute('aria-label')).toBe('Original photo and staged scene comparison');
+    expect(slider.getAttribute('aria-valuetext')).toBe('70% of the original photo visible');
+  });
+
   it('returns to staging when the active result is cleared', () => {
     currentResult.set(null);
     fixture.detectChanges();

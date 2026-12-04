@@ -13,7 +13,7 @@
     @let errorId = 'product-' + picker.id + '-error';
     <div class="min-w-0">
       <div
-        class="group relative aspect-video w-full rounded-panel border border-dashed bg-mist transition-all"
+        class="relative aspect-video w-full rounded-panel border border-dashed bg-mist transition-all"
         [class.border-ink]="picker.dragging()"
         [class.border-line]="!picker.dragging()"
         (dragover)="onDragOver(picker, $event)"
@@ -25,6 +25,7 @@
           type="button"
           class="flex h-full w-full cursor-pointer flex-col items-center justify-center rounded-panel px-2 disabled:cursor-not-allowed"
           [disabled]="disabled()"
+          [attr.aria-label]="picker.chooseLabel | translate"
           [attr.aria-describedby]="error ? helpId + ' ' + errorId : helpId"
           (click)="fileInput.click()"
         >
@@ -52,19 +53,15 @@
         </button>
 
         @if (asset) {
-          <div
-            class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 scrim"
+          <button
+            type="button"
+            class="absolute bottom-2 right-2 rounded-control bg-error p-2 text-canvas transition-colors hover:bg-canvas hover:text-error disabled:cursor-not-allowed"
+            [attr.aria-label]="picker.removeLabel | translate"
+            [disabled]="disabled()"
+            (click)="removeModel(picker); chooseFile.focus()"
           >
-            <button
-              type="button"
-              class="pointer-events-none bg-error p-2 text-canvas transition-colors group-hover:pointer-events-auto hover:bg-canvas hover:text-error focus:pointer-events-auto disabled:cursor-not-allowed"
-              [attr.aria-label]="picker.removeLabel | translate"
-              [disabled]="disabled()"
-              (click)="removeModel(picker); chooseFile.focus()"
-            >
-              <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-            </button>
-          </div>
+            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+          </button>
         }
 
         <span

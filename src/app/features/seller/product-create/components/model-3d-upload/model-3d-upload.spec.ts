@@ -91,11 +91,23 @@ describe('Model3dUpload', () => {
       metadata: { originalName: file.name, format: 'glb' },
     });
     fixture.detectChanges();
+    const choose = page.querySelector<HTMLButtonElement>('button[aria-label="Elegir modelo GLB o GLTF"]')!;
     const remove = page.querySelector<HTMLButtonElement>('button[aria-label="Eliminar modelo GLB o GLTF"]')!;
+    expect(choose.nextElementSibling).toBe(remove);
+    expect(choose.tabIndex).toBe(0);
+    expect(remove.tabIndex).toBe(0);
+
+    remove.focus();
+    expect(page.ownerDocument.activeElement).toBe(remove);
     remove.click();
 
     expect(removed).toHaveBeenCalledExactlyOnceWith('glb');
     expect(chooseFile).not.toHaveBeenCalled();
+    expect(page.ownerDocument.activeElement).toBe(choose);
+
+    choose.click();
+    expect(chooseFile).toHaveBeenCalledOnce();
+    expect(removed).toHaveBeenCalledOnce();
   });
 
   function pickFile(accept: string, file: File): void {
