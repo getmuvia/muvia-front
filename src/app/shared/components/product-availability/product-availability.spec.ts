@@ -32,7 +32,7 @@ describe('Product availability presentation', () => {
     expect(fixture.nativeElement.textContent).toContain('Sin stock');
     expect(fixture.nativeElement.textContent).not.toContain('Por pedido');
   });
-  it('shows explicit order mode, production range and independent customization', () => {
+  it('shows explicit order mode, production range and independent customization', async () => {
     const fixture = TestBed.createComponent(ProductAvailability);
     fixture.componentRef.setInput('product', {
       ...summary,
@@ -46,7 +46,7 @@ describe('Product availability presentation', () => {
     expect(fixture.nativeElement.textContent).toContain('10–15 días');
     expect(fixture.nativeElement.textContent).toContain('Medidas personalizables');
     expect(fixture.nativeElement.textContent).not.toContain('Sin stock');
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Made to order');
     expect(fixture.nativeElement.textContent).toContain('10–15 days');

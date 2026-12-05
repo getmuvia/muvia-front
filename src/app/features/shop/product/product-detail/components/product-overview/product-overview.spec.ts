@@ -35,13 +35,13 @@ describe('Published product overview', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Por pedido');
   });
 
-  it('preserves seller text when localizing the product details and handles missing specifications', () => {
+  it('preserves seller text when localizing the product details and handles missing specifications', async () => {
     const fixture = TestBed.createComponent(ProductOverview);
     fixture.componentRef.setInput('product', productFixture({ title: 'Guardar' }));
     fixture.detectChanges();
 
     const i18n = TestBed.inject(I18nService);
-    i18n.selectLanguage('en');
+    await i18n.selectLanguage('en');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Guardar');
     expect(fixture.nativeElement.textContent).toContain('Descripción original del vendedor.');
@@ -159,14 +159,14 @@ describe('Product overview pricing and actions', () => {
     expect(price).not.toContain('999');
   });
 
-  it('shows the product condition in the detail and translates its label', () => {
+  it('shows the product condition in the detail and translates its label', async () => {
     fixture.componentRef.setInput('product', { ...product, condition: ProductCondition.USED });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-product-condition]').textContent).toContain(
       'Usado',
     );
     const i18n = TestBed.inject(I18nService);
-    i18n.selectLanguage('en');
+    await i18n.selectLanguage('en');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-product-condition]').textContent).toContain(
       'Used',

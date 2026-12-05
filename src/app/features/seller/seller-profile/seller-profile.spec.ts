@@ -161,7 +161,7 @@ describe('SellerProfile', () => {
     expect(cover?.getAttribute('alt')).toBe('Imagen de portada');
     expect(preview?.getAttribute('alt')).toBe('Vista previa');
     try {
-      TestBed.inject(I18nService).selectLanguage('en');
+      await TestBed.inject(I18nService).selectLanguage('en');
       fixture.detectChanges();
       expect(cover?.getAttribute('alt')).toBe('Cover image');
       expect(preview?.getAttribute('alt')).toBe('Preview');

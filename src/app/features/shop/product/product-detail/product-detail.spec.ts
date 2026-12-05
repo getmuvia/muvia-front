@@ -153,7 +153,7 @@ describe('ProductDetail', () => {
     expect(page.querySelector('h1')?.textContent).toBe('Depth');
 
     try {
-      TestBed.inject(I18nService).selectLanguage('en');
+      await TestBed.inject(I18nService).selectLanguage('en');
       fixture.detectChanges();
       expect(home?.textContent?.trim()).toBe('Home');
       expect(page.querySelector('h1')?.textContent).toBe('Depth');
@@ -193,7 +193,7 @@ describe('ProductDetail', () => {
       expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain(
         'Enlace copiado',
       );
-      i18n.selectLanguage('en');
+      await i18n.selectLanguage('en');
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain(
         'Link copied',

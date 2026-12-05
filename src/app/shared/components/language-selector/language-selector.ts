@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { I18nService, Language } from '@core/services/i18n/i18n';
+import { I18nService } from '@core/services/i18n/i18n';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 
 @Component({
@@ -32,9 +32,11 @@ import { TranslatePipe } from '@core/services/i18n/translation-pipes';
       }
       <span class="sr-only">{{ 'common.language' | translate }}</span>
       <select
+        #languageSelect
         class="type-control"
-        [value]="i18n.language()"
-        (change)="changeLanguage($event)"
+        [value]="i18n.requestedLanguage()"
+        (change)="changeLanguage(languageSelect)"
+        [attr.aria-busy]="i18n.isLoadingLanguage() || null"
         [attr.aria-label]="'common.language' | translate"
         [class]="
           variant() === 'full'
@@ -56,7 +58,11 @@ export class LanguageSelector {
   readonly i18n = inject(I18nService);
   readonly variant = input<'compact' | 'full'>('compact');
 
-  changeLanguage(event: Event): void {
-    this.i18n.selectLanguage((event.target as HTMLSelectElement).value as Language);
+  async changeLanguage(select: HTMLSelectElement): Promise<void> {
+    const language = select.value;
+    if (language !== 'es' && language !== 'en') return;
+
+    await this.i18n.selectLanguage(language);
+    select.value = this.i18n.requestedLanguage();
   }
 }

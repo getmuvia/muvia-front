@@ -38,7 +38,7 @@ describe('Localized route metadata', () => {
     expect(document.title).toBe('Depth · Muvia');
     expect(description()).toBe(product.description);
 
-    i18n.selectLanguage('en');
+    await i18n.selectLanguage('en');
     TestBed.tick();
     expect(document.title).toBe('Depth · Muvia');
     expect(description()).toBe(product.description);

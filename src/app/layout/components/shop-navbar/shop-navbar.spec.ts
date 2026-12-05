@@ -42,7 +42,7 @@ describe('ShopNavbar', () => {
     localStorage.removeItem('muvia.market');
   });
 
-  it('keeps location and language independent within the preferences panel', () => {
+  it('keeps location and language independent within the preferences panel', async () => {
     const marketService = TestBed.inject(MarketService);
     const i18n = TestBed.inject(I18nService);
     const trigger = fixture.nativeElement.querySelector('#storefront-preferences-trigger') as HTMLButtonElement;
@@ -52,6 +52,7 @@ describe('ShopNavbar', () => {
     const language = panel.querySelector('select') as HTMLSelectElement;
     language.value = 'en';
     language.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(i18n.language()).toBe('en');
@@ -102,6 +103,30 @@ describe('ShopNavbar', () => {
     (fixture.nativeElement.querySelector('#navbar-search-trigger') as HTMLButtonElement).focus();
     fixture.detectChanges();
     expect(component.isPreferencesOpen()).toBe(false);
+  });
+
+  it('registers outside listeners only while a dismissible panel is open', () => {
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    const outsideEvents = (calls: readonly (readonly unknown[])[]) =>
+      calls.filter(([type]) => type === 'click' || type === 'focusin').map(([type]) => type);
+
+    try {
+      document.body.click();
+      fixture.detectChanges();
+      expect(outsideEvents(add.mock.calls)).toEqual([]);
+
+      component.togglePreferences();
+      fixture.detectChanges();
+      expect(outsideEvents(add.mock.calls)).toEqual(['click', 'focusin']);
+      document.body.click();
+      fixture.detectChanges();
+      expect(component.isPreferencesOpen()).toBe(false);
+      expect(outsideEvents(remove.mock.calls)).toEqual(['click', 'focusin']);
+    } finally {
+      add.mockRestore();
+      remove.mockRestore();
+    }
   });
 
   it('preserves the keyboard search shortcut and closes the mobile menu', () => {

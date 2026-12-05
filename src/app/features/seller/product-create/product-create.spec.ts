@@ -284,7 +284,7 @@ describe('ProductCreate', () => {
     expect(price.value).toBe('120');
     price.value = '125';
     price.dispatchEvent(new Event('input', { bubbles: true }));
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
 
     expect(price.value).toBe('125');
@@ -431,7 +431,7 @@ describe('ProductCreate', () => {
     expect(alert?.textContent).toContain(`No pudimos subir “${file.name}”.`);
     expect(alert?.textContent).toContain('Tus datos siguen guardados en el formulario.');
 
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(alert?.textContent).toContain(`We could not upload “${file.name}”.`);
     expect(alert?.textContent).toContain('Your information is still saved in the form.');

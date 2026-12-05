@@ -1,4 +1,7 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
+@source './app';
+@source './index.html';
+@source not './app/**/*.spec.ts';
 
 @theme {
   /* The six colors used by the marketplace theme. */

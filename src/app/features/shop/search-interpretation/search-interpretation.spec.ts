@@ -52,8 +52,8 @@ describe('SearchInterpretation', () => {
     expect(text).not.toContain('Gemini');
   });
 
-  it('localizes structured interpretation labels without rewriting the original query', () => {
-    TestBed.inject(I18nService).selectLanguage('en');
+  it('localizes structured interpretation labels without rewriting the original query', async () => {
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Muvia understood');
     expect(fixture.nativeElement.textContent).toContain('Desk · Wood · Maximum 100 cm in width');
@@ -61,9 +61,9 @@ describe('SearchInterpretation', () => {
     expect(component.interpretation()).toEqual(interpretation);
   });
 
-  it('keeps materials outside the known vocabulary as returned by search', () => {
+  it('keeps materials outside the known vocabulary as returned by search', async () => {
     fixture.componentRef.setInput('interpretation', { ...interpretation, material: { label: 'Roble trenzado' } });
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Desk · Roble trenzado · Maximum 100 cm in width');
@@ -97,7 +97,7 @@ describe('SearchInterpretation', () => {
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
 
-  it('displays the applied strict budget and translates it without changing the currency', () => {
+  it('displays the applied strict budget and translates it without changing the currency', async () => {
     fixture.componentRef.setInput('interpretation', {
       ...interpretation,
       price: { currencyCode: 'BOB', maximum: { amount: 2000, inclusive: false } },
@@ -106,7 +106,7 @@ describe('SearchInterpretation', () => {
     const before = fixture.nativeElement.textContent as string;
     expect(before).toContain('Menos de');
     expect(before).toContain('2.000,00');
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     const after = fixture.nativeElement.textContent as string;
     expect(after).toContain('Less than');
@@ -136,7 +136,7 @@ describe('SearchInterpretation', () => {
     expect(fixture.nativeElement.textContent).toContain('Más de');
   });
 
-  it('shows every dimension with strict, inclusive and exact bounds in both languages', () => {
+  it('shows every dimension with strict, inclusive and exact bounds in both languages', async () => {
     fixture.componentRef.setInput('interpretation', {
       summary: '',
       source: 'ai',
@@ -165,7 +165,7 @@ describe('SearchInterpretation', () => {
     expect(spanish).toContain('Más de 60 cm de profundidad');
     expect(spanish).toContain('Máximo 80 cm de profundidad');
     expect(spanish).toContain('Exactamente 75 cm de alto');
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     const english = fixture.nativeElement.textContent as string;
     expect(english).toContain('Minimum 150 cm in width');

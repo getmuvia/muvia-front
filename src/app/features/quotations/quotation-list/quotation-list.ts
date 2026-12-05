@@ -18,10 +18,11 @@ import {
 import { QuotationStore } from '@core/services/quotation/quotation.store';
 import { AuthService } from '@core/auth/services/auth';
 import { Pagination } from '@shared/components/pagination/pagination';
+import { QuotationDatePipe } from '../quotation-date.pipe';
 
 @Component({
   selector: 'app-quotation-list',
-  imports: [RouterLink, TranslatePipe, Pagination],
+  imports: [RouterLink, TranslatePipe, QuotationDatePipe, Pagination],
   providers: [QuotationStore],
   templateUrl: './quotation-list.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +36,9 @@ export class QuotationList {
   });
   private readonly data = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
   private readonly market = inject(MarketService);
+  readonly dateFormatter = computed(() =>
+    new Intl.DateTimeFormat(this.market.locale(), { dateStyle: 'medium' }),
+  );
   readonly store = inject(QuotationStore);
   readonly view = computed<QuotationView>(() =>
     this.data()['view'] === 'received' ? 'received' : 'sent',
@@ -67,10 +71,5 @@ export class QuotationList {
   }
   goTo(page: number): void {
     void this.router.navigate([], { relativeTo: this.route, queryParams: { page } });
-  }
-  date(value: string): string {
-    return new Intl.DateTimeFormat(this.market.locale(), { dateStyle: 'medium' }).format(
-      new Date(value),
-    );
   }
 }

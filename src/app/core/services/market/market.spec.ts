@@ -32,18 +32,18 @@ describe('language and market independence', () => {
     expect(isWritableSignal(market.selectedMarket)).toBe(false);
   });
 
-  it('changes number formatting without changing the country or currency', () => {
+  it('changes number formatting without changing the country or currency', async () => {
     const market = TestBed.inject(MarketService);
     const bolivia = market.selectedMarket();
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     expect(market.locale()).toBe('en-BO');
     expect(market.selectedMarket()).toBe(bolivia);
     expect(market.selectedMarket().currencyCode).toBe('BOB');
   });
 
-  it('retains English when switching to a Spanish-speaking market', () => {
+  it('retains English when switching to a Spanish-speaking market', async () => {
     const market = TestBed.inject(MarketService);
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     market.selectMarket(peru);
     expect(market.locale()).toBe('en-PE');
     expect(market.selectedMarket().currencyCode).toBe('PEN');
@@ -54,7 +54,7 @@ describe('language and market independence', () => {
   it('does not overwrite a language choice when the bootstrap request completes', async () => {
     const market = TestBed.inject(MarketService);
     const pending = market.initialize();
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     TestBed.inject(HttpTestingController).expectOne(request => request.url === API_ENDPOINTS.MARKETS.BOOTSTRAP)
       .flush({ markets: [peru], context: { market: peru, locale: 'es-PE' } });
     await pending;
@@ -125,7 +125,7 @@ describe('language and market independence', () => {
 
   it('does not overwrite English when market bootstrap fails', async () => {
     const market = TestBed.inject(MarketService);
-    TestBed.inject(I18nService).selectLanguage('en');
+    await TestBed.inject(I18nService).selectLanguage('en');
     const pending = market.initialize();
     TestBed.inject(HttpTestingController).expectOne(request => request.url === API_ENDPOINTS.MARKETS.BOOTSTRAP)
       .flush({}, { status: 503, statusText: 'Unavailable' });
