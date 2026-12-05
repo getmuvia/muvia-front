@@ -56,6 +56,8 @@ describe('NewArrivalsStore', () => {
     store.prefetch();
     const request = expectProducts();
     const release = store.connect();
+    store.releasePrefetch();
+    expect(request.cancelled).toBe(false);
     TestBed.tick();
     expectNoProducts();
     expect(store.isInitialLoading()).toBe(true);
@@ -74,6 +76,23 @@ describe('NewArrivalsStore', () => {
     expectNoProducts();
     expect(store.products()).toEqual([chair]);
     expect(store.isInitialLoading()).toBe(false);
+    release();
+  });
+
+  it('cancels the unclaimed request when home is left and loads again on return', () => {
+    const store = createStore();
+    store.prefetch();
+    const request = expectProducts();
+
+    store.releasePrefetch();
+    expect(request.cancelled).toBe(true);
+    market.set({ code: 'PE' });
+    TestBed.tick();
+    expectNoProducts();
+
+    const release = store.connect();
+    expectProducts('PE').flush(page([chair]));
+    expect(store.products()).toEqual([chair]);
     release();
   });
 

@@ -63,7 +63,7 @@
       [attr.ios-src]="usdzAsset()?.url"
       [alt]="title()"
       camera-controls
-      auto-rotate
+      [attr.auto-rotate]="showDimensions() ? null : ''"
       ar
       ar-modes="webxr scene-viewer quick-look"
       shadow-intensity="1"

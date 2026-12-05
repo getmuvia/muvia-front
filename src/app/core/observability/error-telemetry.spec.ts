@@ -48,6 +48,8 @@ describe('ErrorTelemetryService', () => {
     expect(event.message).toContain('https://api.example.com/items');
     expect(event.message).not.toContain('seller@example.com');
     expect(event.message).not.toContain('?token=secret');
+    expect(event.stack).toContain('Bearer [redacted]');
+    expect(event.stack).not.toContain('?token=secret');
   });
 
   it('deduplicates repeated reporting of the same error object', () => {
@@ -76,6 +78,19 @@ describe('ErrorTelemetryService', () => {
     expect(userIncident).not.toBe(productIncident);
     expect(productWriteIncident).not.toBe(productIncident);
     expect(duplicateProductIncident).toBe(productIncident);
+  });
+
+  it('emits a normalized HTTP path with the original request correlation', () => {
+    const correlationId = 'b1f67bc6-42a9-4b8f-9da1-72754e0dbabc';
+    service.captureHttpFailure(
+      new HttpErrorResponse({ status: 503 }),
+      new HttpRequest('GET', 'https://api.example.com/products/' + correlationId + '?token=private#details'),
+      correlationId,
+    );
+
+    const event = send.mock.calls[0][0] as ErrorTelemetryEvent;
+    expect(event).toMatchObject({ source: 'http', route: '/seller/products/:id', httpPath: '/products/:id', correlationId });
+    expect(JSON.stringify(event)).not.toContain('token=private');
   });
 
   it('does not propagate transport failures into the application', () => {

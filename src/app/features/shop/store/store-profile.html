@@ -34,7 +34,11 @@
       [attr.aria-busy]="!profile || null"
       [attr.aria-label]="!profile ? ('seller.loadingStore' | translate) : null"
     >
-      <app-store-cover-banner [coverImage]="profile?.coverImage || ''" [isLoading]="!profile" />
+      <app-store-cover-banner
+        [coverImage]="profile?.coverImage || ''"
+        [isLoading]="!profile"
+        [priority]="prioritizeCover()"
+      />
       <app-store-profile-header
         [avatarUrl]="profile?.logoUrl || ''"
         [sellerName]="profile?.businessName || ''"
@@ -92,7 +96,7 @@
               </button>
             </div>
           } @else {
-            <app-store-product-grid [products]="products.page.data" />
+            <app-store-product-grid [products]="products.page.data" [prioritizeFirst]="!prioritizeCover()" />
             @if (products.page.totalPages > 1) {
               <app-pagination
                 [currentPage]="currentProductPage()"

@@ -2,7 +2,7 @@
   @for (product of products(); track product.id; let i = $index) {
     <app-product-card
       [product]="product"
-      [priority]="i === 0"
+      [priority]="i === 0 && prioritizeFirst()"
       [showEditButton]="editable()"
     ></app-product-card>
   } @empty {

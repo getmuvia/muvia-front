@@ -95,12 +95,16 @@ export class NewArrivalsStore {
 
     return () => {
       this.consumers--;
-      if (this.consumers === 0) {
-        this.subscription?.unsubscribe();
-        this.subscription = null;
-        this.state.set(initialState());
-      }
+      this.releasePrefetch();
     };
+  }
+
+  releasePrefetch(): void {
+    if (this.consumers > 0 || !this.subscription) return;
+
+    this.subscription.unsubscribe();
+    this.subscription = null;
+    this.state.set(initialState());
   }
 
   retry(): void {

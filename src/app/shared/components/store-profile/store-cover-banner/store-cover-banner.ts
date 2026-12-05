@@ -11,6 +11,7 @@ export class StoreCoverBanner {
     readonly coverImage = input<string | null>(null);
     readonly isLoading = input(false);
     readonly editable = input(false);
+    readonly priority = input(false);
     private readonly failedImage = signal<string | null>(null);
     readonly edit = output<HTMLButtonElement>();
 

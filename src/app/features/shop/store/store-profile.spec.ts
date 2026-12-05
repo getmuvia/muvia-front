@@ -79,6 +79,37 @@ describe('Public StoreProfile', () => {
         expect(element.querySelector('button')).toBeNull();
     });
 
+    it.each([
+        { desktop: true, coverImage: '/images/hero/muvia-home-2026-09.webp' },
+        { desktop: false, coverImage: '/images/hero/muvia-home-2026-09.webp' },
+        { desktop: true, coverImage: null },
+    ])(
+        'prioritizes the expected storefront image with desktop=$desktop and cover=$coverImage',
+        ({ desktop, coverImage }) => {
+            vi.stubGlobal('matchMedia', () => ({ matches: desktop }));
+            try {
+                http.expectOne(`${API_ENDPOINTS.USERS.VENDOR}/${firstStoreId}`).flush({
+                    ...response, vendorProfile: { ...response.vendorProfile, coverImage },
+                });
+                fixture.detectChanges();
+                catalogRequest().flush({
+                    data: [{ ...product, primaryImage: { url: '/images/categories/sillas-hogar-2026-09.webp', alt: null } }],
+                    total: 1, page: 1, limit: 10, totalPages: 1,
+                });
+                fixture.detectChanges();
+
+                const store = fixture.nativeElement as HTMLElement;
+                const cover = store.querySelector('app-store-cover-banner img');
+                const card = store.querySelector('app-product-card img');
+                const prioritizeCover = desktop && !!coverImage;
+                expect(cover?.getAttribute('fetchpriority') ?? null).toBe(prioritizeCover ? 'high' : null);
+                expect(card?.getAttribute('fetchpriority')).toBe(prioritizeCover ? 'auto' : 'high');
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        },
+    );
+
     it('keeps pagination scoped to the store and resets it after changing market', () => {
         loadStore(32);
         fixture.componentInstance.changeProductPage(3);

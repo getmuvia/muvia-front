@@ -6,6 +6,7 @@
   } @else if (coverImageUrl()) {
     <img
       [src]="coverImageUrl()"
+      [attr.fetchpriority]="priority() ? 'high' : null"
       [alt]="'seller.coverImage' | translate"
       (error)="onImageError()"
       class="w-full h-full object-cover absolute inset-0 z-10"

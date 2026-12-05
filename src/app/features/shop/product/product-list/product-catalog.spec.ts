@@ -20,10 +20,14 @@ describe('ProductCatalog request coordination', () => {
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   const selectedMarket = signal({ code: 'BO' });
   const locale = signal('es-BO');
-  const categories = [{
+  const desk = {
     id: 'desk-id', code: 'DESK', name: 'Escritorios', parentId: null,
     description: '', imageUrl: '', level: 1, isSelectable: true,
-  },
+  };
+  const categories = [
+    desk,
+    { ...desk, id: 'table-id', code: 'TABLE', name: 'Mesas' },
+    { ...desk, id: 'wardrobe-id', code: 'WARDROBE', name: 'Armarios' },
   ];
   const product = (id: string): ProductSummary => ({
     id, title: id, price: 100, currencyCode: 'BOB', category: null, primaryImage: null,
@@ -69,20 +73,19 @@ describe('ProductCatalog request coordination', () => {
 
   it('reorders visible category labels when only the language changes', async () => {
     flushPage(initialRequest, 1, []);
-    catalog.retryCategories();
-    categoryRequest().flush([
-      { ...categories[0], code: 'TABLE', name: 'Mesas' },
-      { ...categories[0], code: 'WARDROBE', name: 'Armarios' },
-    ]);
     const i18n = TestBed.inject(I18nService);
-    expect(catalog.categories().map(category => i18n.categoryName(category))).toEqual(['Armarios y roperos', 'Mesas']);
+    expect(catalog.categories().map(category => i18n.categoryName(category))).toEqual([
+      'Armarios y roperos', 'Escritorios', 'Mesas',
+    ]);
 
     try {
       await i18n.selectLanguage('en');
       locale.set('en-BO');
       TestBed.tick();
 
-      expect(catalog.categories().map(category => i18n.categoryName(category))).toEqual(['Tables', 'Wardrobes']);
+      expect(catalog.categories().map(category => i18n.categoryName(category))).toEqual([
+        'Desks', 'Tables', 'Wardrobes',
+      ]);
       expect(selectedMarket().code).toBe('BO');
       http.expectNone(() => true);
     } finally {
