@@ -218,4 +218,39 @@ describe('VirtualStagingService', () => {
     expect(service.originalImageUrl()).toBe('blob:room-image-2');
     expect(service.currentResult()?.selectedProduct).toEqual(selectedProduct);
   });
+
+  it('creates the preview on subscription and releases it when the request is cancelled', async () => {
+    const run = service.generateStagedRoom(room, selectedProduct);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+
+    const cancelled = run.subscribe();
+    const request = expectGeneration();
+    expect(service.originalImageUrl()).toBe('blob:room-image-1');
+    cancelled.unsubscribe();
+    expect(request.cancelled).toBe(true);
+    expect(service.originalImageUrl()).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:room-image-1');
+
+    const nextRoom = new File(['new room'], 'next.webp', { type: 'image/webp' });
+    const retry = firstValueFrom(service.generateStagedRoom(nextRoom, selectedProduct));
+    expect(URL.createObjectURL).toHaveBeenLastCalledWith(nextRoom);
+    expectGeneration().flush(responseFor('2026-11-16T11:00:00Z'));
+    await retry;
+    expect(service.originalImageUrl()).toBe('blob:room-image-2');
+  });
+
+  it('keeps a replacement started by the previous error handler alive after teardown', async () => {
+    const nextRoom = new File(['new room'], 'next.webp', { type: 'image/webp' });
+    let replacement: Promise<VirtualStagingResponse> | undefined;
+    service.generateStagedRoom(room, selectedProduct).subscribe({
+      error: () => { replacement = firstValueFrom(service.generateStagedRoom(nextRoom, selectedProduct)); },
+    });
+    expectGeneration().flush({}, { status: 503, statusText: 'Unavailable' });
+
+    expect(service.originalImageUrl()).toBe('blob:room-image-2');
+    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:room-image-1');
+    expectGeneration().flush(responseFor('2026-11-16T11:00:00Z'));
+    await expect(replacement).resolves.toMatchObject({ quota: { remaining: 9 } });
+    expect(service.originalImageUrl()).toBe('blob:room-image-2');
+  });
 });

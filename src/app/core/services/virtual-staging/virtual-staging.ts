@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
-import { catchError, defer, EMPTY, filter, merge, Observable, Subject, switchMap, takeUntil, tap, throwError } from 'rxjs';
+import { catchError, defer, EMPTY, filter, finalize, merge, Observable, Subject, switchMap, takeUntil, tap, throwError } from 'rxjs';
 import { UploadFileService } from '../uploadFile/upload-file';
 import type {
     VirtualStagingQuota,
@@ -64,13 +64,14 @@ export class VirtualStagingService {
 
             this.generationStarted.next();
             this.clearResult();
-            this._originalImageUrl.set(URL.createObjectURL(file));
+            const previewUrl = URL.createObjectURL(file);
+            this._originalImageUrl.set(previewUrl);
 
-            return this.uploadService.uploadPrivateFile(
+            return defer(() => this.uploadService.uploadPrivateFile(
                 file,
                 API_ENDPOINTS.AI.VIRTUAL_STAGING_UPLOAD,
                 'local',
-            ).pipe(
+            )).pipe(
                 switchMap(({ key }) => {
                     const requestBody: VirtualStagingRequest = {
                         gcsStorageKey: key,
@@ -87,10 +88,9 @@ export class VirtualStagingService {
                 takeUntil(merge(this.generationStarted, this.sessionChanges)),
                 filter(() => this.authState.isCurrentSession(session)),
                 tap(response => this.saveResult(response, selectedProduct)),
-                catchError(error => {
-                    if (!this.authState.isCurrentSession(session)) return EMPTY;
-                    this.clearResult();
-                    return throwError(() => error);
+                catchError(error => this.authState.isCurrentSession(session) ? throwError(() => error) : EMPTY),
+                finalize(() => {
+                    if (this._originalImageUrl() === previewUrl && !this._currentResult()) this.clearResult();
                 }),
             );
         });

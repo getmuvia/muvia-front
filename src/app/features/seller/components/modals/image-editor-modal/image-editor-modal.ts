@@ -32,18 +32,23 @@ export class ImageEditorModal {
   readonly selectionChange = output<void>();
 
   private readonly fileError = signal<TranslationMessage | null>(null);
-  readonly previewUrl = signal('');
+  private readonly preview = signal('');
+  readonly previewUrl = this.preview.asReadonly();
   readonly selectedFile = signal<File | null>(null);
 
   readonly displayedError = computed(() => this.fileError() ?? this.errorMessage());
 
   constructor() {
-    effect(() => {
+    effect(onCleanup => {
       if (!this.isOpen()) {
         this.selectedFile.set(null);
-        this.previewUrl.set('');
         this.fileError.set(null);
       }
+
+      const file = this.selectedFile();
+      const url = file ? URL.createObjectURL(file) : '';
+      this.preview.set(url);
+      if (url) onCleanup(() => URL.revokeObjectURL(url));
     });
   }
 
@@ -63,13 +68,6 @@ export class ImageEditorModal {
     this.fileError.set(null);
     this.selectedFile.set(file);
     this.selectionChange.emit();
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (this.selectedFile() === file && typeof reader.result === 'string') {
-        this.previewUrl.set(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
   }
 
   onSave(): void {

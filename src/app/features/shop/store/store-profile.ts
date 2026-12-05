@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import type { TranslationKey } from '@core/services/i18n/i18n';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
@@ -43,6 +44,7 @@ export class StoreProfile {
     private readonly userService = inject(UserService);
     private readonly productService = inject(ProductService);
     private readonly market = inject(MarketService);
+    private readonly view = inject(DOCUMENT).defaultView;
     private readonly retries = new Subject<void>();
     private readonly productRetries = signal(0);
     private readonly storeId = toSignal(this.route.paramMap.pipe(map(params => params.get('id'))));
@@ -50,6 +52,11 @@ export class StoreProfile {
 
     readonly state = signal<StoreProfileState>({ status: 'loading' });
     readonly productsState = signal<StoreProductsState>({ status: 'loading' });
+    readonly prioritizeCover = computed(() => {
+        const store = this.state();
+        return store.status === 'ready' && !!store.vendor.vendorProfile.coverImage
+            && (this.view?.matchMedia?.('(min-width: 64rem)').matches ?? false);
+    });
     readonly currentProductPage = linkedSignal({
         source: () => [this.storeId(), this.marketCode()] as const,
         computation: () => STORE_CONFIG.PAGINATION.DEFAULT_PAGE,

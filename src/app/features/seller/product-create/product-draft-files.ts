@@ -108,12 +108,15 @@ export class ProductDraftFiles {
             await Promise.all(files.map(file => file.prepared));
             this.assertCurrent(session);
 
-            const images: CreateProductAsset[] = [];
-            for (const asset of assets.images) images.push(await this.resolveAsset(session, asset));
+            const urls = await this.resolveAssetUrls(session, selectedAssets);
+            const withUploadedUrl = (asset: CreateProductAsset): CreateProductAsset => {
+                const url = urls.get(asset.url);
+                return url && url !== asset.url ? { ...asset, url } : asset;
+            };
             const resolved: ProductDraftAssets = {
-                images,
-                glb: assets.glb ? await this.resolveAsset(session, assets.glb) : null,
-                usdz: assets.usdz ? await this.resolveAsset(session, assets.usdz) : null,
+                images: assets.images.map(withUploadedUrl),
+                glb: assets.glb && withUploadedUrl(assets.glb),
+                usdz: assets.usdz && withUploadedUrl(assets.usdz),
             };
             this.assertCurrent(session);
             const result = await persist(resolved);
@@ -145,17 +148,47 @@ export class ProductDraftFiles {
         }
     }
 
-    private async resolveAsset(session: DraftSession, asset: CreateProductAsset): Promise<CreateProductAsset> {
+    private async resolveAssetUrls(
+        session: DraftSession,
+        assets: CreateProductAsset[],
+    ): Promise<Map<string, string>> {
+        const byUrl = new Map<string, CreateProductAsset>();
+        for (const asset of assets) {
+            if (!byUrl.has(asset.url)) byUrl.set(asset.url, asset);
+        }
+        const queue = [...byUrl.values()];
+        const urls = new Map<string, string>();
+        let index = 0;
+        let failure: { error: unknown } | undefined;
+        const uploadNext = async () => {
+            while (!failure && index < queue.length) {
+                const asset = queue[index++];
+                try {
+                    urls.set(asset.url, await this.resolveAssetUrl(session, asset));
+                } catch (error) {
+                    failure ??= { error };
+                }
+            }
+        };
+
+        // Drain both workers before save() can roll back any successful uploads.
+        await Promise.all([uploadNext(), uploadNext()]);
+        if (failure) throw failure.error;
+        return urls;
+    }
+
+    private async resolveAssetUrl(session: DraftSession, asset: CreateProductAsset): Promise<string> {
         this.assertCurrent(session);
         const draft = session.files.get(asset.url);
         if (!draft) {
             if (asset.url.startsWith('blob:')) throw new DraftSubmissionCancelledError();
-            return asset;
+            return asset.url;
         }
         if (draft.removed) throw new DraftSubmissionCancelledError();
 
         const file = await draft.prepared;
         this.assertCurrent(session);
+        if (draft.removed) throw new DraftSubmissionCancelledError();
         if (!draft.upload) {
             try {
                 draft.upload = await firstValueFrom(this.uploads.uploadFile(
@@ -169,7 +202,7 @@ export class ProductDraftFiles {
         }
         this.assertCurrent(session);
         if (draft.removed) throw new DraftSubmissionCancelledError();
-        return { ...asset, url: draft.upload.url };
+        return draft.upload.url;
     }
 
     private assertCurrent(session: DraftSession): void {

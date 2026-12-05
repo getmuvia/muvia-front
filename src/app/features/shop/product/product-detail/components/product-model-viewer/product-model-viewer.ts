@@ -1,6 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -30,7 +31,6 @@ import { modelDimensionHotspots, type ModelViewerElement } from './model-dimensi
   styleUrl: './product-model-viewer.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(window:resize)': 'onWindowResize()',
     '(document:visibilitychange)': 'onDocumentVisibilityChange()',
   },
 })
@@ -45,7 +45,6 @@ export class ProductModelViewer implements OnDestroy {
   );
   private modelViewerImport: Promise<unknown> | null = null;
   private dimensionFrame: number | null = null;
-  private lastDimensionRenderAt = 0;
 
   readonly glbAsset = input.required<ProductAsset>();
   readonly usdzAsset = input<ProductAsset | null>(null);
@@ -70,11 +69,21 @@ export class ProductModelViewer implements OnDestroy {
       this.dialog().nativeElement.showModal();
       void this.loadModelViewer();
     });
+    afterRenderEffect({
+      read: onCleanup => {
+        const viewer = this.modelViewer()?.nativeElement;
+        if (!viewer || !this.showDimensions() || typeof ResizeObserver === 'undefined') return;
+
+        const observer = new ResizeObserver(() => this.scheduleDimensionLines());
+        observer.observe(viewer);
+        onCleanup(() => observer.disconnect());
+      },
+    });
   }
 
   closeModel3dViewer(event?: Event): void {
     event?.preventDefault();
-    this.stopDimensionTracking();
+    this.cancelDimensionFrame();
     this.dialog().nativeElement.close();
     this.close.emit();
   }
@@ -86,7 +95,7 @@ export class ProductModelViewer implements OnDestroy {
 
   onModelError(): void {
     this.viewerError.set(true);
-    this.stopDimensionTracking();
+    this.cancelDimensionFrame();
   }
 
   async activateAr(): Promise<void> {
@@ -104,13 +113,8 @@ export class ProductModelViewer implements OnDestroy {
     }
     if (!this.hasProductDimensions()) return;
 
-    requestAnimationFrame(() => {
-      this.positionDimensionHotspots();
-      if (this.showDimensions()) {
-        this.renderDimensionLines();
-        this.startDimensionTracking();
-      }
-    });
+    this.positionDimensionHotspots();
+    this.scheduleDimensionLines();
   }
 
   toggleDimensions(): void {
@@ -118,19 +122,16 @@ export class ProductModelViewer implements OnDestroy {
     this.showDimensions.set(shouldShow);
 
     if (!shouldShow) {
-      this.stopDimensionTracking();
+      this.cancelDimensionFrame();
       return;
     }
 
-    requestAnimationFrame(() => {
-      this.positionDimensionHotspots();
-      this.renderDimensionLines();
-      this.startDimensionTracking();
-    });
+    this.positionDimensionHotspots();
+    this.scheduleDimensionLines();
   }
 
   onCameraChange(): void {
-    this.startDimensionTracking();
+    this.scheduleDimensionLines();
   }
 
   onArStatus(event: Event): void {
@@ -139,26 +140,22 @@ export class ProductModelViewer implements OnDestroy {
     this.isArPresenting.set(isPresenting);
 
     if (isPresenting) {
-      this.stopDimensionTracking();
+      this.cancelDimensionFrame();
     } else {
-      this.startDimensionTracking();
+      this.scheduleDimensionLines();
     }
-  }
-
-  onWindowResize(): void {
-    this.startDimensionTracking();
   }
 
   onDocumentVisibilityChange(): void {
     if (this.document.hidden) {
-      this.stopDimensionTracking();
+      this.cancelDimensionFrame();
     } else {
-      this.startDimensionTracking();
+      this.scheduleDimensionLines();
     }
   }
 
   ngOnDestroy(): void {
-    this.stopDimensionTracking();
+    this.cancelDimensionFrame();
     const dialog = this.dialog().nativeElement;
     if (dialog.open) dialog.close();
   }
@@ -198,59 +195,38 @@ export class ProductModelViewer implements OnDestroy {
     }
   }
 
-  private startDimensionTracking(): void {
-    if (
-      !this.hasProductDimensions() ||
-      !this.showDimensions() ||
-      this.isArPresenting() ||
-      !isPlatformBrowser(this.platformId) ||
-      this.document.hidden ||
-      this.dimensionFrame !== null
-    ) {
-      return;
-    }
+  private scheduleDimensionLines(): void {
+    if (this.dimensionFrame !== null || !this.canRenderDimensionLines()) return;
 
-    const updateLines = (timestamp: number): void => {
-      if (!this.canTrackDimensionLines()) {
-        this.dimensionFrame = null;
-        return;
-      }
-
-      if (timestamp - this.lastDimensionRenderAt >= DIMENSION_RENDER_INTERVAL_MS) {
-        this.renderDimensionLines();
-        this.lastDimensionRenderAt = timestamp;
-      }
-
-      this.dimensionFrame = requestAnimationFrame(updateLines);
-    };
-
-    this.lastDimensionRenderAt = 0;
-    this.dimensionFrame = requestAnimationFrame(updateLines);
+    this.dimensionFrame = requestAnimationFrame(() => {
+      this.dimensionFrame = null;
+      if (this.canRenderDimensionLines()) this.renderDimensionLines();
+    });
   }
 
-  private stopDimensionTracking(): void {
-    if (this.dimensionFrame !== null && isPlatformBrowser(this.platformId)) {
-      cancelAnimationFrame(this.dimensionFrame);
-    }
+  private cancelDimensionFrame(): void {
+    if (this.dimensionFrame === null) return;
 
+    cancelAnimationFrame(this.dimensionFrame);
     this.dimensionFrame = null;
-    this.lastDimensionRenderAt = 0;
   }
 
-  private canTrackDimensionLines(): boolean {
+  private canRenderDimensionLines(): boolean {
     return (
       isPlatformBrowser(this.platformId) &&
       this.hasProductDimensions() &&
       this.showDimensions() &&
       !this.isArPresenting() &&
-      !this.document.hidden
+      !this.viewerError() &&
+      !this.document.hidden &&
+      this.dialog().nativeElement.open
     );
   }
 
   private renderDimensionLines(): void {
     const viewer = this.modelViewer()?.nativeElement;
     const svg = this.dimensionLines()?.nativeElement;
-    if (!viewer?.queryHotspot || !svg || !this.showDimensions() || this.isArPresenting()) return;
+    if (!viewer?.queryHotspot || !svg) return;
 
     const lineDefinitions = [
       ['width', 'hotspot-width-start', 'hotspot-width-end'],
@@ -271,5 +247,3 @@ export class ProductModelViewer implements OnDestroy {
     }
   }
 }
-
-const DIMENSION_RENDER_INTERVAL_MS = 1000 / 30;

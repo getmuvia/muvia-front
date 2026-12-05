@@ -11,6 +11,7 @@
       @if (showImage()) {
         <img
           [ngSrc]="imageUrl()"
+          [sizes]="imageSizes()"
           [alt]="altText()"
           fill
           [priority]="priority()"

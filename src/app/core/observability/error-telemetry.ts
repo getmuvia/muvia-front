@@ -75,7 +75,7 @@ export class ErrorTelemetryService {
       context: null,
       correlationId,
       httpMethod: request.method,
-      httpPath: this.sanitizePath(request.urlWithParams),
+      httpPath: request.urlWithParams,
       httpStatus: error.status,
       errorKind: appError.kind,
       errorCode: appError.code,
@@ -143,7 +143,7 @@ export class ErrorTelemetryService {
       message: sanitizedMessage || 'Unexpected application error',
       errorName: partial.errorName ? this.sanitizeText(partial.errorName, 100, false) : null,
       stack: sanitizedStack,
-      route: this.currentRoute(),
+      route: this.sanitizePath(this.document.location?.pathname ?? '/'),
       environment: environment.name,
       release: APP_RELEASE,
       runtime: isPlatformBrowser(this.platformId) ? 'browser' : 'server',
@@ -175,21 +175,16 @@ export class ErrorTelemetryService {
     if (error instanceof Error) {
       return {
         name: error.name || 'Error',
-        message: this.sanitizeText(error.message || 'Unexpected application error', 500, false),
-        stack: error.stack ? this.sanitizeText(error.stack, 8000, true) : null,
+        message: error.message || 'Unexpected application error',
+        stack: error.stack ?? null,
       };
     }
 
     return {
       name: null,
-      message: this.sanitizeText(String(error ?? 'Unexpected application error'), 500, false),
+      message: String(error ?? 'Unexpected application error'),
       stack: null,
     };
-  }
-
-  private currentRoute(): string {
-    const pathname = this.document.location?.pathname ?? '/';
-    return this.sanitizePath(pathname);
   }
 
   private sanitizePath(value: string): string {

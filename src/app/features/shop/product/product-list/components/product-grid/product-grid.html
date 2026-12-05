@@ -16,7 +16,10 @@
 } @else {
   <div class="catalog-grid">
     @for (product of products(); track product.id) {
-      <app-product-card [product]="product" />
+      <app-product-card
+        [product]="product"
+        imageSizes="(min-width: 1100px) 23vw, (min-width: 768px) 30vw, 46vw"
+      />
     }
   </div>
 }

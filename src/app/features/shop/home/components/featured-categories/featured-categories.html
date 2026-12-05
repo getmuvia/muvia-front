@@ -25,6 +25,10 @@
       >
         <img
           [ngSrc]="cat.image"
+          ngSrcset="360w, 720w, 900w"
+          sizes="(min-width: 64rem) calc((min(100vw, 112.5rem) - 2 * clamp(1rem, 3vw, 3rem) - 0.75rem) / 4),
+                 (min-width: 40rem) calc((100vw - 2 * clamp(1rem, 3vw, 3rem) - 0.25rem) / 2),
+                 calc(100vw - 2 * clamp(1rem, 3vw, 3rem))"
           [alt]="cat | categoryName"
           fill
           class="object-cover transition-transform duration-700 ease-out group-hover:scale-105"

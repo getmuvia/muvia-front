@@ -116,23 +116,61 @@ describe('ProductDraftFiles', () => {
         expect(deleteFile).not.toHaveBeenCalled();
     });
 
-    it('rolls back an earlier upload when a later file fails and keeps local files for retry', async () => {
+    it('uploads two files at a time and persists images in gallery order', async () => {
+        const first = new Subject<UploadResponse>();
+        const second = new Subject<UploadResponse>();
+        const third = new Subject<UploadResponse>();
+        const assets = images(...['first', 'second', 'third'].map(name =>
+            draft.createPreview(new File(['image'], name + '.webp', { type: 'image/webp' }), 'image'),
+        ));
+        uploadFile.mockReturnValueOnce(first).mockReturnValueOnce(second).mockReturnValueOnce(third);
+        const persist = vi.fn().mockResolvedValue(undefined);
+        const save = draft.save(assets, persist);
+
+        await vi.waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(2));
+        second.next({ key: 'second', url: 'https://storage.example/second.webp' });
+        await vi.waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(3));
+        third.next({ key: 'third', url: 'https://storage.example/third.webp' });
+        expect(persist).not.toHaveBeenCalled();
+        first.next({ key: 'first', url: 'https://storage.example/first.webp' });
+        await save;
+
+        expect(persist).toHaveBeenCalledWith({
+            images: assets.images.map((asset, index) => ({
+                ...asset, url: 'https://storage.example/' + ['first', 'second', 'third'][index] + '.webp',
+            })),
+            glb: null,
+            usdz: null,
+        });
+    });
+
+    it('waits for active uploads before rolling back a partial failure and allows retry', async () => {
         const failure = new Error('Storage unavailable');
         const second = new File(['image'], 'second.webp', { type: 'image/webp' });
-        const assets = images(draft.createPreview(localFile, 'image'), draft.createPreview(second, 'image'));
-        uploadFile.mockReturnValueOnce(of(uploaded)).mockReturnValueOnce(throwError(() => failure));
+        const third = new File(['image'], 'third.webp', { type: 'image/webp' });
+        const assets = images(...[localFile, second, third].map(file => draft.createPreview(file, 'image')));
+        const pending = new Subject<UploadResponse>();
+        const broken = new Subject<UploadResponse>();
+        uploadFile.mockReturnValueOnce(pending).mockReturnValueOnce(broken);
         const persist = vi.fn().mockResolvedValue(undefined);
 
-        await expect(draft.save(assets, persist)).rejects.toMatchObject({
+        const save = expect(draft.save(assets, persist)).rejects.toMatchObject({
             fileName: 'second.webp', cause: failure,
         });
+        await vi.waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(2));
+        broken.error(failure);
+        await Promise.resolve();
+        expect(deleteFile).not.toHaveBeenCalled();
+        pending.next(uploaded);
+        await save;
 
+        expect(uploadFile).toHaveBeenCalledTimes(2);
         expect(persist).not.toHaveBeenCalled();
-        expect(deleteFile).toHaveBeenCalledWith(uploaded.key);
-        expect(draft.pendingCount()).toBe(2);
+        expect(deleteFile).toHaveBeenCalledExactlyOnceWith(uploaded.key);
+        expect(draft.pendingCount()).toBe(3);
         expect(revokeObjectURL).not.toHaveBeenCalled();
         await draft.save(assets, persist);
-        expect(uploadFile).toHaveBeenCalledTimes(4);
+        expect(uploadFile).toHaveBeenCalledTimes(5);
         expect(draft.pendingCount()).toBe(0);
     });
 

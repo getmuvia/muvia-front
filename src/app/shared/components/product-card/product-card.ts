@@ -26,6 +26,7 @@ export class ProductCard {
   private readonly market = inject(MarketService);
   readonly product = input.required<ProductPreview>();
   readonly priority = input<boolean>(false);
+  readonly imageSizes = input('(min-width: 64rem) 23vw, (min-width: 40rem) 45vw, 92vw');
   readonly showEditButton = input<boolean>(false);
 
   private readonly imageAsset = computed(() => {

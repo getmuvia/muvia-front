@@ -1,5 +1,8 @@
 import { Location } from '@angular/common';
 import { inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, PRIMARY_OUTLET, Router } from '@angular/router';
+import { filter, take } from 'rxjs';
 import { AuthService } from '@core/auth/services/auth';
 import { MarketService } from '@core/services/market/market';
 import { I18nService } from '@core/services/i18n/i18n';
@@ -15,7 +18,15 @@ export const appInit = (): void => {
     const market = inject(MarketService);
     const entryPath = inject(Location).path().split(/[?#]/, 1)[0];
     if (!entryPath || entryPath === '/home') {
-        inject(NewArrivalsStore).prefetch();
+        const arrivals = inject(NewArrivalsStore);
+        const router = inject(Router);
+        arrivals.prefetch();
+        router.events.pipe(
+            filter(event => event instanceof NavigationEnd
+                && router.parseUrl(event.urlAfterRedirects).root.children[PRIMARY_OUTLET]?.segments[0]?.path !== 'home'),
+            take(1),
+            takeUntilDestroyed(),
+        ).subscribe(() => arrivals.releasePrefetch());
     }
     void market.initialize();
     void auth.verifySession();

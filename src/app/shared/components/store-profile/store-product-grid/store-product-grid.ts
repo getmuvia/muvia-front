@@ -12,4 +12,5 @@ import { ProductCard } from '@shared/components/product-card/product-card';
 export class StoreProductGrid {
     readonly products = input<ProductPreview[]>([]);
     readonly editable = input(false);
+    readonly prioritizeFirst = input(true);
 }

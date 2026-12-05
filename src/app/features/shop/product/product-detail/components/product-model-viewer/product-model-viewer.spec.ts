@@ -112,6 +112,7 @@ describe('Product model viewer', () => {
       position: '0.7 0.75 -0.3',
     });
     expect(fixture.nativeElement.querySelector('.dimension-label').textContent).toContain('140 cm');
+    fixture.componentInstance.onCameraChange();
     fixture.componentInstance.onArStatus(
       new CustomEvent('ar-status', { detail: { status: 'session-started' } }),
     );
@@ -124,6 +125,52 @@ describe('Product model viewer', () => {
     fixture.componentInstance.closeModel3dViewer();
     expect(closeDialog).toHaveBeenCalled();
     expect(cancelAnimationFrame).toHaveBeenCalled();
+  });
+
+  it('draws once per change, idles between changes, and cancels a pending draw when hidden', () => {
+    let resize: (() => void) | undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { resize = callback; }
+      observe(): void {}
+      disconnect = disconnect;
+    });
+    const viewer = fixture.nativeElement.querySelector('model-viewer') as HTMLElement;
+    let x = 10;
+    const queryHotspot = vi.fn(() => ({ canvasPosition: { x, y: 20, z: 0 } }));
+    Object.assign(viewer, { queryHotspot });
+    const requested = vi.mocked(requestAnimationFrame).mockClear();
+    const component = fixture.componentInstance;
+    component.toggleDimensions();
+    const draw = requested.mock.calls.at(-1)![0];
+    fixture.detectChanges();
+    expect(viewer.hasAttribute('auto-rotate')).toBe(false);
+
+    const scheduled = requested.mock.calls.length;
+    component.onCameraChange();
+    component.onCameraChange();
+    expect(requested).toHaveBeenCalledTimes(scheduled);
+    draw(16);
+    expect(queryHotspot).toHaveBeenCalledTimes(6);
+    expect(requested).toHaveBeenCalledTimes(scheduled);
+    const line = fixture.nativeElement.querySelector('line[data-dimension-line=width]');
+    expect(line.getAttribute('x1')).toBe('10');
+
+    x = 42;
+    expect(resize).toBeDefined();
+    resize?.();
+    component.onCameraChange();
+    expect(requested).toHaveBeenCalledTimes(scheduled + 1);
+    requested.mock.calls.at(-1)![0](32);
+    expect(line.getAttribute('x1')).toBe('42');
+    expect(requested).toHaveBeenCalledTimes(scheduled + 1);
+
+    component.onCameraChange();
+    component.toggleDimensions();
+    fixture.detectChanges();
+    expect(cancelAnimationFrame).toHaveBeenCalledWith(1);
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(viewer.hasAttribute('auto-rotate')).toBe(true);
   });
 
   it('lets customers retry an asset that fails to load', () => {
