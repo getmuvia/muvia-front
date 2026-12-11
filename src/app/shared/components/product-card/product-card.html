@@ -42,11 +42,13 @@
   </div>
 
   <div class="product-info flex flex-col items-start gap-1 px-0.5">
-    <p
-      class="product-category font-body font-semibold uppercase tracking-[0.12em] text-ink type-caption"
-    >
-      {{ product().category | categoryName }}
-    </p>
+    @if (showCategory()) {
+      <p
+        class="product-category font-body font-semibold uppercase tracking-[0.12em] text-ink type-caption"
+      >
+        {{ product().category | categoryName }}
+      </p>
+    }
 
     <a [routerLink]="['/products', product().id]" class="block no-underline">
       <h3

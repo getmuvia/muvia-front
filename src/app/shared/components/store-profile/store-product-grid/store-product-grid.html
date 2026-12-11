@@ -3,6 +3,7 @@
     <app-product-card
       [product]="product"
       [priority]="i === 0 && prioritizeFirst()"
+      [showCategory]="showCategory()"
       [showEditButton]="editable()"
     ></app-product-card>
   } @empty {

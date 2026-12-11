@@ -22,7 +22,7 @@ describe('Public StoreProfile', () => {
     };
     const product = {
         id: 'product-one', title: 'Chair', price: 100, currencyCode: 'BOB',
-        primaryImage: null, category: null,
+        primaryImage: null, category: { id: 'chairs', code: 'CHAIR', name: 'Chairs' },
     };
 
     const catalogRequest = (sellerId = firstStoreId, page = 1, marketCode = 'BO') => {
@@ -73,6 +73,7 @@ describe('Public StoreProfile', () => {
         expect(sidebar?.textContent).toContain('09:00');
         expect(element.querySelector('a[href="https://example.com"]')).not.toBeNull();
         expect(element.querySelector('app-product-card h3')?.textContent?.trim()).toBe('Chair');
+        expect(element.querySelector('app-product-card .product-category')).toBeNull();
         expect(element.querySelector('a[href="/products/product-one"]')).not.toBeNull();
         expect(element.querySelector('app-edit-trigger-button')).toBeNull();
         expect(element.querySelector('a[href*="/seller/"]')).toBeNull();

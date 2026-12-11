@@ -141,7 +141,7 @@
         }
       </div>
     } @else {
-      <app-store-product-grid [products]="visibleProducts()" [editable]="true" />
+      <app-store-product-grid [products]="visibleProducts()" [editable]="true" [showCategory]="true" />
       @if (totalProductPages() > 1) {
         <app-pagination
           [currentPage]="currentProductPage()"

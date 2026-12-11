@@ -55,7 +55,7 @@ describe('ProductCard', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders a legacy catalog projection with a category name and no category code', () => {
+  it('shows the category in a seller card for an older product without a category code', () => {
     const summary: ProductSummary = {
       id: 'summary-id',
       title: 'Escritorio',
@@ -65,6 +65,7 @@ describe('ProductCard', () => {
       primaryImage: { url: 'https://example.com/desk.webp', alt: 'Vista del escritorio' },
     };
     fixture.componentRef.setInput('product', summary);
+    fixture.componentRef.setInput('showCategory', true);
     fixture.detectChanges();
 
     expect(component.imageUrl()).toBe('https://example.com/desk.webp');
@@ -73,25 +74,25 @@ describe('ProductCard', () => {
     expect(fixture.nativeElement.textContent).toContain('800,00');
   });
 
-  it('handles a catalog product without a category or an image', () => {
+  it('shows the seller card fallbacks when the category and image are missing', () => {
     fixture.componentRef.setInput('product', {
       id: 'summary-id', title: 'Producto', price: 0, currencyCode: 'BOB',
       category: null, primaryImage: null,
     });
+    fixture.componentRef.setInput('showCategory', true);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sin categoría');
     expect(fixture.nativeElement.textContent).toContain('Imagen no disponible');
   });
 
-  it('renders the category and currency and keeps the detail link for a search result', () => {
+  it('shows the currency and detail link for a public search result without a category label', () => {
     fixture.componentRef.setInput('product', mapSearchResultToSummary({
       id: 'search-id', title: 'Escritorio', price: 35.5, currencyCode: 'USD',
       category: { id: 'desk-category', code: 'DESK', name: 'Escritorios' },
       description: null, imageUrl: null, score: 0.8, matchType: 'hybrid',
     }));
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Escritorios');
-    expect(fixture.nativeElement.textContent).not.toContain('Sin categoría');
+    expect(fixture.nativeElement.querySelector('.product-category')).toBeNull();
     const price = fixture.nativeElement.querySelector('.product-price').textContent as string;
     expect(price).toContain('USD');
     expect(price).toContain('35,50');
