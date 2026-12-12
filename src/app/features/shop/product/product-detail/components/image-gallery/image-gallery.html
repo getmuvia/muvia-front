@@ -51,34 +51,19 @@
 
 <dialog
   #imageViewer
-  aria-labelledby="gallery-viewer-title"
+  [attr.aria-label]="title() || ('catalog.productImages' | translate)"
   (close)="viewerOpen.set(false)"
   (keydown)="onViewerKeydown($event)"
-  class="m-auto h-dvh max-h-dvh w-full max-w-full flex-col gap-4 overflow-auto bg-ink p-4 text-canvas open:flex backdrop:bg-ink/70 sm:h-5/6 sm:w-11/12 sm:max-w-5xl sm:p-8"
+  class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden overscroll-none bg-transparent p-0 text-on-graphite backdrop:bg-ink/75 backdrop:backdrop-blur-sm"
 >
-  <header class="flex shrink-0 items-start justify-between gap-3">
-    <div class="min-w-0">
-      <h2 id="gallery-viewer-title" class="wrap-anywhere type-page-title">{{ title() }}</h2>
-      <p aria-live="polite" class="mt-1 type-caption">
-        {{ 'catalog.galleryImageCount' | translate: { index: selectedIndex() + 1, total: imageAssets().length } }}
-      </p>
-    </div>
-    <form method="dialog">
-      <button
-        type="submit"
-        autofocus
-        [attr.aria-label]="'common.close' | translate"
-        class="flex size-11 cursor-pointer items-center justify-center focus-visible:outline-canvas"
-      >
-        <span class="material-symbols-outlined icon-md" aria-hidden="true">close</span>
-      </button>
-    </form>
-  </header>
-
   @if (viewerOpen()) {
+    <p class="sr-only" aria-live="polite" aria-atomic="true">
+      {{ 'catalog.galleryImageCount' | translate: { index: selectedIndex() + 1, total: imageAssets().length } }}
+    </p>
     <div
-      class="relative min-h-(--control-height) flex-1 touch-pan-y touch-pinch-zoom"
+      class="flex size-full touch-pinch-zoom items-center justify-center max-sm:portrait:py-16"
       (touchstart)="startSwipe($event)"
+      (touchmove)="moveSwipe($event)"
       (touchend)="endSwipe($event)"
       (touchcancel)="cancelSwipe()"
     >
@@ -90,48 +75,32 @@
             [src]="asset.url"
             [alt]="asset.metadata?.alt || ('catalog.productImage' | translate: { title: title(), index: selectedIndex() + 1 })"
             (error)="markImageUnavailable(asset.url)"
-            class="absolute inset-0 size-full object-contain"
+            class="h-5/6 w-4/5 object-contain max-sm:portrait:size-full"
           />
         }
       }
     </div>
-
-    @if (hasMultipleImages()) {
-      <div class="flex min-w-0 shrink-0 items-center justify-center gap-2">
-        <button
-          type="button"
-          (click)="stepImage(-1)"
-          [attr.aria-label]="'catalog.previousImage' | translate"
-          class="flex size-11 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-canvas"
-        >
-          <span class="material-symbols-outlined icon-md" aria-hidden="true">chevron_left</span>
-        </button>
-        <div role="group" [attr.aria-label]="'catalog.productImages' | translate" class="flex min-w-0 gap-1.5 overflow-x-auto p-1">
-          @for (asset of imageAssets(); track asset.id; let index = $index) {
-            <button
-              type="button"
-              (click)="selectImage(index)"
-              [attr.aria-pressed]="selectedIndex() === index"
-              [attr.aria-label]="'catalog.viewImage' | translate: { index: index + 1 }"
-              class="size-12 shrink-0 cursor-pointer overflow-hidden border border-line focus-visible:outline-canvas aria-pressed:border-action aria-pressed:ring-2 aria-pressed:ring-action sm:w-16"
-            >
-              @if (failedUrls().has(asset.url)) {
-                <span aria-hidden="true" class="material-symbols-outlined icon-md">image_not_supported</span>
-              } @else {
-                <img [src]="asset.url" alt="" loading="lazy" decoding="async" class="size-full object-cover" />
-              }
-            </button>
-          }
-        </div>
-        <button
-          type="button"
-          (click)="stepImage(1)"
-          [attr.aria-label]="'catalog.nextImage' | translate"
-          class="flex size-11 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-canvas"
-        >
-          <span class="material-symbols-outlined icon-md" aria-hidden="true">chevron_right</span>
-        </button>
-      </div>
-    }
   }
+
+  <form
+    method="dialog"
+    class="pointer-events-none absolute inset-0 flex items-center justify-between p-3 sm:p-4 max-sm:portrait:items-end *:pointer-events-auto *:grid *:size-11 *:cursor-pointer *:touch-manipulation *:place-items-center *:bg-graphite *:hover:bg-ink *:focus-visible:outline-on-graphite"
+  >
+    <button
+      type="submit"
+      autofocus
+      [attr.aria-label]="'common.close' | translate"
+      class="absolute end-3 top-3 sm:end-5 sm:top-5"
+    >
+      <span class="material-symbols-outlined icon-lg" aria-hidden="true">close</span>
+    </button>
+    @if (hasMultipleImages()) {
+      <button type="button" (click)="stepImage(-1)" [attr.aria-label]="'catalog.previousImage' | translate">
+        <span class="material-symbols-outlined icon-lg" aria-hidden="true">chevron_left</span>
+      </button>
+      <button type="button" (click)="stepImage(1)" [attr.aria-label]="'catalog.nextImage' | translate">
+        <span class="material-symbols-outlined icon-lg" aria-hidden="true">chevron_right</span>
+      </button>
+    }
+  </form>
 </dialog>

@@ -74,6 +74,11 @@ export class ImageGallery {
     this.touchStart = touch ? { x: touch.clientX, y: touch.clientY } : null;
   }
 
+  moveSwipe(event: TouchEvent): void {
+    // Prevent momentum scrolling from consuming the next tap without intercepting pinch zoom.
+    if (this.touchStart && event.touches.length === 1 && event.cancelable) event.preventDefault();
+  }
+
   endSwipe(event: TouchEvent): void {
     const start = this.touchStart;
     this.cancelSwipe();

@@ -27,24 +27,76 @@ describe('Published product gallery', () => {
     expect(product.assets.map((asset) => asset.id)).toEqual(['secondary', 'primary']);
   });
 
-  it('opens the clicked mosaic photo and navigates with thumbnails and the arrow keys', () => {
+  it('shows only the selected photo and navigates with side controls and arrow keys', () => {
     const dialog = page.querySelector('dialog')!;
     dialog.showModal = vi.fn();
 
     page.querySelectorAll<HTMLButtonElement>('section button')[1].click();
     fixture.detectChanges();
     expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(dialog.getAttribute('aria-label')).toBe(product.title);
+    expect(dialog.querySelectorAll('img')).toHaveLength(1);
+    expect(dialog.querySelectorAll('button')).toHaveLength(3);
+    expect(dialog.querySelector('[aria-live]')?.textContent?.trim()).toBe('Imagen 2 de 2');
     expect(dialog.querySelector('img')?.getAttribute('src')).toBe('https://example.test/secondary.webp');
 
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
     expect(dialog.querySelector('img')?.getAttribute('src')).toBe('https://example.test/primary.webp');
+    expect(dialog.querySelector('[aria-live]')?.textContent?.trim()).toBe('Imagen 1 de 2');
 
-    dialog.querySelectorAll<HTMLButtonElement>('[aria-pressed]')[1].click();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Imagen anterior"]')!.click();
     fixture.detectChanges();
-    expect(dialog.querySelector('[aria-pressed="true"] img')?.getAttribute('src')).toBe(
-      'https://example.test/secondary.webp',
-    );
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('https://example.test/secondary.webp');
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Imagen siguiente"]')!.click();
+    fixture.detectChanges();
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('https://example.test/primary.webp');
+  });
+
+  it('handles a single-finger swipe but leaves pinch zoom to the browser', () => {
+    const dialog = page.querySelector('dialog')!;
+    dialog.showModal = vi.fn();
+    page.querySelector<HTMLButtonElement>('section button')!.click();
+    fixture.detectChanges();
+    const photo = dialog.querySelector('img')!;
+    const start = { clientX: 180, clientY: 90 };
+    const end = { clientX: 60, clientY: 90 };
+    const touch = (type: string, points: typeof start[]) => {
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+        touches: type === 'touchend' ? [] : points,
+        changedTouches: points,
+      });
+      photo.dispatchEvent(event);
+      return event;
+    };
+
+    touch('touchstart', [start]);
+    expect(touch('touchmove', [end]).defaultPrevented).toBe(true);
+    touch('touchend', [end]);
+    fixture.detectChanges();
+    expect(photo.getAttribute('src')).toBe('https://example.test/secondary.webp');
+
+    touch('touchstart', [start]);
+    touch('touchstart', [start, end]);
+    expect(touch('touchmove', [start, end]).defaultPrevented).toBe(false);
+    touch('touchend', [end]);
+    fixture.detectChanges();
+    expect(photo.getAttribute('src')).toBe('https://example.test/secondary.webp');
+  });
+
+  it('offers only the close control for a single photo and releases the image on close', () => {
+    fixture.componentRef.setInput('assets', [imageFixture('only')]);
+    fixture.detectChanges();
+    const dialog = page.querySelector('dialog')!;
+    dialog.showModal = vi.fn();
+    page.querySelector<HTMLButtonElement>('section button')!.click();
+    fixture.detectChanges();
+    expect(dialog.querySelectorAll('button')).toHaveLength(1);
+    expect(dialog.querySelector('button')?.getAttribute('aria-label')).toBe('Cerrar');
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('https://example.test/only.webp');
+    dialog.dispatchEvent(new Event('close'));
+    fixture.detectChanges();
+    expect(dialog.querySelector('img')).toBeNull();
   });
 
   it('limits the mosaic to five photos while exposing all photos in the viewer', () => {
@@ -59,10 +111,12 @@ describe('Published product gallery', () => {
     dialog.showModal = vi.fn();
     tiles[4].click();
     fixture.detectChanges();
-    expect(dialog.querySelectorAll('[aria-pressed]')).toHaveLength(7);
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    fixture.detectChanges();
-    expect(dialog.querySelector('img')?.getAttribute('src')).toBe(assets[5].url);
+    const next = dialog.querySelector<HTMLButtonElement>('[aria-label="Imagen siguiente"]')!;
+    for (const index of [4, 5, 6, 0, 1, 2, 3]) {
+      expect(dialog.querySelector('img')?.getAttribute('src')).toBe(assets[index].url);
+      next.click();
+      fixture.detectChanges();
+    }
   });
 
   it('resets image selection when navigating to a different product', () => {
