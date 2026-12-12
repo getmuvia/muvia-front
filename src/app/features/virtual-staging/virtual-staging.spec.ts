@@ -1,10 +1,11 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { AuthStateService } from '@core/auth/services/auth-state';
 
-import { ProductSummary } from '@core/models/product/product-summary';
+import type { VirtualStagingQuota } from '@core/models/ai/virtual-staging.models';
+import type { ProductSummary } from '@core/models/product/product-summary';
 import { MarketService } from '@core/services/market/market';
 import { ProductService, type PaginatedResponse, type SearchParams } from '@core/services/product/product';
 import { VirtualStagingService } from '@core/services/virtual-staging/virtual-staging';
@@ -147,13 +148,15 @@ describe('VirtualStagingCatalogStore', () => {
 describe('VirtualStaging', () => {
   let component: VirtualStaging;
   let fixture: ComponentFixture<VirtualStaging>;
+  let quota: WritableSignal<VirtualStagingQuota>;
   let searchProducts: ReturnType<typeof vi.fn>;
   let getQuota: ReturnType<typeof vi.fn>;
   let generateStagedRoom: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    quota = signal({ limit: 10, remaining: 10 });
     searchProducts = vi.fn(({ page = 1 }: SearchParams) => of(productPage(`product-page-${page}`, page)));
-    getQuota = vi.fn().mockReturnValue(of({ limit: 10, remaining: 10 }));
+    getQuota = vi.fn(() => of(quota()));
     generateStagedRoom = vi.fn().mockReturnValue(of({ stagedImageUrl: 'https://storage.example/staged.webp' }));
 
     await TestBed.configureTestingModule({
@@ -163,7 +166,7 @@ describe('VirtualStaging', () => {
         {
           provide: VirtualStagingService,
           useValue: {
-            quota: signal({ limit: 10, remaining: 10 }).asReadonly(),
+            quota: quota.asReadonly(),
             getQuota,
             generateStagedRoom,
           },
@@ -239,6 +242,60 @@ describe('VirtualStaging', () => {
     }));
   });
 
+  it('shows the chosen product once and keeps it visible when browsing another page', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const product = component.catalog.products()[0];
+    component.selectProduct(product);
+    fixture.detectChanges();
+
+    expect(page.querySelector('[role="radiogroup"] button')?.textContent).toContain('Elegido');
+    expect(page.textContent).not.toContain('Producto seleccionado');
+
+    component.catalog.changePage(2);
+    fixture.detectChanges();
+
+    expect(page.querySelector('input:checked')).toBeNull();
+    expect(page.textContent).toContain('Producto seleccionado');
+    expect(page.textContent).toContain(product.title);
+    expect(component.selectedProduct()).toBe(product);
+
+    component.catalog.changePage(1);
+    fixture.detectChanges();
+    expect(page.textContent).not.toContain('Producto seleccionado');
+    expect(page.querySelector('input:checked')?.getAttribute('aria-label')).toBe(product.title);
+    page.querySelector<HTMLButtonElement>('[role="radiogroup"] button')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('input:checked')).toBeNull();
+    expect(component.selectedProduct()).toBeNull();
+    expect(TestBed.inject(Router).navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { productId: null },
+    }));
+  });
+
+  it('allows generation only with a photo, a product and confirmed remaining quota', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const file = page.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const generate = page.querySelector<HTMLButtonElement>('button[aria-describedby="generation-help"]')!;
+    expect(file.disabled).toBe(false);
+    expect(generate.disabled).toBe(true);
+
+    component.selectedFile.set(new File(['room'], 'room.png', { type: 'image/png' }));
+    fixture.detectChanges();
+    expect(generate.disabled).toBe(true);
+    component.selectProduct(component.catalog.products()[0]);
+    fixture.detectChanges();
+    expect(generate.disabled).toBe(false);
+    expect(generateStagedRoom).not.toHaveBeenCalled();
+
+    quota.set({ remaining: 0, limit: 5 });
+    fixture.detectChanges();
+    expect(file.disabled).toBe(true);
+    expect(generate.disabled).toBe(true);
+    expect(page.textContent).toContain('0 de 5 generaciones disponibles hoy');
+    expect(page.textContent).toContain('Límite diario alcanzado');
+    expect(page.textContent).toContain('Mañana volverás a tener 5 generaciones disponibles.');
+  });
+
   it('releases the old selection and ignores a generation that resolves after an account switch', async () => {
     const response = new Subject<{ stagedImageUrl: string }>();
     generateStagedRoom.mockReturnValueOnce(response);
@@ -270,11 +327,13 @@ describe('VirtualStaging', () => {
     expect(component.quotaErrorMessage()).toBe(
       'errors.weCouldNotCheckYourAvailableGenerationsTryAgain',
     );
+    expect(component.canSelectPhoto()).toBe(false);
 
     getQuota.mockReturnValueOnce(of({ limit: 10, remaining: 9 }));
     await component.retryQuota();
 
     expect(component.quotaErrorMessage()).toBeNull();
+    expect(component.canSelectPhoto()).toBe(true);
   });
 });
 

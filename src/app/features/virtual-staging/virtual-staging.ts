@@ -26,7 +26,6 @@ import { VirtualStagingCatalogStore } from './virtual-staging-catalog.store';
     imports: [TranslatePipe, Pagination, ProductPrice],
     providers: [VirtualStagingCatalogStore],
     templateUrl: './virtual-staging.html',
-    styleUrl: './virtual-staging.css'
 })
 export class VirtualStaging implements OnInit, OnDestroy {
     private readonly stagingService = inject(VirtualStagingService);
@@ -46,16 +45,21 @@ export class VirtualStaging implements OnInit, OnDestroy {
     selectedFile = signal<File | null>(null);
     selectedProduct = signal<ProductSummary | null>(null);
     readonly selectedProductId = computed(() => this.selectedProduct()?.id ?? null);
+    readonly offPageSelection = computed(() => {
+        const selected = this.selectedProduct();
+        return selected && !this.catalog.products().some(product => product.id === selected.id)
+            ? selected
+            : null;
+    });
     previewUrl = signal<string | null>(null);
     readonly quota = this.stagingService.quota;
-    readonly canGenerate = computed(() => {
-        const quota = this.quota();
-        return !!this.selectedFile()
-            && !!this.selectedProductId()
-            && !!quota
-            && quota.remaining > 0
-            && !this.isGenerating();
-    });
+    readonly canSelectPhoto = computed(() =>
+        !this.isGenerating() && !this.isQuotaLoading() && !this.quotaErrorMessage()
+            && (this.quota()?.remaining ?? 0) > 0
+    );
+    readonly canGenerate = computed(() =>
+        this.canSelectPhoto() && !!this.selectedFile() && !!this.selectedProductId()
+    );
 
     ngOnInit(): void {
         this.authState.sessionChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -97,10 +101,7 @@ export class VirtualStaging implements OnInit, OnDestroy {
         event.preventDefault();
         event.stopPropagation();
 
-        const quota = this.quota();
-        if (!this.isGenerating() && !!quota && quota.remaining > 0) {
-            this.dragActive.set(true);
-        }
+        this.dragActive.set(this.canSelectPhoto());
     }
 
     onDragLeave(event: DragEvent): void {
@@ -177,10 +178,7 @@ export class VirtualStaging implements OnInit, OnDestroy {
     }
 
     private selectFile(file: File): void {
-        const quota = this.quota();
-        if (this.isQuotaLoading() || !quota || quota.remaining === 0 || this.isGenerating()) {
-            return;
-        }
+        if (!this.canSelectPhoto()) return;
 
         if (!file.type.startsWith('image/')) {
             this.errorMessage.set('common.selectAValidImageFile');
