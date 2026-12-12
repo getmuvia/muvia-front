@@ -24,7 +24,6 @@ export interface ProductFormData {
   dimensionWidth: number;
   dimensionHeight: number;
   dimensionDepth: number;
-  dimensionUnit: string;
 }
 
 /**
@@ -47,5 +46,4 @@ export const INITIAL_PRODUCT_FORM: ProductFormData = {
   dimensionWidth: 0,
   dimensionHeight: 0,
   dimensionDepth: 0,
-  dimensionUnit: 'cm',
 };

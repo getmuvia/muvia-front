@@ -16,7 +16,8 @@
         class="w-full rounded-control border border-line bg-canvas p-3 text-ink transition-colors focus:border-ink focus:ring-0 font-body type-control"
         [placeholder]="'common.width' | translate"
         type="number"
-        step="0.01"
+        inputmode="decimal"
+        [step]="measurementStep"
       />
       <span class="text-ink">×</span>
       <input
@@ -30,7 +31,8 @@
         class="w-full rounded-control border border-line bg-canvas p-3 text-ink transition-colors focus:border-ink focus:ring-0 font-body type-control"
         [placeholder]="'common.depth' | translate"
         type="number"
-        step="0.01"
+        inputmode="decimal"
+        [step]="measurementStep"
       />
       <span class="text-ink">×</span>
       <input
@@ -44,18 +46,9 @@
         class="w-full rounded-control border border-line bg-canvas p-3 text-ink transition-colors focus:border-ink focus:ring-0 font-body type-control"
         [placeholder]="'common.height' | translate"
         type="number"
-        step="0.01"
+        inputmode="decimal"
+        [step]="measurementStep"
       />
-      <select
-        id="product-dimension-unit"
-        [formField]="dimensionUnitField()"
-        [attr.aria-label]="'seller.measurementUnit' | translate"
-        class="rounded-control border border-line bg-canvas p-3 text-ink transition-colors focus:border-ink focus:ring-0 font-body type-control"
-      >
-        <option value="cm">cm</option>
-        <option value="m">m</option>
-        <option value="in">in</option>
-      </select>
     </div>
     @if (
       isFieldInvalid(dimensionWidthField()) ||

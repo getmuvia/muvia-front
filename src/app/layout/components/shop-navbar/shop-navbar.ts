@@ -31,7 +31,6 @@ import { I18nService } from '@core/services/i18n/i18n';
   styleUrl: './shop-navbar.css',
   host: {
     '[class.product-detail-navbar]': 'isProductDetail()',
-    '[class.product-search-open]': 'isSearchOpen()',
   },
 })
 export class ShopNavbar implements OnInit {

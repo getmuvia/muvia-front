@@ -1,29 +1,16 @@
-@let state = availability();
-<div class="flex flex-wrap items-center gap-2.5">
+<div class="flex flex-wrap items-center gap-2">
   @if (statusLabel(); as label) {
+    @let surface = availability().status === 'inStock' ? 'border-transparent bg-action/40' : 'border-line';
     <span
-      class="inline-flex border border-line bg-paper px-2 py-1 text-sm font-medium text-ink"
+      class="inline-flex border text-sm font-medium text-ink"
+      [class]="compact() ? 'border-line bg-paper px-2 py-1' : surface + ' px-3 py-0.5'"
     >
       {{ label | translate }}
     </span>
   }
   @if (showsCustomization()) {
-    <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-      <span class="material-symbols-outlined text-ink icon-sm" aria-hidden="true">straighten</span>
+    <span class="inline-flex border border-line px-3 py-0.5 text-sm font-medium text-ink">
       {{ 'catalog.customizableDimensions' | translate }}
     </span>
   }
 </div>
-@if (!compact()) {
-  @if (state.productionRange; as range) {
-    <div class="mt-2.5 text-sm">
-      <p class="font-semibold text-ink">
-        {{
-          (range.min === range.max ? 'catalog.productionDaysExact' : 'catalog.productionDaysRange')
-            | translate: { min: range.min, max: range.max }
-        }}
-      </p>
-      <p class="mt-0.5 text-ink">{{ 'catalog.productionNotDelivery' | translate }}</p>
-    </div>
-  }
-}

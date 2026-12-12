@@ -24,6 +24,7 @@ import {
 import { Category } from '@core/models/category/category';
 import { ProductFormData, INITIAL_PRODUCT_FORM } from '@core/models/product/product-form.model';
 import { isProductCondition } from '@core/models/product/product-condition';
+import { DIMENSION_STEP_CM, hasMillimeterPrecision } from '@core/models/product/product-dimensions';
 import { CreateProductAsset } from '@core/models/product/create-product.dto';
 import {
   MAX_PRODUCT_LEAD_TIME_DAYS,
@@ -148,9 +149,9 @@ export class ProductForm {
       product.weight.trim().length > 0 &&
       product.material.trim().length > 0 &&
       product.color.trim().length > 0 &&
-      product.dimensionWidth > 0 &&
-      product.dimensionHeight > 0 &&
-      product.dimensionDepth > 0
+      [product.dimensionWidth, product.dimensionHeight, product.dimensionDepth].every(
+        (value) => value >= DIMENSION_STEP_CM && hasMillimeterPrecision(value),
+      )
     );
   });
 
@@ -222,9 +223,25 @@ export class ProductForm {
     required(path.dimensionWidth, { message: () => this.i18n.t('common.widthIsRequired') });
     required(path.dimensionHeight, { message: () => this.i18n.t('common.heightIsRequired') });
     required(path.dimensionDepth, { message: () => this.i18n.t('common.depthIsRequired') });
-    min(path.dimensionWidth, 0.01, { message: () => this.i18n.t('common.widthMustBeGreaterThan0') });
-    min(path.dimensionHeight, 0.01, { message: () => this.i18n.t('common.heightMustBeGreaterThan0') });
-    min(path.dimensionDepth, 0.01, { message: () => this.i18n.t('common.depthMustBeGreaterThan0') });
+    min(path.dimensionWidth, DIMENSION_STEP_CM, {
+      message: () => this.i18n.t('common.widthMustBeGreaterThan0'),
+    });
+    min(path.dimensionHeight, DIMENSION_STEP_CM, {
+      message: () => this.i18n.t('common.heightMustBeGreaterThan0'),
+    });
+    min(path.dimensionDepth, DIMENSION_STEP_CM, {
+      message: () => this.i18n.t('common.depthMustBeGreaterThan0'),
+    });
+    for (const axis of [path.dimensionWidth, path.dimensionHeight, path.dimensionDepth]) {
+      validate(axis, ({ value }) =>
+        hasMillimeterPrecision(value())
+          ? null
+          : {
+              kind: 'precision',
+              message: this.i18n.t('seller.enterDimensionsGreaterThan0ForWidthDepthAnd'),
+            },
+      );
+    }
   });
 
   // Validation error signals

@@ -27,6 +27,7 @@ export class ProductCard {
   readonly product = input.required<ProductPreview>();
   readonly priority = input<boolean>(false);
   readonly imageSizes = input('(min-width: 64rem) 23vw, (min-width: 40rem) 45vw, 92vw');
+  readonly showCategory = input(false);
   readonly showEditButton = input<boolean>(false);
 
   private readonly imageAsset = computed(() => {

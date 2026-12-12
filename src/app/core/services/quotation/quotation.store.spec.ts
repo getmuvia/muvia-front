@@ -20,6 +20,26 @@ describe('Route-scoped quotation state', () => {
   });
   afterEach(() => http.verify());
 
+  it('shows legacy dimensions in centimeters in both the inbox and the request detail', () => {
+    const legacy = quotationFixture({
+      id: firstId,
+      publishedDimensions: { width: 1.4, depth: 0.6, height: 0.75, unit: 'm' },
+      requestedDimensions: { width: 1.525, depth: 0.6, height: 0.75, unit: 'm' },
+    });
+    const expected = {
+      publishedDimensions: { width: 140, depth: 60, height: 75, unit: 'cm' },
+      requestedDimensions: { width: 152.5, depth: 60, height: 75, unit: 'cm' },
+    };
+    store.loadList('sent', 1);
+    http.expectOne((r) => r.params.get('view') === 'sent')
+      .flush({ data: [legacy], total: 1, page: 1, limit: 20, totalPages: 1 });
+    expect(store.list()?.data[0]).toMatchObject(expected);
+    store.loadOne(firstId);
+    http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/${firstId}`).flush(legacy);
+    expect(store.selected()).toMatchObject(expected);
+    expect(legacy.requestedDimensions.unit).toBe('m');
+  });
+
   it('cancels an obsolete request and never restores another request’s contact details', () => {
     store.loadOne(firstId);
     const first = http.expectOne(`${API_ENDPOINTS.QUOTATIONS.BASE}/${firstId}`);

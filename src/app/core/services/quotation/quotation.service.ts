@@ -1,8 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { map } from 'rxjs';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import { invalidResourcePath, uuidPathSegment } from '@core/constants/resource-path';
 import { createHttpErrorFeedbackContext } from '@core/models/errors/http-error-feedback';
+import { normalizePublishedDimensions } from '@core/models/product/product-dimensions';
 import {
   CreateQuotation,
   Quotation,
@@ -29,28 +31,25 @@ export class QuotationService {
       .set('view', view)
       .set('page', page)
       .set('limit', QUOTATION_LIMITS.pageSize);
-    return this.http.get<QuotationPage>(this.base, {
-      params,
-      context: this.context(),
-      transferCache: false,
-    });
+    return this.http
+      .get<QuotationPage>(this.base, { params, context: this.context(), transferCache: false })
+      .pipe(map((result) => ({ ...result, data: result.data.map(quotationInCm) })));
   }
 
   get(id: string) {
     const segment = uuidPathSegment(id);
     if (!segment) return invalidResourcePath();
-    return this.http.get<Quotation>(`${this.base}/${segment}`, {
-      context: this.context(),
-      transferCache: false,
-    });
+    return this.http
+      .get<Quotation>(`${this.base}/${segment}`, { context: this.context(), transferCache: false })
+      .pipe(map(quotationInCm));
   }
 
   respond(id: string, body: RespondQuotation) {
     const segment = uuidPathSegment(id);
     if (!segment) return invalidResourcePath();
-    return this.http.patch<Quotation>(`${this.base}/${segment}/response`, body, {
-      context: this.context(),
-    });
+    return this.http
+      .patch<Quotation>(`${this.base}/${segment}/response`, body, { context: this.context() })
+      .pipe(map(quotationInCm));
   }
 
   markRead(id: string, respondedAt: string | null) {
@@ -62,4 +61,13 @@ export class QuotationService {
       { context: this.context() },
     );
   }
+}
+
+function quotationInCm(quotation: Quotation): Quotation {
+  const { publishedDimensions, requestedDimensions } = quotation;
+  return {
+    ...quotation,
+    publishedDimensions: normalizePublishedDimensions(publishedDimensions) ?? publishedDimensions,
+    requestedDimensions: normalizePublishedDimensions(requestedDimensions) ?? requestedDimensions,
+  };
 }

@@ -1,5 +1,6 @@
 import type { Product, ProductListing } from '@core/models/product/product';
 import { ProductFormData } from '@core/models/product/product-form.model';
+import { normalizePublishedDimensions } from '@core/models/product/product-dimensions';
 import {
   CreateProductDto,
   CreateProductSpecifications,
@@ -12,7 +13,7 @@ import { ProductAvailabilityMode } from '@core/models/product/product-availabili
  * Maps a Product entity to ProductFormData for form population
  */
 export function mapProductToFormData(product: Product, listing?: ProductListing): ProductFormData {
-  const dimensions = product.specifications?.dimensions;
+  const dimensions = normalizePublishedDimensions(product.specifications?.dimensions);
 
   return {
     title: product.title,
@@ -31,7 +32,6 @@ export function mapProductToFormData(product: Product, listing?: ProductListing)
     dimensionWidth: dimensions?.width || 0,
     dimensionHeight: dimensions?.height || 0,
     dimensionDepth: dimensions?.depth || 0,
-    dimensionUnit: dimensions?.unit || 'cm',
   };
 }
 
@@ -47,7 +47,7 @@ function buildSpecifications(formValue: ProductFormData): CreateProductSpecifica
       width: formValue.dimensionWidth,
       height: formValue.dimensionHeight,
       depth: formValue.dimensionDepth,
-      unit: formValue.dimensionUnit,
+      unit: 'cm',
     },
   };
 }

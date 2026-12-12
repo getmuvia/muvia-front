@@ -3,19 +3,21 @@
   min-width: 0;
 }
 
-.description-disclosure summary {
+summary,
+#product-contact-title {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--control-height) + var(--spacing) * 2);
+  padding-block: calc(var(--spacing) * 2);
+}
+
+summary {
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 3);
+  cursor: pointer;
   list-style: none;
 }
 
-.description-disclosure summary::-webkit-details-marker {
+summary::-webkit-details-marker {
   display: none;
-}
-
-.description-disclosure[open] summary .material-symbols-outlined {
-  transform: rotate(90deg);
-}
-
-.technical-details {
-  inline-size: calc(100% - var(--spacing) * 6);
-  max-block-size: calc(100dvh - var(--spacing) * 6);
 }

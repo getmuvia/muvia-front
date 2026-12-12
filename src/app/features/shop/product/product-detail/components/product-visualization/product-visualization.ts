@@ -10,8 +10,9 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { Product, ProductDimensions } from '@core/models/product/product';
+import type { Product } from '@core/models/product/product';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+import { normalizePublishedDimensions } from '@core/models/product/product-dimensions';
 import { ProductModelViewer } from '../product-model-viewer/product-model-viewer';
 
 type ViewerMode = '3d' | 'ar';
@@ -27,7 +28,9 @@ export class ProductVisualization {
   private viewerTrigger: HTMLElement | null = null;
 
   readonly product = input.required<Product>();
-  readonly dimensions = input<ProductDimensions | null>(null);
+  readonly dimensions = computed(() =>
+    normalizePublishedDimensions(this.product().specifications?.dimensions),
+  );
   readonly modelAsset = computed(() =>
     this.product().assets?.find(
       (asset) =>

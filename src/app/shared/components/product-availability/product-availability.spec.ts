@@ -32,7 +32,7 @@ describe('Product availability presentation', () => {
     expect(fixture.nativeElement.textContent).toContain('Sin stock');
     expect(fixture.nativeElement.textContent).not.toContain('Por pedido');
   });
-  it('shows explicit order mode, production range and independent customization', async () => {
+  it('translates order mode and customization as independent availability badges', async () => {
     const fixture = TestBed.createComponent(ProductAvailability);
     fixture.componentRef.setInput('product', {
       ...summary,
@@ -43,13 +43,13 @@ describe('Product availability presentation', () => {
     });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Por pedido');
-    expect(fixture.nativeElement.textContent).toContain('10–15 días');
+    expect(fixture.nativeElement.textContent).not.toContain('10–15 días');
     expect(fixture.nativeElement.textContent).toContain('Medidas personalizables');
     expect(fixture.nativeElement.textContent).not.toContain('Sin stock');
     await TestBed.inject(I18nService).selectLanguage('en');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Made to order');
-    expect(fixture.nativeElement.textContent).toContain('10–15 days');
+    expect(fixture.nativeElement.textContent).toContain('Customizable dimensions');
   });
   it('keeps custom dimensions independent and does not invent production days', () => {
     const fixture = TestBed.createComponent(ProductAvailability);
@@ -62,5 +62,17 @@ describe('Product availability presentation', () => {
     expect(fixture.nativeElement.textContent).toContain('En stock');
     expect(fixture.nativeElement.textContent).toContain('Medidas personalizables');
     expect(fixture.nativeElement.textContent).not.toContain('Fabricación estimada');
+  });
+
+  it('keeps compact product cards focused on order or stock exceptions', () => {
+    const fixture = TestBed.createComponent(ProductAvailability);
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('product', { ...summary, stock: 1, acceptsCustomDimensions: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent.trim()).toBe('');
+
+    fixture.componentRef.setInput('product', summary);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Sin stock');
   });
 });

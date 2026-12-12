@@ -188,6 +188,7 @@ describe('SellerProfile', () => {
       assets: [],
       category: {
         id: 'chairs',
+        code: 'CHAIR',
         name: 'Chairs',
         parentId: null,
         description: '',
@@ -209,6 +210,7 @@ describe('SellerProfile', () => {
     expect(sidebar?.textContent).toContain('A family workshop');
     expect(sidebar?.textContent).toContain('09:00');
     expect(page.querySelector('app-product-card h3')?.textContent?.trim()).toBe('Chair');
+    expect(page.querySelector('app-product-card .product-category')?.textContent?.trim()).toBe('Sillas');
     expect(page.querySelector('a[href="/seller/products/product-one/edit"]')).not.toBeNull();
 
     expect([coverEdit.type, avatarEdit.type, sidebarEdit.type]).toEqual(['button', 'button', 'button']);
