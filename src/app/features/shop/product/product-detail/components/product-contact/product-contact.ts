@@ -12,7 +12,7 @@ import { UserService } from '@core/services/user/user';
   imports: [RouterLink, TranslatePipe],
   templateUrl: './product-contact.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex min-w-0 flex-1 flex-col gap-4' },
+  host: { class: 'contents min-w-0 flex-1 flex-col gap-4 lg:flex' },
 })
 export class ProductContact {
   private readonly users = inject(UserService);

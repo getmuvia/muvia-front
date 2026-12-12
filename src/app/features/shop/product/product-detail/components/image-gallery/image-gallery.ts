@@ -31,6 +31,7 @@ export class ImageGallery {
   );
   readonly previewAssets = computed(() => this.imageAssets().slice(0, 5));
   readonly extraImageCount = computed(() => this.imageAssets().length - this.previewAssets().length);
+  readonly previewIndex = linkedSignal({ source: this.previewAssets, computation: () => 0 });
   readonly selectedIndex = linkedSignal({ source: this.imageAssets, computation: () => 0 });
   readonly selectedAsset = computed(() => this.imageAssets()[this.selectedIndex()] ?? null);
   protected readonly failedUrls = linkedSignal({
@@ -39,6 +40,12 @@ export class ImageGallery {
   });
   readonly hasMultipleImages = computed(() => this.imageAssets().length > 1);
   readonly viewerOpen = signal(false);
+
+  updatePreview(gallery: HTMLElement): void {
+    if (!gallery.clientWidth) return;
+    const index = Math.round(gallery.scrollLeft / gallery.clientWidth);
+    this.previewIndex.set(Math.max(0, Math.min(index, this.previewAssets().length - 1)));
+  }
 
   selectImage(index: number): void {
     if (!Number.isInteger(index) || !this.imageAssets()[index]) return;

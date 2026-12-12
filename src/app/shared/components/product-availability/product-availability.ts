@@ -15,7 +15,7 @@ const STATUS_LABELS = {
   imports: [TranslatePipe],
   templateUrl: './product-availability.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block', '[class.hidden]': '!visible()' },
+  host: { class: 'contents' },
 })
 export class ProductAvailability {
   private readonly market = inject(MarketService);
@@ -32,7 +32,6 @@ export class ProductAvailability {
       : STATUS_LABELS[status];
   });
   readonly showsCustomization = computed(
-    () => !this.compact() && (this.customizable() ?? this.availability().acceptsCustomDimensions),
+    () => this.customizable() ?? this.availability().acceptsCustomDimensions,
   );
-  readonly visible = computed(() => !!this.statusLabel() || this.showsCustomization());
 }

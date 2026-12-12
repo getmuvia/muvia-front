@@ -4,6 +4,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import type { Product } from '@core/models/product/product';
 import { ProductDetailStore } from '@core/services/product/product-detail.store';
+import { PRODUCT_SHARE_ACTION } from '@core/services/product/product-share-action';
 import { ProductService } from '@core/services/product/product';
 import { UserService } from '@core/services/user/user';
 import { vendorProfileFixture } from '@core/models/user/testing/vendor-profile-fixture';
@@ -266,6 +267,24 @@ describe('ProductDetail', () => {
     });
 
     afterEach(() => vi.unstubAllGlobals());
+
+    it('shares only the current product from the compact bar and clears the action on exit', async () => {
+      const action = TestBed.inject(PRODUCT_SHARE_ACTION);
+      await action()!();
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Escritorio del vendedor · Muvia' }));
+      selectedProduct.set(null);
+      fixture.detectChanges();
+      expect(action()).toBeNull();
+      selectedProduct.set(productFixture({ id: 'next', title: 'Mesa' }));
+      fixture.detectChanges();
+      await action()!();
+      expect(share).toHaveBeenLastCalledWith(expect.objectContaining({
+        title: 'Mesa · Muvia',
+        url: new URL('/products/next', document.location.origin).href,
+      }));
+      fixture.destroy();
+      expect(action()).toBeNull();
+    });
 
     it('uses native sharing when the system accepts the request', async () => {
       await component.shareProduct();

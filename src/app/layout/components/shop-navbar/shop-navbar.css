@@ -52,6 +52,10 @@
   text-decoration-line: underline;
 }
 
+:host(.product-detail-navbar) {
+  --navbar-block-size: var(--control-height);
+}
+
 @media (min-width: 64rem) {
   :host(.product-detail-navbar) {
     --navbar-block-size: calc(var(--spacing) * 17);

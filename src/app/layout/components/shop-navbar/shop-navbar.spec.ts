@@ -1,10 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { signal, WritableSignal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { AuthService } from '@core/auth/services/auth';
 import { I18nService } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
+import { PRODUCT_SHARE_ACTION } from '@core/services/product/product-share-action';
 import { ShopSearch } from '@features/shop/components/search/shop-search';
 import { ShopNavbar } from './shop-navbar';
 
@@ -40,6 +42,32 @@ describe('ShopNavbar', () => {
   afterEach(() => {
     localStorage.removeItem('muvia.language');
     localStorage.removeItem('muvia.market');
+  });
+
+  it('exposes sharing on the product route only while the current product is available', () => {
+    const page = fixture.nativeElement as HTMLElement;
+    const action = TestBed.inject(PRODUCT_SHARE_ACTION);
+    const share = vi.fn().mockResolvedValue(undefined);
+    const selector = 'button[aria-label="Compartir producto"]';
+    expect(page.querySelector(selector)).toBeNull();
+    component.isProductDetail.set(true);
+    fixture.detectChanges();
+    expect(page.querySelector(selector)).toBeNull();
+    action.set(share);
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>(selector)!.click();
+    expect(share).toHaveBeenCalledOnce();
+    component.isProductDetail.set(false);
+    fixture.detectChanges();
+    expect(page.querySelector(selector)).toBeNull();
+  });
+
+  it('returns to the catalog when the product is opened directly', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.isProductDetail.set(true);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('button[aria-label="Volver"]').click();
+    expect(navigate).toHaveBeenCalledWith(['/products']);
   });
 
   it('keeps location and language independent within the preferences panel', async () => {

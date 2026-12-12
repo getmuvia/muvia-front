@@ -112,5 +112,8 @@
   "catalog.nextImage": "Next image",
   "catalog.visualization": "Visualization",
   "catalog.viewInYourSpaceAr": "View in your space (AR)",
-  "catalog.tryWithRoomPhoto": "Try with a room photo"
+  "catalog.tryWithRoomPhoto": "Try with a room photo",
+  "catalog.short3d": "3D",
+  "catalog.shortAr": "AR",
+  "catalog.yourPhoto": "Photo"
 }

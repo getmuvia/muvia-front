@@ -27,6 +27,34 @@ describe('Published product gallery', () => {
     expect(product.assets.map((asset) => asset.id)).toEqual(['secondary', 'primary']);
   });
 
+  it('keeps the preview indicators in sync with swipes and uses the current slide width for taps', () => {
+    const gallery = page.querySelector('section')!;
+    const indicators = page.querySelectorAll<HTMLButtonElement>('[role="group"] button');
+    const scrollTo = vi.fn();
+    Object.defineProperty(gallery, 'scrollTo', { value: scrollTo });
+    Object.defineProperty(gallery, 'clientWidth', { value: 390, configurable: true });
+
+    expect(indicators).toHaveLength(2);
+    expect(indicators[0].getAttribute('aria-pressed')).toBe('true');
+    expect(indicators[1].getAttribute('aria-label')).toBe('Imagen 2 de 2');
+    gallery.scrollLeft = 388;
+    gallery.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(indicators[0].getAttribute('aria-pressed')).toBe('false');
+    expect(indicators[1].getAttribute('aria-pressed')).toBe('true');
+
+    indicators[0].click();
+    expect(scrollTo).toHaveBeenCalledWith({ left: 0 });
+    Object.defineProperty(gallery, 'clientWidth', { value: 720 });
+    indicators[1].click();
+    expect(scrollTo).toHaveBeenCalledWith({ left: 720 });
+    expect(fixture.componentInstance.viewerOpen()).toBe(false);
+
+    fixture.componentRef.setInput('assets', [imageFixture('next'), imageFixture('last')]);
+    fixture.detectChanges();
+    expect(page.querySelector('[role="group"] button')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('shows only the selected photo and navigates with side controls and arrow keys', () => {
     const dialog = page.querySelector('dialog')!;
     dialog.showModal = vi.fn();
@@ -87,6 +115,7 @@ describe('Published product gallery', () => {
   it('offers only the close control for a single photo and releases the image on close', () => {
     fixture.componentRef.setInput('assets', [imageFixture('only')]);
     fixture.detectChanges();
+    expect(page.querySelector('[role="group"]')).toBeNull();
     const dialog = page.querySelector('dialog')!;
     dialog.showModal = vi.fn();
     page.querySelector<HTMLButtonElement>('section button')!.click();

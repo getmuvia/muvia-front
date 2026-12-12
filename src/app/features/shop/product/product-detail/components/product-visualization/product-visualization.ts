@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -19,7 +19,7 @@ type ViewerMode = '3d' | 'ar';
 
 @Component({
   selector: 'app-product-visualization',
-  imports: [RouterLink, TranslatePipe, ProductModelViewer],
+  imports: [NgTemplateOutlet, RouterLink, TranslatePipe, ProductModelViewer],
   templateUrl: './product-visualization.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

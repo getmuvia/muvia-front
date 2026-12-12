@@ -15,6 +15,7 @@ import { PublishedDimensions } from '../published-dimensions/published-dimension
   selector: 'app-product-overview',
   imports: [TranslatePipe, ProductPrice, ProductAvailability, PublishedDimensions, ProductContact],
   templateUrl: './product-overview.html',
+  host: { class: 'contents min-w-0 lg:block lg:w-full' },
   styleUrl: './product-overview.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
