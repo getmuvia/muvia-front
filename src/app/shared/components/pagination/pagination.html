@@ -1,6 +1,7 @@
 <nav
   [attr.aria-label]="'common.pagination' | translate"
-  class="mt-8 flex flex-wrap items-center justify-center gap-2"
+  class="flex flex-wrap items-center justify-center"
+  [class]="compact() ? 'compact gap-1 type-caption' : 'mt-8 gap-2'"
 >
   <button
     type="button"

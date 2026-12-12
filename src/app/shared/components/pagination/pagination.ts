@@ -8,6 +8,7 @@ import { Component, computed, input, output } from '@angular/core';
   styleUrl: './pagination.css',
 })
 export class Pagination {
+  readonly compact = input(false);
   readonly currentPage = input<number>(1);
   readonly totalPages = input<number>(1);
 

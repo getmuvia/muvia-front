@@ -16,6 +16,16 @@
   cursor: not-allowed;
 }
 
+.compact .pagination-button:is(:first-child, :last-child) {
+  border-color: var(--color-line);
+  border-style: solid;
+  background-color: transparent;
+}
+
+.compact .material-symbols-outlined {
+  --icon-size: var(--text-lg);
+}
+
 @media (hover: hover) {
   .pagination-button:enabled:not([aria-current='page']):hover {
     border-color: var(--color-link);
