@@ -1,17 +1,15 @@
 <div class="overflow-x-auto">
-  <table class="w-full text-left type-body">
-    <caption class="sr-only">
-      {{
-        'quotations.summary' | translate
-      }}
-    </caption>
+  <table class="w-full text-left" [class]="compact() ? 'tabular-nums type-caption' : 'type-body'">
+    <caption class="sr-only">{{ 'quotations.summary' | translate }}</caption>
     <thead class="border-b border-line text-ink type-caption">
       <tr>
         <th scope="col" class="py-3 pr-3 font-medium">
           {{ 'quotations.measurement' | translate }}
         </th>
         <th scope="col" class="px-2 py-3 font-medium">{{ 'quotations.published' | translate }}</th>
-        <th scope="col" class="py-3 pl-2 font-medium">{{ 'quotations.requested' | translate }}</th>
+        <th scope="col" class="py-3 pl-2 font-medium" [class.text-end]="compact()">
+          {{ 'quotations.requested' | translate }}
+        </th>
       </tr>
     </thead>
     <tbody>
@@ -24,8 +22,9 @@
             {{ published()[axis.key] }} {{ published().unit }}
           </td>
           <td
-            class="py-3 pl-2 font-semibold text-ink"
-            [class.text-ink]="published()[axis.key] !== requested()[axis.key]"
+            class="py-3 pl-2 text-ink"
+            [class.text-end]="compact()"
+            [class.font-semibold]="!compact() || published()[axis.key] !== requested()[axis.key]"
           >
             {{ requested()[axis.key] }} {{ requested().unit }}
           </td>

@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { AuthService } from '@core/auth/services/auth';
 import { API_ENDPOINTS } from '@core/constants/api-endpoints';
 import type { User } from '@core/auth/models/auth.models';
+import { I18nService } from '@core/services/i18n/i18n';
 import { MarketService } from '@core/services/market/market';
 import { productFixture } from '../../testing/product-fixture';
 import { QUOTATION_FIXTURE_ID, quotationFixture } from '@core/models/quotation/testing/quotation-fixture';
@@ -53,6 +54,24 @@ describe('Custom-dimension quotation journey', () => {
     return { fixture, component: fixture.componentInstance, product };
   }
 
+  it('localizes the notes example without suggesting desk features for other furniture', async () => {
+    const { fixture, product } = setup();
+    const page: HTMLElement = fixture.nativeElement;
+    const notes = page.querySelector<HTMLTextAreaElement>('#studio-notes')!;
+    expect(notes.placeholder).toContain('pasacables');
+    fixture.componentRef.setInput('product', {
+      ...product,
+      category: { ...product.category, code: 'TABLE' },
+    });
+    fixture.detectChanges();
+    expect(notes.placeholder).toContain('materiales');
+    expect(notes.placeholder).not.toContain('escritorio');
+    await TestBed.inject(I18nService).selectLanguage('en');
+    fixture.detectChanges();
+    expect(notes.placeholder).toContain('materials');
+    expect(notes.value).toBe('');
+  });
+
   it('compares requested dimensions without changing the catalog measurements or reference price', async () => {
     const { fixture, component, product } = setup();
     expect(fixture.nativeElement.querySelector('#studio-notes')).not.toBeNull();
@@ -96,8 +115,12 @@ describe('Custom-dimension quotation journey', () => {
     component.draft.update((draft) => ({ ...draft, depth: 61 }));
     fixture.detectChanges();
     expect(review.disabled).toBe(false);
-    component.reset();
+    const requestedDepth = page.querySelector('app-dimension-comparison tbody tr:nth-child(2) td:last-child');
+    expect(requestedDepth?.textContent?.trim()).toBe('61 cm');
+    const reset = page.querySelector<HTMLButtonElement>('fieldset button')!;
+    reset.click();
     fixture.detectChanges();
+    expect(requestedDepth?.textContent?.trim()).toBe('60 cm');
     expect(review.disabled).toBe(true);
     expect(component.draft().notes).toBe('Consulta');
   });

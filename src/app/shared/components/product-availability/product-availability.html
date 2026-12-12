@@ -1,6 +1,6 @@
 <div class="flex flex-wrap items-center gap-2">
   @if (statusLabel(); as label) {
-    @let surface = availability().status === 'inStock' ? 'border-transparent bg-action/40' : 'border-line';
+    @let surface = availability().status === 'inStock' ? 'border-transparent bg-action' : 'border-line';
     <span
       class="inline-flex border text-sm font-medium text-ink"
       [class]="compact() ? 'border-line bg-paper px-2 py-1' : surface + ' px-3 py-0.5'"

@@ -12,5 +12,6 @@ import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 export class DimensionComparison {
   readonly published = input.required<ProductDimensions>();
   readonly requested = input.required<ProductDimensions>();
+  readonly compact = input(false);
   readonly axes = QUOTATION_AXES;
 }

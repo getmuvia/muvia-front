@@ -30,6 +30,8 @@
   "quotations.singleDecimal": "Use at most one decimal place.",
   "quotations.reset": "Reset dimensions",
   "quotations.notes": "Tell the seller what you need (optional)",
+  "quotations.deskNotesPlaceholder": "Describe the desk orientation, cable openings, finish or details about your space…",
+  "quotations.notesPlaceholder": "Describe the finish, materials or details about your space…",
   "quotations.notesHelp": "Up to {max} characters",
   "quotations.notesTooLong": "The message exceeds the permitted length.",
   "quotations.review": "Review request",
