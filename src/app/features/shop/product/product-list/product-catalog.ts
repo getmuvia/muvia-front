@@ -35,7 +35,6 @@ interface CatalogState {
   error: AppError | null;
   categoryResolutionError: TranslationKey | null;
   page: number;
-  total: number;
   totalPages: number;
   failedPage: number | null;
 }
@@ -51,7 +50,6 @@ function initialCatalogState(filters: ProductListFilters): CatalogState {
     error: null,
     categoryResolutionError: null,
     page: 1,
-    total: 0,
     totalPages: 0,
     failedPage: null,
   };
@@ -106,7 +104,6 @@ export class ProductCatalog {
     || (this.useSmartSearch() && this.state().error)
     || this.state().error?.retryable,
   ));
-  readonly total = computed(() => this.state().total);
   readonly hasNextPage = computed(() =>
     !this.useSmartSearch() && this.state().page < this.state().totalPages
   );
@@ -236,7 +233,6 @@ export class ProductCatalog {
             relatedProducts: (response.relatedResults ?? []).map(mapSearchResultToSummary),
             interpretation: response.interpretation,
             isLoading: false,
-            total: response.results.length,
           }))),
         );
       }
@@ -255,7 +251,6 @@ export class ProductCatalog {
           products: page === 1 ? response.data : [...state.products, ...response.data],
           isLoading: false,
           page: response.page,
-          total: response.total,
           totalPages: response.totalPages,
         }))),
       );

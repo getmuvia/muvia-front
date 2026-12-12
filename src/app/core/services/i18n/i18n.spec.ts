@@ -160,7 +160,7 @@ describe('I18nService', () => {
     const translate = vi.spyOn(i18n, 't');
     const pipe = TestBed.runInInjectionContext(() => new TranslatePipe());
     const title = 'common.noProducts';
-    const countKey = 'catalog.productCount.other';
+    const countKey = 'catalog.units.other';
     const count = { count: 2 };
 
     for (let check = 0; check < 6; check++) expect(pipe.transform(title)).toBe('No hay productos');
@@ -170,9 +170,9 @@ describe('I18nService', () => {
     for (let check = 0; check < 6; check++) expect(pipe.transform(title)).toBe('No products');
     expect(translate).toHaveBeenCalledTimes(2);
 
-    expect(pipe.transform(countKey, count)).toBe('2 products');
-    expect(pipe.transform(countKey, count)).toBe('2 products');
-    expect(pipe.transform(countKey, { count: 3 })).toBe('3 products');
+    expect(pipe.transform(countKey, count)).toBe('2 units');
+    expect(pipe.transform(countKey, count)).toBe('2 units');
+    expect(pipe.transform(countKey, { count: 3 })).toBe('3 units');
     expect(translate).toHaveBeenCalledTimes(4);
   });
 

@@ -2,12 +2,29 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ProductCondition } from '@core/models/product/product-condition';
 import { FilterBar } from './filter-bar';
 
-describe('Condition filter control', () => {
+describe('FilterBar', () => {
   let fixture: ComponentFixture<FilterBar>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [FilterBar] }).compileComponents();
     fixture = TestBed.createComponent(FilterBar);
+  });
+
+  it('keeps short drafts until the shopper clears the active search', () => {
+    fixture.componentRef.setInput('activeSearch', 'escritorio');
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const submit = vi.spyOn(fixture.componentInstance.searchSubmit, 'emit');
+    const clear = vi.spyOn(fixture.componentInstance.clearSearch, 'emit');
+    const input = page.querySelector<HTMLInputElement>('#product-search')!;
+    input.value = ' ab ';
+    page.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    expect(submit).not.toHaveBeenCalled();
+    expect(input.value).toBe(' ab ');
+
+    page.querySelector<HTMLButtonElement>('[role="group"] button')!.click();
+    expect(clear).toHaveBeenCalledOnce();
+    expect(input.value).toBe('');
   });
 
   it('selects a URL-restored condition during the first render of its options', () => {

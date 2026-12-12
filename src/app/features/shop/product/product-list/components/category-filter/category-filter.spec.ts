@@ -28,7 +28,7 @@ describe('CategoryFilter', () => {
 
     const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
     expect(select.options).toHaveLength(51);
-    expect(select.options[0].textContent).toContain('Todas las categorías');
+    expect(select.options[0].textContent.trim()).toBe('Todas');
     expect(select.options[50].value).toBe('CATEGORY_50');
   });
 

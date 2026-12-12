@@ -106,6 +106,22 @@ describe('ProductList', () => {
     expect(component).toBeTruthy();
   });
 
+  it('presents the catalog controls in reading order without a second heading or result count', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const controls = page.querySelectorAll('app-filter-bar :is(input, button, select)');
+    expect(Array.from(controls, (control) => control.id || control.textContent.trim())).toEqual([
+      'product-search',
+      'Buscar',
+      'catalog-category',
+      'catalog-condition',
+      expect.stringContaining('Buscar por medidas'),
+    ]);
+    expect(page.querySelector('label[for="catalog-condition"]')?.textContent).toBe('Estado');
+    expect(page.querySelector('.catalog-results')?.firstElementChild?.localName).toBe('app-product-grid');
+    expect(page.textContent).not.toContain('Explora el catálogo');
+    expect(page.textContent).not.toMatch(/\b\d+ productos?\b/);
+  });
+
   it('changes category labels without changing filters or restarting product requests', async () => {
     queryParams.next(convertToParamMap({ category: 'DESK' }));
     fixture.detectChanges();
@@ -115,8 +131,10 @@ describe('ProductList', () => {
     fixture.detectChanges();
 
     expect(component.pageTitle()).toBe('Desks');
-    expect(fixture.nativeElement.textContent).toContain('All categories');
-    expect(fixture.nativeElement.textContent).toContain('0 products');
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('#catalog-category option')?.textContent.trim()).toBe('All');
+    expect(page.querySelector('label[for="catalog-condition"]')?.textContent).toBe('Condition');
+    expect(page.textContent).not.toContain('0 products');
     expect(component.catalog.filters()).toEqual(filters);
     expect(searchProducts.mock.calls).toHaveLength(requests);
   });
@@ -185,9 +203,17 @@ describe('ProductList', () => {
   it('adds an explicitly submitted detail to the current search context', () => {
     const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     queryParams.next(convertToParamMap({ search: 'quiero un escritorio' }));
+    fixture.detectChanges();
 
-    component.onSearchSubmit('que sea de madera y en L');
+    const page: HTMLElement = fixture.nativeElement;
+    const input = page.querySelector<HTMLInputElement>('#product-search')!;
+    input.value = '  que sea de madera   y en L ';
+    input.dispatchEvent(new Event('input'));
+    expect(navigateSpy).not.toHaveBeenCalled();
+    page.querySelector<HTMLButtonElement>('app-filter-bar button[type="submit"]')!.click();
+    fixture.detectChanges();
 
+    expect(input.value).toBe('');
     expect(navigateSpy).toHaveBeenCalledWith(
       [],
       expect.objectContaining({
@@ -375,7 +401,10 @@ describe('ProductList', () => {
     queryParams.next(convertToParamMap({
       search: 'madera', category: 'DESK', dimension: 'width', maxDimensionCm: '120', condition: 'USED',
     }));
-    component.onMeasureRequested();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const buttons = page.querySelectorAll<HTMLButtonElement>('app-filter-bar button');
+    Array.from(buttons).find((button) => button.textContent.includes('Buscar por medidas'))!.click();
     expect(navigateSpy).toHaveBeenCalledWith(['/products/measure'], {
       queryParams: { search: 'madera', category: 'DESK', dimension: 'width', maxDimensionCm: 120, condition: 'USED' },
     });
@@ -386,7 +415,9 @@ describe('ProductList', () => {
     queryParams.next(convertToParamMap({
       search: 'madera', category: 'DESK', dimension: 'width', maxDimensionCm: '120',
     }));
-    component.onClearMeasurement();
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLButtonElement>('app-filter-bar button[aria-label^="Quitar filtro Ancho"]')!.click();
     expect(navigateSpy).toHaveBeenCalledWith([], expect.objectContaining({
       queryParams: { search: 'madera', dimension: null, maxDimensionCm: null },
       queryParamsHandling: 'merge',
