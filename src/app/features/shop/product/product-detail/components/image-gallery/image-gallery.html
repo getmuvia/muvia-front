@@ -1,89 +1,65 @@
-<section [attr.aria-label]="'catalog.productGallery' | translate">
-  <div class="gallery-image">
-    @if (selectedAsset(); as asset) {
-      @if (!imageFailed()) {
-        <button
-          type="button"
-          class="gallery-image-button"
-          aria-haspopup="dialog"
-          [attr.aria-label]="'catalog.enlargePhoto' | translate"
-          (click)="openViewer(imageViewer)"
-          (touchstart)="startSwipe($event)"
-          (touchend)="endSwipe($event)"
-          (touchcancel)="cancelSwipe()"
-        >
-          <img
-            [ngSrc]="asset.url"
-            [alt]="asset.metadata?.alt || ('catalog.productImage' | translate: { title: title(), index: selectedIndex() + 1 })"
-            fill
-            priority
-            sizes="(min-width: 80rem) 43rem, (min-width: 64rem) 55vw, 100vw"
-            class="object-cover"
-            (error)="imageFailed.set(true)"
-          />
-        </button>
-      } @else {
+@let previews = previewAssets();
+<section
+  [attr.aria-label]="'catalog.productGallery' | translate"
+  class="flex snap-x snap-mandatory gap-2 overflow-x-auto md:grid md:aspect-12/5 md:grid-cols-4 md:grid-rows-2 md:overflow-visible"
+>
+  @for (asset of previews; track asset.id; let index = $index, first = $first, last = $last) {
+    @let unavailable = failedUrls().has(asset.url);
+    @let halfWidth = first || previews.length <= 3 || (previews.length === 4 && index === 1);
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      [attr.aria-label]="('catalog.enlargePhoto' | translate) + ' · ' + ('catalog.galleryImageCount' | translate: { index: index + 1, total: imageAssets().length })"
+      [disabled]="unavailable && !(last && extraImageCount())"
+      (click)="openViewer(imageViewer, unavailable ? index + 1 : index)"
+      class="relative aspect-4/3 w-11/12 shrink-0 cursor-zoom-in snap-start overflow-hidden bg-paper only:w-full focus-visible:-outline-offset-4 disabled:cursor-default md:aspect-auto md:w-auto"
+      [class.md:col-span-full]="previews.length === 1"
+      [class.md:col-span-2]="previews.length > 1 && halfWidth"
+      [class.md:row-span-2]="first || previews.length === 2"
+    >
+      @if (unavailable) {
         <ng-container [ngTemplateOutlet]="imagePlaceholder" />
+      } @else {
+        <img
+          [ngSrc]="asset.url"
+          [alt]="asset.metadata?.alt || ('catalog.productImage' | translate: { title: title(), index: index + 1 })"
+          fill
+          [priority]="first"
+          [sizes]="previews.length === 1 ? '100vw' : halfWidth ? '(min-width: 48rem) 50vw, 100vw' : '(min-width: 48rem) 25vw, 100vw'"
+          (error)="markImageUnavailable(asset.url)"
+          [class.object-cover]="previews.length > 1"
+          [class.object-contain]="previews.length === 1"
+        />
       }
-    } @else {
+      @if (last && extraImageCount()) {
+        <span aria-hidden="true" class="absolute end-2 bottom-2 bg-ink px-2 py-1 text-canvas type-caption">+{{ extraImageCount() }}</span>
+      }
+    </button>
+  } @empty {
+    <div class="aspect-4/3 w-full bg-paper md:col-span-full md:row-span-2 md:aspect-auto">
       <ng-container [ngTemplateOutlet]="imagePlaceholder" />
-    }
-  </div>
-
-  @if (hasMultipleImages() || (selectedAsset() && !imageFailed())) {
-    <div class="gallery-strip">
-      <ng-container [ngTemplateOutlet]="thumbnails" />
-      @if (selectedAsset() && !imageFailed()) {
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          (click)="openViewer(imageViewer)"
-          class="ms-auto flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 text-sm font-semibold text-ink hover:underline"
-        >
-          <span class="material-symbols-outlined icon-sm" aria-hidden="true">fullscreen</span>
-          {{ 'catalog.enlargePhoto' | translate }}
-        </button>
-      }
     </div>
   }
 </section>
 
-<ng-template #thumbnails>
-  @if (hasMultipleImages()) {
-    <div role="group" class="gallery-thumbnails" [attr.aria-label]="'catalog.productImages' | translate">
-      @for (asset of imageAssets(); track asset.id; let index = $index) {
-        <button
-          type="button"
-          (click)="selectImage(index)"
-          [attr.aria-pressed]="selectedIndex() === index"
-          [attr.aria-label]="'catalog.viewImage' | translate: { index: index + 1 }"
-          class="gallery-thumbnail"
-        >
-          <img [src]="asset.url" alt="" loading="lazy" decoding="async" class="size-full object-cover" />
-        </button>
-      }
-    </div>
-  }
-</ng-template>
-
 <ng-template #imagePlaceholder>
-  <div role="status" class="flex size-full flex-col items-center justify-center gap-3 p-5 text-center text-ink">
+  <div role="status" class="flex size-full flex-col items-center justify-center gap-2 p-2 text-center">
     <span class="material-symbols-outlined icon-xl" aria-hidden="true">image</span>
-    <p class="type-body">{{ 'catalog.productImageUnavailable' | translate }}</p>
+    <span class="type-caption">{{ 'catalog.productImageUnavailable' | translate }}</span>
   </div>
 </ng-template>
 
 <dialog
   #imageViewer
-  class="gallery-viewer m-auto max-w-5xl bg-ink p-4 text-canvas backdrop:bg-ink backdrop:opacity-70 sm:p-8"
   aria-labelledby="gallery-viewer-title"
   (close)="viewerOpen.set(false)"
   (keydown)="onViewerKeydown($event)"
+  class="m-auto h-dvh max-h-dvh w-full max-w-full flex-col gap-4 overflow-auto bg-ink p-4 text-canvas open:flex backdrop:bg-ink/70 sm:h-5/6 sm:w-11/12 sm:max-w-5xl sm:p-8"
 >
-  <header class="flex items-start justify-between gap-3">
+  <header class="flex shrink-0 items-start justify-between gap-3">
     <div class="min-w-0">
       <h2 id="gallery-viewer-title" class="wrap-anywhere type-page-title">{{ title() }}</h2>
-      <p aria-live="polite" class="mt-1 text-sm">
+      <p aria-live="polite" class="mt-1 type-caption">
         {{ 'catalog.galleryImageCount' | translate: { index: selectedIndex() + 1, total: imageAssets().length } }}
       </p>
     </div>
@@ -92,7 +68,7 @@
         type="submit"
         autofocus
         [attr.aria-label]="'common.close' | translate"
-        class="flex size-11 cursor-pointer items-center justify-center"
+        class="flex size-11 cursor-pointer items-center justify-center focus-visible:outline-canvas"
       >
         <span class="material-symbols-outlined icon-md" aria-hidden="true">close</span>
       </button>
@@ -100,47 +76,62 @@
   </header>
 
   @if (viewerOpen()) {
-    <div class="gallery-viewer-content">
-      <div
-        class="gallery-enlarged-image"
-        (touchstart)="startSwipe($event)"
-        (touchend)="endSwipe($event)"
-        (touchcancel)="cancelSwipe()"
-      >
-        @if (selectedAsset(); as asset) {
-          @if (!imageFailed()) {
-            <img
-              [src]="asset.url"
-              [alt]="asset.metadata?.alt || ('catalog.productImage' | translate: { title: title(), index: selectedIndex() + 1 })"
-              (error)="imageFailed.set(true)"
-            />
-          } @else {
-            <p role="status">{{ 'catalog.productImageUnavailable' | translate }}</p>
-          }
+    <div
+      class="relative min-h-(--control-height) flex-1 touch-pan-y touch-pinch-zoom"
+      (touchstart)="startSwipe($event)"
+      (touchend)="endSwipe($event)"
+      (touchcancel)="cancelSwipe()"
+    >
+      @if (selectedAsset(); as asset) {
+        @if (failedUrls().has(asset.url)) {
+          <ng-container [ngTemplateOutlet]="imagePlaceholder" />
+        } @else {
+          <img
+            [src]="asset.url"
+            [alt]="asset.metadata?.alt || ('catalog.productImage' | translate: { title: title(), index: selectedIndex() + 1 })"
+            (error)="markImageUnavailable(asset.url)"
+            class="absolute inset-0 size-full object-contain"
+          />
         }
-      </div>
-
-      @if (hasMultipleImages()) {
-        <div class="gallery-viewer-controls">
-          <button
-            type="button"
-            (click)="stepImage(-1)"
-            [attr.aria-label]="'catalog.previousImage' | translate"
-            class="flex size-11 shrink-0 cursor-pointer items-center justify-center"
-          >
-            <span class="material-symbols-outlined icon-md" aria-hidden="true">chevron_left</span>
-          </button>
-          <ng-container [ngTemplateOutlet]="thumbnails" />
-          <button
-            type="button"
-            (click)="stepImage(1)"
-            [attr.aria-label]="'catalog.nextImage' | translate"
-            class="flex size-11 shrink-0 cursor-pointer items-center justify-center"
-          >
-            <span class="material-symbols-outlined icon-md" aria-hidden="true">chevron_right</span>
-          </button>
-        </div>
       }
     </div>
+
+    @if (hasMultipleImages()) {
+      <div class="flex min-w-0 shrink-0 items-center justify-center gap-2">
+        <button
+          type="button"
+          (click)="stepImage(-1)"
+          [attr.aria-label]="'catalog.previousImage' | translate"
+          class="flex size-11 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-canvas"
+        >
+          <span class="material-symbols-outlined icon-md" aria-hidden="true">chevron_left</span>
+        </button>
+        <div role="group" [attr.aria-label]="'catalog.productImages' | translate" class="flex min-w-0 gap-1.5 overflow-x-auto p-1">
+          @for (asset of imageAssets(); track asset.id; let index = $index) {
+            <button
+              type="button"
+              (click)="selectImage(index)"
+              [attr.aria-pressed]="selectedIndex() === index"
+              [attr.aria-label]="'catalog.viewImage' | translate: { index: index + 1 }"
+              class="size-12 shrink-0 cursor-pointer overflow-hidden border border-line focus-visible:outline-canvas aria-pressed:border-action aria-pressed:ring-2 aria-pressed:ring-action sm:w-16"
+            >
+              @if (failedUrls().has(asset.url)) {
+                <span aria-hidden="true" class="material-symbols-outlined icon-md">image_not_supported</span>
+              } @else {
+                <img [src]="asset.url" alt="" loading="lazy" decoding="async" class="size-full object-cover" />
+              }
+            </button>
+          }
+        </div>
+        <button
+          type="button"
+          (click)="stepImage(1)"
+          [attr.aria-label]="'catalog.nextImage' | translate"
+          class="flex size-11 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-canvas"
+        >
+          <span class="material-symbols-outlined icon-md" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    }
   }
 </dialog>

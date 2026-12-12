@@ -4,6 +4,7 @@ import { ImageGallery } from './image-gallery';
 
 describe('Published product gallery', () => {
   let fixture: ComponentFixture<ImageGallery>;
+  let page: HTMLElement;
   const product = productFixture();
 
   beforeEach(async () => {
@@ -12,6 +13,7 @@ describe('Published product gallery', () => {
       imports: [ImageGallery],
     }).compileComponents();
     fixture = TestBed.createComponent(ImageGallery);
+    page = fixture.nativeElement;
     fixture.componentRef.setInput('assets', product.assets);
     fixture.componentRef.setInput('title', product.title);
     await fixture.whenStable();
@@ -19,45 +21,55 @@ describe('Published product gallery', () => {
 
   afterEach(() => localStorage.removeItem('muvia.language'));
 
-  it('opens the primary real image and lets customers select another image without mutating assets', () => {
-    const originalOrder = product.assets.map((asset) => asset.id);
-    expect(fixture.nativeElement.querySelector('.gallery-image img').getAttribute('src')).toBe(
-      'https://example.test/primary.webp',
-    );
-    const thumbnails = fixture.nativeElement.querySelectorAll(
-      '.gallery-thumbnail',
-    ) as NodeListOf<HTMLButtonElement>;
-    thumbnails[1].click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.gallery-image img').getAttribute('src')).toBe(
-      'https://example.test/secondary.webp',
-    );
-    expect(thumbnails[1].getAttribute('aria-pressed')).toBe('true');
-    expect(product.assets.map((asset) => asset.id)).toEqual(originalOrder);
+  it('places the primary photo first without duplicating photos or mutating the gallery', () => {
+    const photos = Array.from(page.querySelectorAll('section img'), (image) => image.getAttribute('src'));
+    expect(photos).toEqual(['https://example.test/primary.webp', 'https://example.test/secondary.webp']);
+    expect(product.assets.map((asset) => asset.id)).toEqual(['secondary', 'primary']);
   });
 
-  it('opens the selected image in a dialog and navigates with the arrow keys', () => {
-    const page = fixture.nativeElement as HTMLElement;
+  it('opens the clicked mosaic photo and navigates with thumbnails and the arrow keys', () => {
     const dialog = page.querySelector('dialog')!;
     dialog.showModal = vi.fn();
 
-    page.querySelector<HTMLButtonElement>('.gallery-image-button')!.click();
+    page.querySelectorAll<HTMLButtonElement>('section button')[1].click();
     fixture.detectChanges();
     expect(dialog.showModal).toHaveBeenCalledOnce();
-    expect(dialog.querySelector('.gallery-enlarged-image img')?.getAttribute('src'))
-      .toBe('https://example.test/primary.webp');
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('https://example.test/secondary.webp');
 
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
-    expect(dialog.querySelector('.gallery-enlarged-image img')?.getAttribute('src'))
-      .toBe('https://example.test/secondary.webp');
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('https://example.test/primary.webp');
+
+    dialog.querySelectorAll<HTMLButtonElement>('[aria-pressed]')[1].click();
+    fixture.detectChanges();
+    expect(dialog.querySelector('[aria-pressed="true"] img')?.getAttribute('src')).toBe(
+      'https://example.test/secondary.webp',
+    );
+  });
+
+  it('limits the mosaic to five photos while exposing all photos in the viewer', () => {
+    const assets = Array.from({ length: 7 }, (_, index) => imageFixture(String(index)));
+    fixture.componentRef.setInput('assets', assets);
+    fixture.detectChanges();
+    const tiles = page.querySelectorAll<HTMLButtonElement>('section button');
+    expect(tiles).toHaveLength(5);
+    expect(tiles[4].textContent).toContain('+2');
+
+    const dialog = page.querySelector('dialog')!;
+    dialog.showModal = vi.fn();
+    tiles[4].click();
+    fixture.detectChanges();
+    expect(dialog.querySelectorAll('[aria-pressed]')).toHaveLength(7);
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe(assets[5].url);
   });
 
   it('resets image selection when navigating to a different product', () => {
     fixture.componentInstance.selectImage(1);
     fixture.componentRef.setInput('assets', [imageFixture('next', true)]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.gallery-image img').getAttribute('src')).toBe(
+    expect(page.querySelector('section img')?.getAttribute('src')).toBe(
       'https://example.test/next.webp',
     );
     expect(fixture.componentInstance.selectedIndex()).toBe(0);
@@ -65,15 +77,18 @@ describe('Published product gallery', () => {
     expect(fixture.componentInstance.selectedIndex()).toBe(0);
   });
 
-  it('shows an honest fallback after an image fails and recovers when another image is selected', () => {
-    fixture.nativeElement.querySelector('.gallery-image img').dispatchEvent(new Event('error'));
+  it('shows an unavailable tile only for the failed photo and clears failures for the next product', () => {
+    page.querySelector('section img')!.dispatchEvent(new Event('error'));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.gallery-image').textContent).toContain(
-      'Imagen no disponible',
-    );
-    fixture.componentInstance.selectImage(1);
+    const tiles = page.querySelectorAll<HTMLButtonElement>('section button');
+    expect(tiles[0].textContent).toContain('Imagen no disponible');
+    expect(tiles[0].disabled).toBe(true);
+    expect(tiles[1].disabled).toBe(false);
+    expect(tiles[1].querySelector('img')?.getAttribute('src')).toBe('https://example.test/secondary.webp');
+
+    fixture.componentRef.setInput('assets', [imageFixture('primary')]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.gallery-image img')).not.toBeNull();
+    expect(page.querySelector('section img')?.getAttribute('src')).toBe('https://example.test/primary.webp');
   });
 
   it('does not offer image enlargement when there are no photos', () => {

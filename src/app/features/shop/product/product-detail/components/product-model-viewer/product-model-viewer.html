@@ -21,7 +21,7 @@
     </h2>
   </div>
 
-  @if (hasProductDimensions()) {
+  @if (modelReady() && hasProductDimensions()) {
     <button
       type="button"
       (click)="toggleDimensions()"
@@ -59,7 +59,7 @@
   } @else if (modelViewerLoaded()) {
     <model-viewer
       #modelViewer
-      [attr.src]="glbAsset().url"
+      [attr.src]="modelSource()"
       [attr.ios-src]="usdzAsset()?.url"
       [alt]="title()"
       camera-controls

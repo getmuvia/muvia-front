@@ -18,7 +18,6 @@ export const QUOTATION_LIMITS = {
   maximumProductionDays: 2147483647,
   pageSize: 20,
 } as const;
-export const QUOTATION_UNIT_CM = { cm: 1, m: 100, in: 2.54 } as const;
 export const QUOTATION_AXES = [
   { key: 'width', label: 'common.width' },
   { key: 'depth', label: 'catalog.depth' },

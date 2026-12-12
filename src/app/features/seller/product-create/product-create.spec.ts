@@ -65,7 +65,6 @@ describe('ProductCreate', () => {
     dimensionWidth: 48,
     dimensionHeight: 82,
     dimensionDepth: 52,
-    dimensionUnit: 'cm',
   };
 
   const existingProduct: Product = {
@@ -86,7 +85,7 @@ describe('ProductCreate', () => {
         width: validForm.dimensionWidth,
         height: validForm.dimensionHeight,
         depth: validForm.dimensionDepth,
-        unit: validForm.dimensionUnit,
+        unit: 'cm',
       },
     },
     keywords: ['silla'],

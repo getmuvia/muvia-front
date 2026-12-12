@@ -6,7 +6,7 @@
     <p class="mb-1 text-sm font-semibold text-ink">
       {{ 'quotations.step' | translate: { step: reviewOpen() ? 2 : 1 } }}
     </p>
-    <h2 #heading id="dimension-studio-title" tabindex="-1" class="text-ink type-page-title lg:type-hero-title">
+    <h2 #heading id="dimension-studio-title" tabindex="-1" class="text-ink type-section-title">
       {{ (reviewOpen() ? 'quotations.reviewTitle' : 'quotations.customize') | translate }}
     </h2>
     <p class="mt-2 wrap-anywhere text-sm text-ink">{{ product().title }}</p>
@@ -31,30 +31,29 @@
     <div class="min-w-0 p-5 sm:p-7">
       @if (!reviewOpen()) {
         <form (submit)="review($event)" novalidate class="space-y-5">
-          <fieldset class="space-y-4">
-            <legend class="font-semibold text-ink type-control">{{ 'quotations.requested' | translate }}</legend>
-            <p id="studio-dimension-range" class="text-ink type-caption">
-              {{ 'quotations.range' | translate: range() }}
-            </p>
+          <fieldset>
+            <legend class="mb-4 text-ink type-card-title">{{ 'quotations.requested' | translate }}</legend>
             <div class="grid gap-3 sm:grid-cols-3">
               @for (axis of axes; track axis.key) {
                 <div class="min-w-0 border-t border-line pt-2">
                   <label [for]="'studio-' + axis.key" class="mb-1.5 block text-ink type-caption">
                     {{ axis.label | translate }} ({{ base().unit }})
                   </label>
-                  @let invalid = fields[axis.key]().touched() && fields[axis.key]().invalid();
+                  @let field = fields[axis.key]();
+                  @let invalid = field.touched() && field.invalid();
                   <input
                     [id]="'studio-' + axis.key"
                     type="number"
-                    step="0.001"
+                    inputmode="decimal"
+                    [step]="measurementStep"
                     [formField]="fields[axis.key]"
                     [attr.aria-invalid]="invalid"
-                    [attr.aria-describedby]="invalid ? 'studio-dimension-range studio-error-' + axis.key : 'studio-dimension-range'"
+                    [attr.aria-describedby]="invalid ? 'studio-error-' + axis.key : null"
                     class="min-h-(--control-height) w-full border border-line bg-canvas px-3 py-2 text-ink type-control"
                   />
                   @if (invalid) {
                     <p [id]="'studio-error-' + axis.key" class="mt-1 text-error type-caption">
-                      {{ 'quotations.invalidDimension' | translate }}
+                      {{ field.errors()[0]?.message }}
                     </p>
                   }
                 </div>
@@ -68,7 +67,12 @@
 
           @if (user()) {
             <div>
-              <label for="studio-notes" class="mb-2 block text-ink type-control">{{ 'quotations.notes' | translate }}</label>
+              <div class="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-ink">
+                <label for="studio-notes" class="text-pretty type-control">{{ 'quotations.notes' | translate }}</label>
+                <span id="studio-notes-help" class="ms-auto type-caption">
+                  {{ 'quotations.notesHelp' | translate: { max: limits.notesLength } }}
+                </span>
+              </div>
               <textarea
                 id="studio-notes"
                 [formField]="fields.notes"
@@ -76,20 +80,20 @@
                 aria-describedby="studio-notes-help"
                 class="w-full border border-line bg-canvas px-3 py-2 text-ink type-body"
               ></textarea>
-              <p id="studio-notes-help" class="mt-2 text-ink type-caption">
-                {{ 'quotations.notesHelp' | translate: { max: limits.notesLength } }}
-              </p>
               @if (fields.notes().touched() && fields.notes().invalid()) {
                 <p role="alert" class="mt-2 text-error type-caption">{{ 'quotations.notesTooLong' | translate }}</p>
               }
             </div>
           }
 
-          <p class="text-ink type-caption">{{ 'quotations.priceNotice' | translate }}</p>
           @if (ownProduct()) {
             <p class="text-ink type-body">{{ 'quotations.selfRequest' | translate }}</p>
           } @else {
-            <button type="submit" class="min-h-(--control-height) w-full cursor-pointer bg-ink px-4 py-3 text-canvas hover:bg-sand hover:text-ink type-control">
+            <button
+              type="submit"
+              [disabled]="fields().invalid() || !canContinue()"
+              class="min-h-(--control-height) w-full cursor-pointer bg-ink px-4 py-3 text-canvas enabled:hover:bg-sand enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 type-control"
+            >
               {{ (user() ? 'quotations.review' : 'quotations.login') | translate }}
             </button>
           }
@@ -97,7 +101,7 @@
       } @else {
         <div class="space-y-5">
           <div>
-            <h3 class="text-ink type-control">{{ 'quotations.contact' | translate }}</h3>
+            <h3 class="text-ink type-card-title">{{ 'quotations.contact' | translate }}</h3>
             <p class="mt-2 wrap-anywhere text-ink type-body">{{ user()?.email }}</p>
             <p class="mt-2 text-ink type-caption">{{ 'quotations.contactNotice' | translate }}</p>
           </div>

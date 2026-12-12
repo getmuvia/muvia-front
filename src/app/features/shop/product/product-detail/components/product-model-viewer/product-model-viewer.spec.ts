@@ -102,7 +102,10 @@ describe('Product model viewer', () => {
       getBoundingBoxCenter: () => ({ x: 0, y: 0.375, z: 0 }),
       updateHotspot,
     });
-    fixture.componentInstance.toggleDimensions();
+    fixture.nativeElement.querySelector('model-viewer').dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+    updateHotspot.mockClear();
+    fixture.nativeElement.querySelector('button[aria-pressed="false"]').click();
     const render = vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0];
     render(0);
     fixture.detectChanges();
@@ -173,7 +176,12 @@ describe('Product model viewer', () => {
     expect(viewer.hasAttribute('auto-rotate')).toBe(true);
   });
 
-  it('lets customers retry an asset that fails to load', () => {
+  it('retries the same signed HTTP URL and keeps the recovered model when reopening the dialog', async () => {
+    const signedUrl = 'https://example.test/desk.glb?signature=a%2Fb#view=desk';
+    fixture.componentRef.setInput('glbAsset', { id: 'desk', url: signedUrl });
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('button[aria-pressed]')).toBeNull();
     fixture.nativeElement.querySelector('model-viewer').dispatchEvent(new Event('error'));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
@@ -182,8 +190,25 @@ describe('Product model viewer', () => {
     (fixture.nativeElement.querySelector('[role="alert"] button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
-    expect(fixture.nativeElement.querySelector('model-viewer').getAttribute('src')).toBe(
-      'https://example.test/desk.glb',
-    );
+    const retried = page.querySelector('model-viewer')!;
+    const recoveredSource = retried.getAttribute('src')!;
+    const source = new URL(recoveredSource);
+    expect(source.hash).toBe('#view=desk&retry=1');
+    source.hash = '';
+    expect(source.href).toBe('https://example.test/desk.glb?signature=a%2Fb');
+    expect(page.querySelector('button[aria-pressed]')).toBeNull();
+    retried.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+    expect(page.querySelector('button[aria-pressed="false"]')).not.toBeNull();
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(ProductModelViewer);
+    fixture.componentRef.setInput('title', 'Escritorio publicado');
+    fixture.componentRef.setInput('glbAsset', { id: 'desk', url: signedUrl });
+    await fixture.whenStable();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('model-viewer')?.getAttribute('src')).toBe(recoveredSource);
+    });
   });
 });

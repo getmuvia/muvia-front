@@ -1,0 +1,34 @@
+<div class="grid gap-3 *:inline-flex *:min-h-(--control-height) *:cursor-pointer *:items-center *:justify-center *:gap-2 *:border *:px-4 *:py-3 *:text-center *:type-control">
+  <a [href]="inquiryHref()" class="border-action bg-action text-on-action hover:border-ink">
+    <span class="material-symbols-outlined icon-md" aria-hidden="true">mail</span>
+    {{ 'catalog.requestInformation' | translate }}
+  </a>
+  @if (canCustomize()) {
+    <button
+      type="button"
+      (click)="customize.emit()"
+      aria-controls="dimension-studio"
+      class="border-line hover:bg-paper"
+    >
+      <span class="material-symbols-outlined icon-md" aria-hidden="true">straighten</span>
+      {{ 'quotations.customize' | translate }}
+    </button>
+  }
+</div>
+@if (canCustomize()) {
+  <p class="type-caption">{{ 'catalog.customDimensionsPriceNotice' | translate }}</p>
+}
+<div class="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-4 type-caption">
+  @if (profile()?.businessName; as name) {
+    <p class="min-w-0 wrap-anywhere">
+      {{ 'catalog.storeLabel' | translate }} <span class="font-semibold">{{ name }}</span>
+    </p>
+  }
+  <a
+    [routerLink]="['/stores', product().sellerId]"
+    class="ms-auto inline-flex min-h-11 items-center gap-1 font-medium underline-offset-4 hover:underline"
+  >
+    {{ 'seller.viewStore' | translate }}
+    <span class="material-symbols-outlined icon-sm" aria-hidden="true">north_east</span>
+  </a>
+</div>

@@ -223,6 +223,20 @@ describe('ProductForm validation recovery', () => {
     expect(fixture.nativeElement.querySelector('#product-title-error').textContent).toContain(message);
   });
 
+  it('converts a legacy listing to centimeters for editing and enforces millimeter precision', () => {
+    const product = productFixture({
+      specifications: { dimensions: { width: 1.75, depth: 0.6, height: 0.72, unit: 'm' } },
+    });
+    const draft = mapProductToFormData(product);
+    expect(buildUpdateDto(draft, []).specifications?.dimensions).toEqual({
+      width: 175, depth: 60, height: 72, unit: 'cm',
+    });
+    component.productModel.set({ ...draft, dimensionWidth: 175.008 });
+    expect(component.productForm.dimensionWidth().invalid()).toBe(true);
+    component.productModel.set({ ...draft, dimensionWidth: 175.1 });
+    expect(component.productForm.dimensionWidth().valid()).toBe(true);
+  });
+
   it.each([false, true])('sends trimmed text and maps the dimensions in display order with edit mode %s', async (isEditMode) => {
     fixture.componentRef.setInput('isEditMode', isEditMode);
     fixture.componentRef.setInput('initialData', {
@@ -238,6 +252,9 @@ describe('ProductForm validation recovery', () => {
       'Ancho × Largo × Alto',
     );
     const axes = Array.from(page.querySelectorAll<HTMLInputElement>('input[id^="product-dimension-"]'));
+    expect(page.querySelector('#product-dimension-unit')).toBeNull();
+    expect(page.querySelector('#product-dimensions-label')?.textContent).toContain('cm');
+    expect(axes.map((axis) => axis.step)).toEqual(['0.1', '0.1', '0.1']);
     expect(axes.map((axis) => axis.getAttribute('aria-label'))).toEqual(['Ancho', 'Largo', 'Alto']);
     for (const [index, value] of ['60', '120', '90'].entries()) {
       axes[index].value = value;

@@ -9,7 +9,9 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  InjectionToken,
   input,
+  linkedSignal,
   output,
   PLATFORM_ID,
   signal,
@@ -20,8 +22,13 @@ import type { ProductAsset, ProductDimensions } from '@core/models/product/produ
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { LoggerService } from '@core/services/logger/logger';
 import { MarketService } from '@core/services/market/market';
-import { normalizePublishedDimensions } from '../../utils/published-dimensions';
+import { normalizePublishedDimensions } from '@core/models/product/product-dimensions';
 import { modelDimensionHotspots, type ModelViewerElement } from './model-dimension-hotspots';
+
+// The viewer library caches failures by URL even after the dialog closes.
+const MODEL_RETRY_VERSIONS = new InjectionToken('Product model retry versions', {
+  factory: () => new Map<string, number>(),
+});
 
 @Component({
   selector: 'app-product-model-viewer',
@@ -39,6 +46,7 @@ export class ProductModelViewer implements OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly logger = inject(LoggerService);
+  private readonly retryVersions = inject(MODEL_RETRY_VERSIONS);
   private readonly market = inject(MarketService);
   private readonly dimensionNumberFormat = computed(
     () => new Intl.NumberFormat(this.market.locale(), { maximumFractionDigits: 6 }),
@@ -47,6 +55,13 @@ export class ProductModelViewer implements OnDestroy {
   private dimensionFrame: number | null = null;
 
   readonly glbAsset = input.required<ProductAsset>();
+  private readonly retryVersion = linkedSignal(() => this.retryVersions.get(this.glbAsset().url) ?? 0);
+  readonly modelSource = computed(() => {
+    const url = this.glbAsset().url;
+    const version = this.retryVersion();
+    // Fragments distinguish viewer cache entries without changing the signed HTTP request.
+    return version ? `${url}${url.includes('#') ? '&' : '#'}retry=${version}` : url;
+  });
   readonly usdzAsset = input<ProductAsset | null>(null);
   readonly dimensions = input<ProductDimensions | null>(null);
   readonly title = input.required<string>();
@@ -56,6 +71,7 @@ export class ProductModelViewer implements OnDestroy {
   readonly modelViewer = viewChild<ElementRef<ModelViewerElement>>('modelViewer');
   readonly dimensionLines = viewChild<ElementRef<SVGSVGElement>>('dimensionLines');
   readonly modelViewerLoaded = signal(false);
+  readonly modelReady = signal(false);
   readonly viewerError = signal(false);
   readonly showDimensions = signal(false);
   readonly isArPresenting = signal(false);
@@ -94,6 +110,13 @@ export class ProductModelViewer implements OnDestroy {
   }
 
   onModelError(): void {
+    const url = this.glbAsset().url;
+    const nextVersion = this.retryVersion() + 1;
+    this.retryVersions.set(url, nextVersion);
+    this.retryVersion.set(nextVersion);
+    this.modelReady.set(false);
+    this.showDimensions.set(false);
+    this.isArPresenting.set(false);
     this.viewerError.set(true);
     this.cancelDimensionFrame();
   }
@@ -107,6 +130,7 @@ export class ProductModelViewer implements OnDestroy {
   }
 
   onModelLoaded(): void {
+    this.modelReady.set(true);
     if (this.startInAr() && !this.arRequested) {
       this.arRequested = true;
       void this.activateAr();

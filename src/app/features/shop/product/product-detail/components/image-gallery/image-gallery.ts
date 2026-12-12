@@ -14,7 +14,7 @@ import { TranslatePipe } from '@core/services/i18n/translation-pipes';
   selector: 'app-image-gallery',
   imports: [TranslatePipe, NgOptimizedImage, NgTemplateOutlet],
   templateUrl: './image-gallery.html',
-  styleUrl: './image-gallery.css',
+  host: { class: 'block min-w-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ImageGallery {
@@ -29,9 +29,14 @@ export class ImageGallery {
       )
       .sort((first, second) => Number(second.isPrimary) - Number(first.isPrimary)),
   );
+  readonly previewAssets = computed(() => this.imageAssets().slice(0, 5));
+  readonly extraImageCount = computed(() => this.imageAssets().length - this.previewAssets().length);
   readonly selectedIndex = linkedSignal({ source: this.imageAssets, computation: () => 0 });
   readonly selectedAsset = computed(() => this.imageAssets()[this.selectedIndex()] ?? null);
-  readonly imageFailed = linkedSignal({ source: this.selectedAsset, computation: () => false });
+  protected readonly failedUrls = linkedSignal({
+    source: this.imageAssets,
+    computation: (): ReadonlySet<string> => new Set(),
+  });
   readonly hasMultipleImages = computed(() => this.imageAssets().length > 1);
   readonly viewerOpen = signal(false);
 
@@ -45,8 +50,13 @@ export class ImageGallery {
     if (count > 1) this.selectImage((this.selectedIndex() + direction + count) % count);
   }
 
-  openViewer(dialog: HTMLDialogElement): void {
-    if (!this.selectedAsset() || this.imageFailed() || dialog.open) return;
+  protected markImageUnavailable(url: string): void {
+    this.failedUrls.update((urls) => new Set([...urls, url]));
+  }
+
+  openViewer(dialog: HTMLDialogElement, index: number): void {
+    if (dialog.open) return;
+    this.selectImage(index);
     dialog.showModal();
     this.viewerOpen.set(true);
   }

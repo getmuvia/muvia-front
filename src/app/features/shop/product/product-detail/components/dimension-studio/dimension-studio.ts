@@ -18,14 +18,10 @@ import { FormField, form, maxLength, submit, validate } from '@angular/forms/sig
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '@core/auth/services/auth';
 import type { Product } from '@core/models/product/product';
+import { DIMENSION_STEP_CM, hasMillimeterPrecision } from '@core/models/product/product-dimensions';
 import { resolveProductPrice } from '@core/models/product/product-price';
+import { QUOTATION_AXES, QUOTATION_LIMITS } from '@core/models/quotation/quotation';
 import {
-  QUOTATION_AXES,
-  QUOTATION_LIMITS,
-  QUOTATION_UNIT_CM,
-} from '@core/models/quotation/quotation';
-import {
-  dimensionPrecisionValid,
   quotationDimensions,
   validQuotationMeasurement,
 } from '@core/models/quotation/quotation-dimensions';
@@ -66,30 +62,32 @@ export class DimensionStudio {
   readonly axes = QUOTATION_AXES;
   readonly limits = QUOTATION_LIMITS;
   readonly base = computed(() => quotationDimensions(this.product().specifications?.dimensions)!);
-  readonly factor = computed(
-    () => QUOTATION_UNIT_CM[this.base().unit as keyof typeof QUOTATION_UNIT_CM],
-  );
-  readonly range = computed(() => ({
-    min: QUOTATION_LIMITS.minimumDimensionCm / this.factor(),
-    max: QUOTATION_LIMITS.maximumDimensionCm / this.factor(),
-    unit: this.base().unit,
-  }));
+  readonly measurementStep = DIMENSION_STEP_CM;
   readonly referencePrice = computed(() =>
     resolveProductPrice(this.product(), this.market.selectedMarket().code),
   );
   readonly ownProduct = computed(() => this.user()?.id === this.product().sellerId);
   readonly draft = linkedSignal(() => this.initialDraft());
+  readonly canContinue = computed(
+    () =>
+      !this.ownProduct() &&
+      (!this.user() || this.axes.some(({ key }) => this.draft()[key] !== this.base()[key])),
+  );
   readonly reviewOpen = signal(false);
   readonly sending = signal(false);
   readonly error = signal<TranslationKey | null>(null);
 
   readonly fields = form(this.draft, (path) => {
     for (const { key } of QUOTATION_AXES) {
-      validate(path[key], ({ value }) =>
-        validQuotationMeasurement(value(), this.factor()) && dimensionPrecisionValid(value())
+      validate(path[key], ({ value }) => {
+        const measurement = value();
+        if (!validQuotationMeasurement(measurement)) {
+          return { kind: 'dimension', message: this.i18n.t('quotations.invalidDimension') };
+        }
+        return hasMillimeterPrecision(measurement)
           ? null
-          : { kind: 'dimension', message: this.i18n.t('quotations.invalidDimension') },
-      );
+          : { kind: 'precision', message: this.i18n.t('quotations.singleDecimal') };
+      });
     }
     maxLength(path.notes, QUOTATION_LIMITS.notesLength, {
       message: this.i18n.t('quotations.notesTooLong'),
@@ -101,7 +99,9 @@ export class DimensionStudio {
     height: this.draft().height,
     unit: this.base().unit,
   }));
-  readonly comparisonDimensions = computed(() => quotationDimensions(this.requested()) ?? this.base());
+  readonly comparisonDimensions = computed(() =>
+    this.axes.some(({ key }) => this.fields[key]().invalid()) ? this.base() : this.requested(),
+  );
 
   constructor() {
     this.focusHeading();
@@ -129,7 +129,7 @@ export class DimensionStudio {
 
   async review(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.ownProduct()) return;
+    if (!this.canContinue()) return;
     const valid = await submit(this.fields, {
       action: async () => {
         if (!this.user()) {
@@ -161,7 +161,7 @@ export class DimensionStudio {
       !this.reviewOpen() ||
       !customerId ||
       this.fields().invalid() ||
-      this.ownProduct()
+      !this.canContinue()
     )
       return;
     this.sending.set(true);
@@ -193,16 +193,15 @@ export class DimensionStudio {
   private initialDraft(): DimensionDraft {
     const base = this.base();
     const params = this.route.snapshot.queryParamMap;
-    const candidate = {
-      ...base,
-      ...Object.fromEntries(
-        QUOTATION_AXES.map(({ key }) => [
-          key,
-          params.has(key) ? Number(params.get(key)) : base[key],
-        ]),
-      ),
-    };
-    const initial = quotationDimensions(candidate) ?? base;
+    const restored = params.get('quote') === '1'
+      ? quotationDimensions({
+          width: Number(params.get('width')),
+          depth: Number(params.get('depth')),
+          height: Number(params.get('height')),
+          unit: params.get('unit') ?? base.unit,
+        })
+      : null;
+    const initial = restored ?? base;
     return { width: initial.width, depth: initial.depth, height: initial.height, notes: '' };
   }
 }

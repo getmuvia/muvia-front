@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { FormField, type FieldTree } from '@angular/forms/signals';
+import { DIMENSION_STEP_CM } from '@core/models/product/product-dimensions';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { injectFieldErrorMessages, isFieldInvalid } from '../../product-field-errors';
 
@@ -17,7 +18,7 @@ export class SpecificationsSection {
     readonly dimensionWidthField = input.required<FieldTree<number>>();
     readonly dimensionHeightField = input.required<FieldTree<number>>();
     readonly dimensionDepthField = input.required<FieldTree<number>>();
-    readonly dimensionUnitField = input.required<FieldTree<string>>();
+    readonly measurementStep = DIMENSION_STEP_CM;
 
     readonly isFieldInvalid = isFieldInvalid;
     readonly getFieldErrors = injectFieldErrorMessages();

@@ -1,47 +1,39 @@
 @if (modelAsset() || canUseRoomPhoto()) {
-  <section class="mt-6">
-    <h2 class="mb-2 font-body text-base font-semibold text-ink">{{ 'catalog.visualization' | translate }}</h2>
+  <div
+    role="group"
+    [attr.aria-label]="'catalog.visualization' | translate"
+    class="flex flex-wrap gap-2 *:inline-flex *:min-h-11 *:cursor-pointer *:items-center *:justify-center *:gap-1.5 *:border *:px-2.5 *:py-1 *:font-medium *:type-caption lg:*:min-h-7"
+  >
     @if (modelAsset()) {
-      <div class="flex flex-wrap gap-2">
-        <button
-          type="button"
-          (click)="openViewer('3d')"
-          class="min-h-11 cursor-pointer border border-line px-4 py-2 text-sm font-medium text-ink hover:bg-paper"
-        >
-          {{ 'catalog.viewIn3d' | translate }}
+      <button type="button" (click)="openViewer('3d')" class="border-line hover:bg-paper">
+        <span class="material-symbols-outlined icon-sm" aria-hidden="true">deployed_code</span>
+        {{ 'catalog.viewIn3d' | translate }}
+      </button>
+      @let quickLook = isIosDevice() ? usdzAsset() : null;
+      @if (quickLook) {
+        <a [href]="quickLook.url" rel="ar" class="border-line hover:bg-paper">
+          <img alt="" hidden aria-hidden="true" />
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">view_in_ar</span>
+          {{ 'catalog.viewInYourSpaceAr' | translate }}
+        </a>
+      } @else {
+        <button type="button" (click)="openViewer('ar')" class="border-line hover:bg-paper">
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">view_in_ar</span>
+          {{ 'catalog.viewInYourSpaceAr' | translate }}
         </button>
-        @let quickLook = isIosDevice() ? usdzAsset() : null;
-        @if (quickLook) {
-          <a
-            [href]="quickLook.url"
-            rel="ar"
-            class="inline-flex min-h-11 items-center border border-line px-4 py-2 text-sm font-medium text-ink hover:bg-paper"
-          >
-            <img alt="" hidden aria-hidden="true" />
-            {{ 'catalog.viewInYourSpaceAr' | translate }}
-          </a>
-        } @else {
-          <button
-            type="button"
-            (click)="openViewer('ar')"
-            class="min-h-11 cursor-pointer border border-line px-4 py-2 text-sm font-medium text-ink hover:bg-paper"
-          >
-            {{ 'catalog.viewInYourSpaceAr' | translate }}
-          </button>
-        }
-      </div>
+      }
     }
     @if (canUseRoomPhoto()) {
       <a
         routerLink="/virtual-staging"
         [queryParams]="{ productId: product().id }"
-        class="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink underline-offset-4 hover:underline"
+        class="border-action bg-action text-on-action hover:border-ink"
       >
+        <span class="material-symbols-outlined icon-sm" aria-hidden="true">add_a_photo</span>
         {{ 'catalog.tryWithRoomPhoto' | translate }}
-        <span class="material-symbols-outlined icon-sm" aria-hidden="true">north_east</span>
       </a>
     }
-  </section>
+  </div>
 }
 @defer (when viewerRequest()) {
   @if (viewerRequest(); as mode) {

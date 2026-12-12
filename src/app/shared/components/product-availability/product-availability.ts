@@ -34,10 +34,5 @@ export class ProductAvailability {
   readonly showsCustomization = computed(
     () => !this.compact() && (this.customizable() ?? this.availability().acceptsCustomDimensions),
   );
-  readonly visible = computed(
-    () =>
-      !!this.statusLabel() ||
-      this.showsCustomization() ||
-      (!this.compact() && !!this.availability().productionRange),
-  );
+  readonly visible = computed(() => !!this.statusLabel() || this.showsCustomization());
 }

@@ -26,6 +26,7 @@ import { RouteMetadata } from '@core/services/i18n/route-metadata';
 import { quotationDimensions } from '@core/models/quotation/quotation-dimensions';
 import { ImageGallery, ProductOverview, SimilarProducts } from './components';
 import { DimensionStudio } from './components/dimension-studio/dimension-studio';
+import { ProductVisualization } from './components/product-visualization/product-visualization';
 
 interface SimilarProductRequest {
   categoryId: string;
@@ -42,12 +43,13 @@ const SIMILAR_PRODUCT_LIMIT = 4;
     TranslatePipe,
     RouterLink,
     ImageGallery,
+    ProductVisualization,
     ProductOverview,
     SimilarProducts,
     DimensionStudio,
   ],
   templateUrl: './product-detail.html',
-  styleUrl: './product-detail.css',
+  host: { class: 'block min-w-0 bg-canvas' },
   providers: [ProductDetailStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -91,7 +93,6 @@ export class ProductDetail {
     this.host.nativeElement.querySelector<HTMLElement>('#dimension-studio-title')?.focus();
   }
 
-
   async shareProduct(): Promise<void> {
     const product = this.product();
     if (!product || !this.browser || typeof navigator === 'undefined') return;
@@ -105,18 +106,26 @@ export class ProductDetail {
       ).href,
     };
 
-    try {
-      if (navigator.share) {
+    const canShare = typeof navigator.share === 'function';
+    if (canShare) {
+      try {
         await navigator.share(shareData);
         this.shareFeedback.set('catalog.productShared');
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(shareData.url);
-        this.shareFeedback.set('catalog.productLinkCopied');
-      } else {
-        this.shareFeedback.set('catalog.productShareUnavailable');
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
       }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
+    }
+
+    if (typeof navigator.clipboard?.writeText !== 'function') {
+      this.shareFeedback.set(canShare ? 'catalog.productShareFailed' : 'catalog.productShareUnavailable');
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareData.url);
+      this.shareFeedback.set('catalog.productLinkCopied');
+    } catch {
       this.shareFeedback.set('catalog.productShareFailed');
     }
   }

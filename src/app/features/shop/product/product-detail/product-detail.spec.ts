@@ -5,6 +5,8 @@ import { of, Subject, throwError } from 'rxjs';
 import type { Product } from '@core/models/product/product';
 import { ProductDetailStore } from '@core/services/product/product-detail.store';
 import { ProductService } from '@core/services/product/product';
+import { UserService } from '@core/services/user/user';
+import { vendorProfileFixture } from '@core/models/user/testing/vendor-profile-fixture';
 import type { AppError } from '@core/models/errors/api-error.model';
 import { ProductDetail } from './product-detail';
 import { MarketService } from '@core/services/market/market';
@@ -17,12 +19,14 @@ describe('ProductDetail', () => {
   let fixture: ComponentFixture<ProductDetail>;
   let loadProduct: ReturnType<typeof vi.fn>;
   let searchProducts: ReturnType<typeof vi.fn>;
+  let getPublicVendorProfile: ReturnType<typeof vi.fn>;
   let errorState: WritableSignal<AppError | null>;
   let selectedProduct: WritableSignal<Product | null>;
   let selectedMarket: WritableSignal<{ code: string }>;
 
   beforeEach(async () => {
     loadProduct = vi.fn();
+    getPublicVendorProfile = vi.fn().mockReturnValue(of({ vendorProfile: vendorProfileFixture() }));
     searchProducts = vi.fn().mockReturnValue(
       of({
         data: [],
@@ -40,6 +44,7 @@ describe('ProductDetail', () => {
       imports: [ProductDetail],
       providers: [
         { provide: ProductService, useValue: { searchProducts } },
+        { provide: UserService, useValue: { getPublicVendorProfile } },
         {
           provide: MarketService,
           useValue: { selectedMarket, locale: signal('es-BO') },
@@ -122,26 +127,67 @@ describe('ProductDetail', () => {
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('h1')?.textContent).toBe('Escritorio del vendedor');
-    expect(page.querySelector('.gallery-image img')?.getAttribute('src')).toBe(
+    expect(page.querySelector('app-image-gallery section img')?.getAttribute('src')).toBe(
       'https://example.test/primary.webp',
     );
-    expect(page.querySelector('[data-price-dimensions]')?.textContent).toContain(
-      '140 × 60 × 75 cm',
-    );
-    expect(page.textContent).toContain('Descripción original del vendedor.');
+    const sections = Array.from(page.querySelectorAll<HTMLDetailsElement>('app-product-overview details'));
+    expect(sections.map(section => section.querySelector('summary')?.textContent)).toEqual([
+      expect.stringContaining('Descripción'),
+      expect.stringContaining('Medidas y materiales'),
+      expect.stringContaining('Entrega y coordinación'),
+    ]);
+    expect(sections.every(section => !section.open)).toBe(true);
+    sections[0].querySelector('summary')!.click();
+    expect(sections[0].open).toBe(true);
+    expect(sections[0].textContent).toContain('Descripción original del vendedor.');
+    sections[1].querySelector('summary')!.click();
+    expect(sections[1].open).toBe(true);
+    expect(sections[1].textContent).toContain('140 cm');
+    expect(sections[1].textContent).toContain('60 cm');
+    expect(sections[1].textContent).toContain('75 cm');
+    expect(sections[1].textContent).toContain('Roble macizo');
+    expect(sections[2].textContent).toContain('2 unidades');
     expect(page.querySelector('a[href="/stores/seller"]')).not.toBeNull();
-    expect(page.querySelector('a[href^="mailto:"]')).not.toBeNull();
+    expect(page.querySelector('app-product-contact')?.textContent).toContain('Store one');
+    const inquiry = page.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')!;
+    expect(decodeURIComponent(inquiry.href)).toContain(productFixture().title);
+    expect(decodeURIComponent(inquiry.href)).toContain(productFixture().id);
+    expect(getPublicVendorProfile).toHaveBeenCalledWith('seller');
+    expect(page.querySelector('a[href="/virtual-staging?productId=desk"]')).not.toBeNull();
     expect(page.querySelector('input')).toBeNull();
     expect(page.textContent).not.toContain('Por pedido');
     expect(page.textContent).not.toContain('Solicitar cotización');
-    const panel = page.querySelector<HTMLDialogElement>('#product-technical-details')!;
-    panel.showModal = vi.fn();
-    page.querySelector<HTMLButtonElement>('[aria-controls="product-technical-details"]')!.click();
-    expect(panel.showModal).toHaveBeenCalledOnce();
-    expect(panel.textContent).toContain('140 cm');
-    expect(panel.textContent).toContain('60 cm');
-    expect(panel.textContent).toContain('Roble macizo');
-    expect(panel.querySelector('svg')).toBeNull();
+  });
+
+  it('offers 3D and AR above the gallery when a model is the only asset', async () => {
+    selectedProduct.set(productFixture({
+      assets: [{
+        id: 'model',
+        productId: 'desk',
+        type: 'model_3d',
+        url: 'https://example.test/desk.glb',
+        isPrimary: false,
+        metadata: { format: 'glb' },
+      }],
+    }));
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const tools = page.querySelector('app-product-visualization')!;
+    expect(tools.textContent).toContain('Ver en 3D');
+    expect(tools.textContent).toContain('Ver en tu espacio (AR)');
+    expect(tools.querySelector('a[href^="/virtual-staging"]')).toBeNull();
+    expect(tools.compareDocumentPosition(page.querySelector('app-image-gallery')!))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('keeps the product and store link available if the public store profile fails', async () => {
+    getPublicVendorProfile.mockReturnValue(throwError(() => new Error('profile unavailable')));
+    selectedProduct.set(productFixture());
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('h1')?.textContent).toBe(productFixture().title);
+    expect(page.querySelector('a[href="/stores/seller"]')).not.toBeNull();
+    expect(page.textContent).not.toContain('Store one');
   });
 
   it('translates the home breadcrumb and keeps the seller’s product name as written', async () => {
@@ -162,20 +208,22 @@ describe('ProductDetail', () => {
     }
   });
 
-  it('offers personalization only for enabled products with valid published dimensions', async () => {
+  it('keeps inquiries available and adds quotes only with valid, customizable dimensions', async () => {
     const action = '[aria-controls="dimension-studio"]';
+    const inquiry = 'app-product-contact a[href^="mailto:"]';
     const page = fixture.nativeElement as HTMLElement;
 
     selectedProduct.set(productFixture({ acceptsCustomDimensions: true, specifications: null }));
     await fixture.whenStable();
+    expect(page.querySelector(inquiry)?.textContent).toContain('Solicitar información');
     expect(page.querySelector(action)).toBeNull();
     expect(page.textContent).not.toContain('Medidas personalizables');
 
     selectedProduct.set(productFixture({ acceptsCustomDimensions: true }));
     await fixture.whenStable();
-    expect(page.querySelector(action)?.textContent).toContain('Personalizar medidas');
+    expect(page.querySelector(inquiry)?.textContent).toContain('Solicitar información');
+    expect(page.querySelector(action)?.textContent).toContain('Cotizar a medida');
     expect(page.textContent).toContain('Medidas personalizables');
-    expect(page.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
   it('copies the selected product link and translates share feedback', async () => {
@@ -203,6 +251,57 @@ describe('ProductDetail', () => {
       vi.unstubAllGlobals();
       i18n.selectLanguage('es');
     }
+  });
+
+  describe('native sharing and clipboard recovery', () => {
+    const writeText = vi.fn();
+    const share = vi.fn();
+
+    beforeEach(async () => {
+      selectedProduct.set(productFixture());
+      await fixture.whenStable();
+      share.mockReset();
+      writeText.mockReset();
+      vi.stubGlobal('navigator', { share, clipboard: { writeText } });
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('uses native sharing when the system accepts the request', async () => {
+      await component.shareProduct();
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({
+        url: new URL('/products/desk', document.location.origin).href,
+      }));
+      expect(writeText).not.toHaveBeenCalled();
+      expect(component.shareFeedback()).toBe('catalog.productShared');
+    });
+
+    it('copies the product link after native sharing is denied', async () => {
+      share.mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'));
+      await component.shareProduct();
+      expect(writeText).toHaveBeenCalledWith(new URL('/products/desk', document.location.origin).href);
+      expect(component.shareFeedback()).toBe('catalog.productLinkCopied');
+    });
+
+    it('leaves the clipboard alone when sharing is cancelled', async () => {
+      share.mockRejectedValue(new DOMException('Share cancelled', 'AbortError'));
+      await component.shareProduct();
+      expect(writeText).not.toHaveBeenCalled();
+      expect(component.shareFeedback()).toBeNull();
+    });
+
+    it('reports a failure if the native share fails and copying is denied', async () => {
+      share.mockRejectedValue(new DOMException('Share failed', 'DataError'));
+      writeText.mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'));
+      await component.shareProduct();
+      expect(component.shareFeedback()).toBe('catalog.productShareFailed');
+    });
+
+    it('reports unavailable sharing when neither API exists', async () => {
+      vi.stubGlobal('navigator', {});
+      await component.shareProduct();
+      expect(component.shareFeedback()).toBe('catalog.productShareUnavailable');
+    });
   });
 
   it.each([
