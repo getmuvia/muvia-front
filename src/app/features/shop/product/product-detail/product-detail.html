@@ -1,4 +1,4 @@
-<main class="muvia-wide-container pt-4 pb-8 text-ink lg:pt-5 lg:pb-12">
+<main class="muvia-wide-container pb-8 text-ink max-sm:px-4 sm:pt-5 lg:pb-12">
   @if (isLoading()) {
     <div role="status" class="flex flex-col items-center justify-center gap-4 py-24">
       <span class="material-symbols-outlined animate-spin icon-xl" aria-hidden="true">progress_activity</span>
@@ -23,8 +23,10 @@
       </div>
     </div>
   } @else if (product(); as currentProduct) {
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <nav [attr.aria-label]="'catalog.productBreadcrumb' | translate">
+    <!-- The compact grid shares a single set of actions with the desktop toolbar.
+         On tablets the title spans both action rows. The last row absorbs any extra height. -->
+    <div class="grid grid-cols-1 max-lg:[reading-flow:grid-order] sm:grid-cols-5 sm:gap-x-6 sm:max-lg:grid-rows-[auto_auto_1fr] lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-y-4">
+      <nav class="hidden lg:block" [attr.aria-label]="'catalog.productBreadcrumb' | translate">
         <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 type-caption">
           <li><a routerLink="/home" class="hover:underline">{{ 'catalog.home' | translate }}</a></li>
           <li class="flex items-center gap-2">
@@ -39,21 +41,28 @@
           }
         </ol>
       </nav>
-      <app-product-visualization [product]="currentProduct" />
+      <app-product-visualization
+        class="row-start-3 mt-4 min-w-0 self-start empty:hidden max-sm:-mx-4 sm:mt-3 lg:mt-0 lg:self-auto"
+        [class]="currentProduct.sellerId ? 'sm:col-span-2 sm:col-start-4' : 'sm:col-span-full'"
+        [product]="currentProduct"
+      />
+      <app-image-gallery
+        class="col-span-full row-start-1 mb-2 max-sm:-mx-4 max-lg:[reading-order:-1] sm:mb-4 lg:mb-0 lg:w-full"
+        [assets]="currentProduct.assets || []"
+        [title]="currentProduct.title"
+      />
+
+      <app-product-overview
+        [product]="currentProduct"
+        [canCustomize]="canCustomize()"
+        (share)="shareProduct()"
+        (customize)="openStudio()"
+      >
+        @if (shareFeedback(); as feedback) {
+          <p shareStatus role="status" class="mt-2 type-caption">{{ feedback | translate }}</p>
+        }
+      </app-product-overview>
     </div>
-
-    <app-image-gallery [assets]="currentProduct.assets || []" [title]="currentProduct.title" />
-
-    <app-product-overview
-      [product]="currentProduct"
-      [canCustomize]="canCustomize()"
-      (share)="shareProduct()"
-      (customize)="openStudio()"
-    >
-      @if (shareFeedback(); as feedback) {
-        <p shareStatus role="status" class="mt-2 type-caption">{{ feedback | translate }}</p>
-      }
-    </app-product-overview>
 
     @if (canCustomize()) {
       @defer (when studioOpen()) {

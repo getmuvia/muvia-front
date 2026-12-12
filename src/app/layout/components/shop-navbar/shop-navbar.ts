@@ -1,4 +1,4 @@
-import { TranslatePipe, CountryNamePipe } from '@core/services/i18n/translation-pipes';
+import { Location, NgClass, NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   Component,
@@ -14,9 +14,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, Router, NavigationEnd, ActivatedRoute } from '@angular/router';
-import { AuthService } from '@core/auth/services/auth';
 import { filter } from 'rxjs/operators';
-import { NgClass, NgTemplateOutlet } from '@angular/common';
+import { AuthService } from '@core/auth/services/auth';
+import { CountryNamePipe, TranslatePipe } from '@core/services/i18n/translation-pipes';
+import { PRODUCT_SHARE_ACTION } from '@core/services/product/product-share-action';
 import { ShopSearch } from '@features/shop/components/search/shop-search';
 import { MarketService } from '@core/services/market/market';
 import { StoreAvatar } from '@shared/components/store-avatar/store-avatar';
@@ -36,6 +37,7 @@ import { I18nService } from '@core/services/i18n/i18n';
 export class ShopNavbar implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -58,6 +60,7 @@ export class ShopNavbar implements OnInit {
   );
 
   readonly isProductDetail = signal(false);
+  readonly productShare = inject(PRODUCT_SHARE_ACTION).asReadonly();
   isTransparent = signal(false);
   isOverlay = signal<boolean>(false);
   isSearchOpen = signal<boolean>(false);
@@ -136,6 +139,14 @@ export class ShopNavbar implements OnInit {
       this.closeSearch(false);
       this.checkRoute();
     });
+  }
+
+  goBack(): void {
+    if (this.router.lastSuccessfulNavigation()?.previousNavigation) {
+      this.location.back();
+    } else {
+      void this.router.navigate(['/products']);
+    }
   }
 
   openSearch(): void {

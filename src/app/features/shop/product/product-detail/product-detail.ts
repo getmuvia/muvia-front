@@ -19,6 +19,7 @@ import { resolveStorefrontOrigin } from '@core/constants/storefront-origin';
 import type { ProductSummary } from '@core/models/product/product-summary';
 import { CategoryNamePipe, TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { ProductDetailStore } from '@core/services/product/product-detail.store';
+import { PRODUCT_SHARE_ACTION } from '@core/services/product/product-share-action';
 import { ProductService } from '@core/services/product/product';
 import { MarketService } from '@core/services/market/market';
 import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
@@ -65,6 +66,7 @@ export class ProductDetail {
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nService);
   private readonly metadata = inject(RouteMetadata);
+  private readonly shareAction = inject(PRODUCT_SHARE_ACTION);
   private readonly similarProductRequests = new Subject<SimilarProductRequest | null>();
 
   readonly id = input.required<string>();
@@ -131,10 +133,17 @@ export class ProductDetail {
   }
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.metadata.setProduct(null));
+    this.destroyRef.onDestroy(() => {
+      this.metadata.setProduct(null);
+      this.shareAction.set(null);
+    });
     this.observeSimilarProducts();
     effect(() => this.loadProduct(this.id()));
-    effect(() => this.metadata.setProduct(this.product()));
+    effect(() => {
+      const product = this.product();
+      this.metadata.setProduct(product);
+      this.shareAction.set(product ? () => this.shareProduct() : null);
+    });
     effect(() => {
       const product = this.product();
       this.loadSimilarProducts(product?.categoryId ?? '', product?.id ?? '', this.marketCode());

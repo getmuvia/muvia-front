@@ -2,24 +2,28 @@
   <div
     role="group"
     [attr.aria-label]="'catalog.visualization' | translate"
-    class="flex flex-wrap gap-2 *:inline-flex *:min-h-11 *:cursor-pointer *:items-center *:justify-center *:gap-1.5 *:border *:px-2.5 *:py-1 *:font-medium *:type-caption lg:*:min-h-7"
+    class="grid auto-cols-fr grid-flow-col *:inline-flex *:min-h-10 *:cursor-pointer *:items-center *:justify-center *:gap-1 *:py-1 *:font-medium *:type-caption max-sm:divide-x max-sm:border-y max-sm:border-line sm:gap-1 sm:*:border lg:flex lg:flex-wrap lg:gap-2 lg:*:min-h-7 lg:*:gap-1.5 lg:*:px-2.5"
   >
     @if (modelAsset()) {
       <button type="button" (click)="openViewer('3d')" class="border-line hover:bg-paper">
         <span class="material-symbols-outlined icon-sm" aria-hidden="true">deployed_code</span>
-        {{ 'catalog.viewIn3d' | translate }}
+        <span class="max-lg:sr-only">{{ 'catalog.viewIn3d' | translate }}</span>
+        <span aria-hidden="true" class="lg:hidden">{{ 'catalog.short3d' | translate }}</span>
       </button>
       @let quickLook = isIosDevice() ? usdzAsset() : null;
+      <ng-template #arLabel>
+        <span class="material-symbols-outlined icon-sm" aria-hidden="true">view_in_ar</span>
+        <span class="max-lg:sr-only">{{ 'catalog.viewInYourSpaceAr' | translate }}</span>
+        <span aria-hidden="true" class="lg:hidden">{{ 'catalog.shortAr' | translate }}</span>
+      </ng-template>
       @if (quickLook) {
         <a [href]="quickLook.url" rel="ar" class="border-line hover:bg-paper">
           <img alt="" hidden aria-hidden="true" />
-          <span class="material-symbols-outlined icon-sm" aria-hidden="true">view_in_ar</span>
-          {{ 'catalog.viewInYourSpaceAr' | translate }}
+          <ng-container [ngTemplateOutlet]="arLabel" />
         </a>
       } @else {
         <button type="button" (click)="openViewer('ar')" class="border-line hover:bg-paper">
-          <span class="material-symbols-outlined icon-sm" aria-hidden="true">view_in_ar</span>
-          {{ 'catalog.viewInYourSpaceAr' | translate }}
+          <ng-container [ngTemplateOutlet]="arLabel" />
         </button>
       }
     }
@@ -27,10 +31,11 @@
       <a
         routerLink="/virtual-staging"
         [queryParams]="{ productId: product().id }"
-        class="border-action bg-action text-on-action hover:border-ink"
+        class="border-line hover:border-ink lg:border-action lg:bg-action lg:text-on-action"
       >
         <span class="material-symbols-outlined icon-sm" aria-hidden="true">add_a_photo</span>
-        {{ 'catalog.tryWithRoomPhoto' | translate }}
+        <span class="max-lg:sr-only">{{ 'catalog.tryWithRoomPhoto' | translate }}</span>
+        <span aria-hidden="true" class="lg:hidden">{{ 'catalog.yourPhoto' | translate }}</span>
       </a>
     }
   </div>

@@ -8,17 +8,30 @@
   "
   class="z-50 w-full border-b border-(--navbar-border) text-(--navbar-foreground) lg:[--navbar-search-panel-offset:var(--navbar-expanded-search-offset)]"
 >
-  <div class="muvia-wide-container">
+  <div class="muvia-wide-container" [class.max-sm:px-1]="isProductDetail()">
     <div
       [ngClass]="
         isSearchOpen()
           ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,var(--container-lg))_minmax(0,1fr)]'
           : 'lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'
       "
-      class="grid min-h-(--navbar-block-size) grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 py-4 xl:gap-x-6 lg:py-0"
+      class="grid min-h-(--navbar-block-size) grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 xl:gap-x-6"
+      [class.max-lg:py-4]="!isProductDetail()"
+      [class.max-lg:pb-3]="isProductDetail() && isSearchOpen()"
     >
+      @if (isProductDetail()) {
+        <button
+          type="button"
+          (click)="goBack()"
+          [attr.aria-label]="'navigation.goBack' | translate"
+          class="grid size-11 cursor-pointer place-items-center hover:bg-paper sm:-ms-2 lg:hidden"
+        >
+          <span class="material-symbols-outlined icon-md" aria-hidden="true">arrow_back</span>
+        </button>
+      }
       <a
         routerLink="/home"
+        [class.max-lg:hidden]="isProductDetail()"
         class="flex min-h-(--control-height) w-fit shrink-0 items-center gap-3"
         [attr.aria-label]="'navigation.goToTheMuviaHomePage' | translate"
       >
@@ -67,7 +80,11 @@
         </div>
       }
 
-      <div class="flex shrink-0 items-center gap-3 justify-self-end xl:gap-5">
+      <div
+        class="flex shrink-0 items-center justify-self-end lg:gap-3 xl:gap-5"
+        [class.max-lg:gap-3]="!isProductDetail()"
+        [class.sm:max-lg:-me-2]="isProductDetail()"
+      >
         <ng-template #preferences>
           <div class="storefront-preferences relative shrink-0">
             <button
@@ -133,6 +150,7 @@
         }
         <button
           id="navbar-search-trigger"
+          [class.max-sm:hidden]="isProductDetail() && !isSearchOpen()"
           type="button"
           (click)="toggleSearch()"
           [attr.aria-label]="
@@ -232,8 +250,21 @@
             </a>
           }
         </div>
+        @if (isProductDetail()) {
+          @if (productShare(); as share) {
+            <button
+              type="button"
+              (click)="share()"
+              [attr.aria-label]="'catalog.shareProduct' | translate"
+              class="grid size-11 cursor-pointer place-items-center hover:bg-paper lg:hidden"
+            >
+              <span class="material-symbols-outlined icon-md" aria-hidden="true">share</span>
+            </button>
+          }
+        }
         <button
           id="navbar-mobile-trigger"
+          [class.hidden]="isProductDetail()"
           type="button"
           (click)="toggleMobileMenu()"
           [attr.aria-label]="

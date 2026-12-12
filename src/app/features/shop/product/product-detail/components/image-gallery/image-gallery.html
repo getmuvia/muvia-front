@@ -1,7 +1,11 @@
 @let previews = previewAssets();
 <section
+  #gallery
   [attr.aria-label]="'catalog.productGallery' | translate"
-  class="flex snap-x snap-mandatory gap-2 overflow-x-auto md:grid md:aspect-12/5 md:grid-cols-4 md:grid-rows-2 md:overflow-visible"
+  (scroll)="updatePreview(gallery)"
+  class="flex max-h-svh w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain scrollbar-none motion-safe:scroll-smooth sm:aspect-8/5 max-lg:landscape:aspect-video lg:grid lg:aspect-12/5 lg:max-h-none lg:grid-cols-4 lg:grid-rows-2 lg:gap-2 lg:overflow-visible"
+  [class]="previews.length ? 'max-sm:portrait:aspect-4/5' : 'max-sm:portrait:aspect-square'"
+  [class.max-sm:mb-2]="previews.length < 2"
 >
   @for (asset of previews; track asset.id; let index = $index, first = $first, last = $last) {
     @let unavailable = failedUrls().has(asset.url);
@@ -12,10 +16,10 @@
       [attr.aria-label]="('catalog.enlargePhoto' | translate) + ' · ' + ('catalog.galleryImageCount' | translate: { index: index + 1, total: imageAssets().length })"
       [disabled]="unavailable && !(last && extraImageCount())"
       (click)="openViewer(imageViewer, unavailable ? index + 1 : index)"
-      class="relative aspect-4/3 w-11/12 shrink-0 cursor-zoom-in snap-start overflow-hidden bg-paper only:w-full focus-visible:-outline-offset-4 disabled:cursor-default md:aspect-auto md:w-auto"
-      [class.md:col-span-full]="previews.length === 1"
-      [class.md:col-span-2]="previews.length > 1 && halfWidth"
-      [class.md:row-span-2]="first || previews.length === 2"
+      class="relative w-full shrink-0 cursor-zoom-in snap-start snap-always overflow-hidden bg-paper focus-visible:-outline-offset-4 disabled:cursor-default lg:w-auto"
+      [class.lg:col-span-full]="previews.length === 1"
+      [class.lg:col-span-2]="previews.length > 1 && halfWidth"
+      [class.lg:row-span-2]="first || previews.length === 2"
     >
       @if (unavailable) {
         <ng-container [ngTemplateOutlet]="imagePlaceholder" />
@@ -25,10 +29,10 @@
           [alt]="asset.metadata?.alt || ('catalog.productImage' | translate: { title: title(), index: index + 1 })"
           fill
           [priority]="first"
-          [sizes]="previews.length === 1 ? '100vw' : halfWidth ? '(min-width: 48rem) 50vw, 100vw' : '(min-width: 48rem) 25vw, 100vw'"
+          [sizes]="previews.length === 1 ? '100vw' : halfWidth ? '(min-width: 64rem) 50vw, 100vw' : '(min-width: 64rem) 25vw, 100vw'"
           (error)="markImageUnavailable(asset.url)"
-          [class.object-cover]="previews.length > 1"
-          [class.object-contain]="previews.length === 1"
+          class="object-cover"
+          [class.lg:object-contain]="previews.length === 1"
         />
       }
       @if (last && extraImageCount()) {
@@ -36,11 +40,27 @@
       }
     </button>
   } @empty {
-    <div class="aspect-4/3 w-full bg-paper md:col-span-full md:row-span-2 md:aspect-auto">
+    <div class="w-full bg-paper lg:col-span-full lg:row-span-2">
       <ng-container [ngTemplateOutlet]="imagePlaceholder" />
     </div>
   }
 </section>
+
+@if (previews.length > 1) {
+  <div class="flex gap-1.5 px-4 sm:gap-1 sm:px-0 lg:hidden" role="group" [attr.aria-label]="'catalog.productImages' | translate">
+    @for (asset of previews; track asset.id; let index = $index) {
+      <button
+        type="button"
+        class="flex min-h-6 flex-1 cursor-pointer items-center"
+        [attr.aria-label]="'catalog.galleryImageCount' | translate: { index: index + 1, total: imageAssets().length }"
+        [attr.aria-pressed]="previewIndex() === index"
+        (click)="gallery.scrollTo({ left: index * gallery.clientWidth })"
+      >
+        <span class="h-0.5 w-full sm:h-1" [class]="previewIndex() === index ? 'bg-ink' : 'bg-line'"></span>
+      </button>
+    }
+  </div>
+}
 
 <ng-template #imagePlaceholder>
   <div role="status" class="flex size-full flex-col items-center justify-center gap-2 p-2 text-center">
