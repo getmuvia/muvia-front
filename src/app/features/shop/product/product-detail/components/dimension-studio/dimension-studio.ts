@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -41,7 +40,7 @@ interface DimensionDraft {
 
 @Component({
   selector: 'app-dimension-studio',
-  imports: [NgTemplateOutlet, FormField, TranslatePipe, ProductPrice, DimensionComparison],
+  imports: [FormField, TranslatePipe, ProductPrice, DimensionComparison],
   providers: [QuotationSubmissionService],
   templateUrl: './dimension-studio.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +66,11 @@ export class DimensionStudio {
     resolveProductPrice(this.product(), this.market.selectedMarket().code),
   );
   readonly ownProduct = computed(() => this.user()?.id === this.product().sellerId);
+  readonly notesPlaceholder = computed<TranslationKey>(() =>
+    this.product().category?.code === 'DESK'
+      ? 'quotations.deskNotesPlaceholder'
+      : 'quotations.notesPlaceholder',
+  );
   readonly draft = linkedSignal(() => this.initialDraft());
   readonly canContinue = computed(
     () =>

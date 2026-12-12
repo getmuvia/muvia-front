@@ -30,6 +30,8 @@
   "quotations.singleDecimal": "Usa como máximo un decimal.",
   "quotations.reset": "Restablecer medidas",
   "quotations.notes": "Cuéntale al comercio qué necesitas (opcional)",
+  "quotations.deskNotesPlaceholder": "Indica orientación del escritorio, pasacables, acabado o detalles de tu espacio…",
+  "quotations.notesPlaceholder": "Indica el acabado, los materiales o detalles de tu espacio…",
   "quotations.notesHelp": "Hasta {max} caracteres",
   "quotations.notesTooLong": "El mensaje supera la longitud permitida.",
   "quotations.review": "Revisar solicitud",

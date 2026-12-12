@@ -1,43 +1,67 @@
-<section
-  class="mt-8 border border-line bg-canvas"
-  aria-labelledby="dimension-studio-title"
->
-  <header class="border-b border-line px-5 py-5 sm:px-7">
-    <p class="mb-1 text-sm font-semibold text-ink">
-      {{ 'quotations.step' | translate: { step: reviewOpen() ? 2 : 1 } }}
-    </p>
-    <h2 #heading id="dimension-studio-title" tabindex="-1" class="text-ink type-section-title">
+<section class="mt-8 text-ink" aria-labelledby="dimension-studio-title">
+  <header class="border-b border-line pb-5">
+    <h2
+      #heading
+      id="dimension-studio-title"
+      tabindex="-1"
+      aria-describedby="studio-step"
+      class="type-card-title"
+    >
       {{ (reviewOpen() ? 'quotations.reviewTitle' : 'quotations.customize') | translate }}
     </h2>
-    <p class="mt-2 wrap-anywhere text-sm text-ink">{{ product().title }}</p>
+    <p id="studio-step" class="sr-only">
+      {{ 'quotations.step' | translate: { step: reviewOpen() ? 2 : 1 } }}
+    </p>
+    <p class="mt-1 wrap-anywhere type-body">{{ product().title }}</p>
   </header>
 
-  <div class="grid lg:grid-cols-2">
-    <div class="grid min-w-0 content-start gap-5 border-b border-line p-5 sm:p-7 lg:border-r lg:border-b-0">
-      @if (!reviewOpen()) {
-        <ng-container [ngTemplateOutlet]="priceBand" />
-      }
+  <div class="grid gap-y-6 pt-6 lg:grid-cols-7 lg:pt-8">
+    <div class="grid min-w-0 content-start gap-4 lg:col-span-3 lg:gap-5 lg:pe-8">
+      <dl class="grid grid-cols-2 divide-x divide-line bg-action/5 py-4 sm:py-5">
+        <div class="flex min-w-0 flex-col justify-between px-3 sm:px-5">
+          <dt class="type-caption">{{ 'quotations.published' | translate }}</dt>
+          <dd class="mt-1 font-semibold tabular-nums wrap-anywhere type-body">
+            <app-product-price [amount]="referencePrice().amount" [currencyCode]="referencePrice().currencyCode" />
+          </dd>
+        </div>
+        <div class="flex min-w-0 flex-col justify-between px-3 sm:px-5">
+          <dt class="type-caption">{{ 'quotations.withYourDimensions' | translate }}</dt>
+          <dd class="mt-1 font-semibold wrap-anywhere text-link type-body">{{ 'quotations.toQuote' | translate }}</dd>
+        </div>
+      </dl>
       <app-dimension-comparison
         [published]="base()"
         [requested]="comparisonDimensions()"
-        class="border border-line bg-canvas px-3 lg:block"
-        [class.hidden]="!reviewOpen()"
+        [compact]="true"
+        class="min-w-0"
       />
-      @if (reviewOpen()) {
-        <ng-container [ngTemplateOutlet]="priceBand" />
-      }
     </div>
 
-    <div class="min-w-0 p-5 sm:p-7">
+    <div class="min-w-0 lg:col-span-4 lg:border-s lg:border-line lg:ps-8">
       @if (!reviewOpen()) {
-        <form (submit)="review($event)" novalidate class="space-y-5">
-          <fieldset>
-            <legend class="mb-4 text-ink type-card-title">{{ 'quotations.requested' | translate }}</legend>
-            <div class="grid gap-3 sm:grid-cols-3">
+        <form (submit)="review($event)" novalidate class="grid gap-6">
+          <fieldset class="min-w-0" aria-labelledby="studio-requested-title">
+            <legend class="mb-3 flex w-full flex-wrap items-center justify-between gap-x-3">
+              <span id="studio-requested-title" class="font-semibold type-body">
+                {{ 'quotations.requested' | translate }}
+              </span>
+              <button
+                type="button"
+                (click)="reset()"
+                class="ms-auto inline-flex min-h-11 cursor-pointer items-center gap-1 underline-offset-4 hover:underline lg:min-h-7 type-caption"
+              >
+                <span class="material-symbols-outlined icon-xs" aria-hidden="true">refresh</span>
+                {{ 'quotations.reset' | translate }}
+              </button>
+            </legend>
+            <div class="grid grid-cols-10 gap-2 sm:grid-cols-3 sm:gap-4">
               @for (axis of axes; track axis.key) {
-                <div class="min-w-0 border-t border-line pt-2">
-                  <label [for]="'studio-' + axis.key" class="mb-1.5 block text-ink type-caption">
-                    {{ axis.label | translate }} ({{ base().unit }})
+                <div
+                  class="min-w-0 sm:col-span-1"
+                  [class]="axis.key === 'depth' ? 'col-span-4' : 'col-span-3'"
+                >
+                  <label [for]="'studio-' + axis.key" class="mb-1 block type-caption">
+                    {{ axis.label | translate }} <span class="block sm:inline">({{ base().unit }})</span>
                   </label>
                   @let field = fields[axis.key]();
                   @let invalid = field.touched() && field.invalid();
@@ -49,7 +73,7 @@
                     [formField]="fields[axis.key]"
                     [attr.aria-invalid]="invalid"
                     [attr.aria-describedby]="invalid ? 'studio-error-' + axis.key : null"
-                    class="min-h-(--control-height) w-full border border-line bg-canvas px-3 py-2 text-ink type-control"
+                    class="block min-h-11 w-full border border-line bg-canvas px-2 py-2 tabular-nums hover:border-link sm:px-3 lg:min-h-0 type-body lg:type-caption"
                   />
                   @if (invalid) {
                     <p [id]="'studio-error-' + axis.key" class="mt-1 text-error type-caption">
@@ -61,13 +85,9 @@
             </div>
           </fieldset>
 
-          <button type="button" (click)="reset()" class="min-h-11 cursor-pointer text-ink underline underline-offset-4 type-caption">
-            {{ 'quotations.reset' | translate }}
-          </button>
-
           @if (user()) {
-            <div>
-              <div class="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-ink">
+            <div class="border-t border-line pt-5">
+              <div class="mb-1 flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 <label for="studio-notes" class="text-pretty type-control">{{ 'quotations.notes' | translate }}</label>
                 <span id="studio-notes-help" class="ms-auto type-caption">
                   {{ 'quotations.notesHelp' | translate: { max: limits.notesLength } }}
@@ -76,9 +96,10 @@
               <textarea
                 id="studio-notes"
                 [formField]="fields.notes"
+                [placeholder]="notesPlaceholder() | translate"
                 rows="4"
                 aria-describedby="studio-notes-help"
-                class="w-full border border-line bg-canvas px-3 py-2 text-ink type-body"
+                class="block w-full resize-y border border-line bg-canvas p-3 placeholder:text-ink/70 hover:border-link type-body lg:type-caption"
               ></textarea>
               @if (fields.notes().touched() && fields.notes().invalid()) {
                 <p role="alert" class="mt-2 text-error type-caption">{{ 'quotations.notesTooLong' | translate }}</p>
@@ -87,33 +108,34 @@
           }
 
           @if (ownProduct()) {
-            <p class="text-ink type-body">{{ 'quotations.selfRequest' | translate }}</p>
+            <p class="type-body">{{ 'quotations.selfRequest' | translate }}</p>
           } @else {
             <button
               type="submit"
               [disabled]="fields().invalid() || !canContinue()"
-              class="min-h-(--control-height) w-full cursor-pointer bg-ink px-4 py-3 text-canvas enabled:hover:bg-sand enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 type-control"
+              class="inline-flex min-h-(--control-height) w-full cursor-pointer items-center justify-center gap-2 border border-action bg-action px-4 py-3 text-on-action enabled:hover:border-ink disabled:cursor-not-allowed disabled:border-line disabled:bg-line disabled:text-ink type-control"
             >
               {{ (user() ? 'quotations.review' : 'quotations.login') | translate }}
+              <span class="material-symbols-outlined icon-sm" aria-hidden="true">arrow_forward</span>
             </button>
           }
         </form>
       } @else {
         <div class="space-y-5">
           <div>
-            <h3 class="text-ink type-card-title">{{ 'quotations.contact' | translate }}</h3>
-            <p class="mt-2 wrap-anywhere text-ink type-body">{{ user()?.email }}</p>
-            <p class="mt-2 text-ink type-caption">{{ 'quotations.contactNotice' | translate }}</p>
+            <h3 class="font-semibold type-body">{{ 'quotations.contact' | translate }}</h3>
+            <p class="mt-2 wrap-anywhere type-body">{{ user()?.email }}</p>
+            <p class="mt-2 type-caption">{{ 'quotations.contactNotice' | translate }}</p>
           </div>
           @if (draft().notes.trim()) {
-            <p class="whitespace-pre-line wrap-anywhere text-ink type-body">{{ draft().notes }}</p>
+            <p class="whitespace-pre-line wrap-anywhere type-body">{{ draft().notes }}</p>
           }
           <div class="flex flex-col gap-3">
             <button
               type="button"
               (click)="send()"
               [disabled]="sending()"
-              class="min-h-(--control-height) cursor-pointer bg-ink px-4 py-3 text-canvas hover:bg-sand hover:text-ink disabled:cursor-wait disabled:opacity-60 type-control"
+              class="min-h-(--control-height) cursor-pointer border border-transparent bg-action px-4 py-3 text-on-action enabled:hover:border-ink disabled:cursor-wait disabled:bg-action/70 type-control"
             >
               {{ (sending() ? 'quotations.sending' : 'quotations.send') | translate }}
             </button>
@@ -121,7 +143,7 @@
               type="button"
               (click)="edit()"
               [disabled]="sending()"
-              class="min-h-11 cursor-pointer border border-line px-4 py-2 text-ink hover:bg-paper disabled:cursor-wait disabled:opacity-60 type-control"
+              class="min-h-11 cursor-pointer border border-line px-4 py-2 hover:bg-paper disabled:cursor-wait disabled:opacity-60 type-control"
             >
               {{ 'quotations.edit' | translate }}
             </button>
@@ -134,18 +156,3 @@
     </div>
   </div>
 </section>
-
-<ng-template #priceBand>
-  <dl class="grid min-w-0 grid-cols-2 divide-x divide-line border border-line bg-sand py-3">
-    <div class="min-w-0 px-3">
-      <dt class="text-ink type-caption">{{ 'quotations.published' | translate }}</dt>
-      <dd class="mt-1 wrap-anywhere text-ink type-price">
-        <app-product-price [amount]="referencePrice().amount" [currencyCode]="referencePrice().currencyCode" />
-      </dd>
-    </div>
-    <div class="min-w-0 px-3">
-      <dt class="text-ink type-caption">{{ 'quotations.withYourDimensions' | translate }}</dt>
-      <dd class="mt-1 text-ink type-price">{{ 'quotations.toQuote' | translate }}</dd>
-    </div>
-  </dl>
-</ng-template>
