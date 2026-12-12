@@ -1,7 +1,19 @@
 <main class="catalog-page muvia-wide-container">
   <app-page-header [title]="pageTitle()" />
 
-  <div class="catalog-toolbar">
+  <app-filter-bar
+    class="mt-6 block border-y border-line"
+    [activeSearch]="catalog.filters().search"
+    [activeCategory]="activeCategoryName()"
+    [activeMeasurement]="activeMeasurement()"
+    [selectedCondition]="catalog.filters().condition ?? ''"
+    (searchSubmit)="onSearchSubmit($event)"
+    (clearSearch)="onClearSearch()"
+    (clearCategory)="onClearCategory()"
+    (conditionChange)="onSelectCondition($event)"
+    (clearMeasurement)="onClearMeasurement()"
+    (measureRequested)="onMeasureRequested()"
+  >
     <app-category-filter
       [categories]="catalog.categories()"
       [selectedCode]="catalog.filters().categoryCode"
@@ -10,19 +22,7 @@
       (selectCategory)="onSelectCategory($event)"
       (retry)="catalog.retryCategories()"
     />
-    <app-filter-bar
-      (searchSubmit)="onSearchSubmit($event)"
-      [activeSearch]="catalog.filters().search"
-      (clearSearch)="onClearSearch()"
-      [activeCategory]="activeCategoryName()"
-      (clearCategory)="onClearCategory()"
-      [activeMeasurement]="activeMeasurement()"
-      [selectedCondition]="catalog.filters().condition ?? ''"
-      (conditionChange)="onSelectCondition($event)"
-      (clearMeasurement)="onClearMeasurement()"
-      (measureRequested)="onMeasureRequested()"
-    />
-  </div>
+  </app-filter-bar>
 
   @if (
     catalog.useSmartSearch() &&
@@ -62,19 +62,9 @@
   @if (!catalog.displayError() || catalog.displayProducts().length > 0) {
     <section
       class="catalog-results"
-      [attr.aria-label]="'catalog.products' | translate"
+      [attr.aria-label]="(catalog.useSmartSearch() ? 'catalog.yourSearchResults' : 'catalog.products') | translate"
       [attr.aria-busy]="catalog.displayLoading()"
     >
-      <div class="catalog-results-heading">
-        <h2 class="type-section-title">
-          {{
-            catalog.useSmartSearch()
-              ? ('catalog.yourSearchResults' | translate)
-              : ('common.exploreTheCatalog' | translate)
-          }}
-        </h2>
-        <p class="type-caption">{{ resultSummary() }}</p>
-      </div>
       <app-product-grid
         [products]="catalog.displayProducts()"
         [isLoading]="catalog.displayLoading() && catalog.displayProducts().length === 0"

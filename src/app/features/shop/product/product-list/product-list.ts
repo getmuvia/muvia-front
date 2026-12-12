@@ -28,11 +28,6 @@ export class ProductList implements OnInit {
   readonly activeCategoryName = computed(() => this.catalog.activeCategory()
     ? this.i18n.categoryName(this.catalog.activeCategory()) : '');
   readonly pageTitle = computed(() => this.activeCategoryName() || this.i18n.t('common.furnitureForYourSpace'));
-  readonly resultSummary = computed(() => {
-    if (this.catalog.displayLoading() && !this.catalog.displayProducts().length) return this.i18n.t('common.searchingProducts2');
-    const count = this.catalog.useSmartSearch() ? this.catalog.displayProducts().length : this.catalog.total();
-    return this.i18n.t(count === 1 ? 'catalog.productCount.one' : 'catalog.productCount.other', {count});
-  });
   readonly activeMeasurement = computed(() => {
     const filters = this.catalog.filters();
     const dimension = findProductDimension(filters.dimension);

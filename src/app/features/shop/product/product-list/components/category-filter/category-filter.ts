@@ -7,7 +7,7 @@ import type { TranslationKey } from '@core/services/i18n/i18n';
   selector: 'app-category-filter',
   imports: [CategoryNamePipe, TranslatePipe],
   templateUrl: './category-filter.html',
-  styleUrl: './category-filter.css',
+  host: { class: 'block min-w-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CategoryFilter {
@@ -23,8 +23,4 @@ export class CategoryFilter {
       !!this.selectedCode() &&
       !this.categories().some((category) => category.code === this.selectedCode()),
   );
-
-  onSelectionChange(event: Event): void {
-    this.selectCategory.emit((event.target as HTMLSelectElement).value);
-  }
 }

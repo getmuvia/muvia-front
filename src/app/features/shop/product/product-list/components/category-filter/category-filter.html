@@ -1,12 +1,11 @@
-<div class="muvia-select-field" [attr.aria-busy]="isLoading()">
-  <label for="catalog-category" class="muvia-select-label">{{
-    'common.category' | translate
-  }}</label>
+<div class="flex flex-col sm:flex-row sm:items-center sm:gap-2" [attr.aria-busy]="isLoading()">
+  <label for="catalog-category">{{ 'common.category' | translate }}</label>
   <select
+    #categorySelect
     id="catalog-category"
-    class="muvia-select-control type-control"
+    class="min-h-10 min-w-0 flex-1 cursor-pointer truncate bg-transparent font-medium disabled:cursor-default lg:min-h-8"
     [value]="selectedCode()"
-    (change)="onSelectionChange($event)"
+    (change)="selectCategory.emit(categorySelect.value)"
     [disabled]="isLoading() || !!error()"
     [attr.aria-describedby]="error() ? 'catalog-category-error' : null"
   >
@@ -34,8 +33,10 @@
   </select>
 </div>
 @if (error(); as message) {
-  <div class="category-error" role="alert">
-    <p class="type-body" id="catalog-category-error">{{ message | translate }}</p>
-    <button type="button" (click)="retry.emit()">{{ 'common.retry' | translate }}</button>
+  <div class="mt-2 flex flex-wrap items-center gap-2 text-error" role="alert">
+    <p id="catalog-category-error">{{ message | translate }}</p>
+    <button type="button" class="cursor-pointer font-semibold underline" (click)="retry.emit()">
+      {{ 'common.retry' | translate }}
+    </button>
   </div>
 }
