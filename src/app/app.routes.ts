@@ -63,6 +63,14 @@ export const routes: Routes = [
                 loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES)
             },
             {
+                path: 'ar-space',
+                loadComponent: () => import('./features/ar-space/ar-space').then(m => m.ArSpace),
+                data: {
+                    headerStyle: 'solid',
+                    metadata: pageMetadata('arSpace.title', 'arSpace.description'),
+                },
+            },
+            {
                 path: 'virtual-staging',
                 canActivate: [authGuard],
                 data: { requiresSession: true },

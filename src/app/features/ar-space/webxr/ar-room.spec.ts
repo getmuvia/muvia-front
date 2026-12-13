@@ -1,0 +1,145 @@
+import { TestBed } from '@angular/core/testing';
+import { BoxGeometry, Group, Mesh } from 'three';
+import type { ArItem } from '../ar-item';
+import { ArRoom } from './ar-room';
+
+const calls = vi.hoisted(() => ({
+  dispose: vi.fn(),
+  load: vi.fn(),
+  frame: vi.fn(),
+}));
+
+vi.mock('three', async (importOriginal) => ({
+  ...await importOriginal<typeof import('three')>(),
+  WebGLRenderer: class {
+    xr = {
+      setReferenceSpaceType: vi.fn(),
+      setSession: vi.fn(),
+      getReferenceSpace: () => ({}),
+    };
+    setAnimationLoop = calls.frame;
+    render = vi.fn();
+    dispose = calls.dispose;
+  },
+}));
+
+vi.mock('three/addons/loaders/GLTFLoader.js', () => ({
+  GLTFLoader: class {
+    loadAsync = calls.load;
+  },
+}));
+
+function hit(x: number, normalY = 1): void {
+  const matrix = new Float32Array(16);
+  matrix[5] = normalY;
+  const frame = {
+    getHitTestResults: () => [{
+      getPose: () => ({ transform: { position: { x, y: 0, z: -1 }, matrix } }),
+    }],
+  };
+  calls.frame.mock.lastCall?.[0](0, frame);
+}
+
+describe('ArRoom', () => {
+  const chair: ArItem = { id: 'chair', title: 'Chair', primaryImage: null, modelUrl: 'chair.glb' };
+  const desk: ArItem = { id: 'desk', title: 'Desk', primaryImage: null, modelUrl: 'desk.glb' };
+  const overlay = document.createElement('section');
+  const requestSession = vi.fn();
+  let session: EventTarget;
+  let models: Group[];
+  let room: ArRoom;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    models = [];
+    calls.load.mockImplementation(async () => {
+      const scene = new Group().add(new Mesh(new BoxGeometry()));
+      models.push(scene);
+      return { scene };
+    });
+    session = Object.assign(new EventTarget(), {
+      end: vi.fn().mockResolvedValue(undefined),
+      requestReferenceSpace: vi.fn().mockResolvedValue({}),
+      requestHitTestSource: vi.fn().mockResolvedValue({ cancel: vi.fn() }),
+    });
+    requestSession.mockResolvedValue(session);
+    vi.stubGlobal('navigator', { xr: { requestSession } });
+    TestBed.configureTestingModule({ providers: [ArRoom] });
+    room = TestBed.inject(ArRoom);
+  });
+
+  afterEach(() => {
+    room.end();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps earlier pieces in the same session while placing and editing another', async () => {
+    await room.start(overlay, chair);
+    expect(requestSession).toHaveBeenCalledWith('immersive-ar', {
+      requiredFeatures: ['hit-test', 'dom-overlay'], domOverlay: { root: overlay },
+    });
+    expect(room.state()).toBe('moving');
+    hit(1, 0);
+    room.place([chair, desk]);
+    expect(room.current()).toBe(chair);
+    hit(1);
+    room.place([chair, desk]);
+    await vi.waitFor(() => expect(room.state()).toBe('moving'));
+    expect(room.current()).toBe(desk);
+
+    hit(2);
+    room.place([chair, desk]);
+    await room.select(chair);
+    room.rotate();
+    room.move();
+    hit(3);
+    const [first, second] = models.map((model) => model.parent!);
+    expect(first.position.x).toBe(3);
+    expect(first.rotation.y).not.toBe(0);
+    expect(second.position.x).toBe(2);
+    expect(second.rotation.y).toBe(0);
+    room.remove(chair.id, [desk]);
+    expect(room.current()).toBe(desk);
+    expect(calls.load).toHaveBeenCalledTimes(2);
+    expect(requestSession).toHaveBeenCalledOnce();
+  });
+
+  it('removes a different item from the catalog without changing the active model', async () => {
+    await room.start(overlay, chair);
+    hit(1);
+    room.place([chair, desk]);
+    await vi.waitFor(() => expect(room.state()).toBe('moving'));
+    hit(2);
+    room.place([chair, desk]);
+    const [first, second] = models.map((model) => model.parent!);
+
+    room.remove(chair.id, [desk]);
+    expect(first.parent).toBeNull();
+    expect(second.parent).not.toBeNull();
+    expect(second.position.x).toBe(2);
+    expect(room.current()).toBe(desk);
+    expect(room.state()).toBe('placed');
+  });
+
+  it('recovers from denied camera access and releases the scene on native exit', async () => {
+    requestSession.mockRejectedValueOnce(new Error('denied'));
+    await room.start(overlay, chair);
+    expect(room.startFailed()).toBe(true);
+    expect(room.active()).toBe(false);
+    await room.start(overlay, chair);
+    expect(room.startFailed()).toBe(false);
+    session.dispatchEvent(new Event('end'));
+    expect(room.current()).toBeNull();
+    expect(room.active()).toBe(false);
+    expect(calls.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('retries a failed model without starting another session', async () => {
+    calls.load.mockRejectedValueOnce(new Error('offline'));
+    await room.start(overlay, desk);
+    expect(room.state()).toBe('failed');
+    await room.select(desk);
+    expect(room.state()).toBe('moving');
+    expect(requestSession).toHaveBeenCalledOnce();
+  });
+});

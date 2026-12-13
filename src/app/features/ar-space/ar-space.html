@@ -1,0 +1,102 @@
+<main class="muvia-wide-container py-7 text-ink lg:py-10" [inert]="room.state() !== 'idle'">
+  <header class="border-b border-line pb-5">
+    <h1 class="type-page-title font-bold tracking-tight">{{ 'arSpace.title' | translate }}</h1>
+    <p class="mt-2 type-body">{{ 'arSpace.description' | translate }}</p>
+  </header>
+  <div class="grid items-start gap-5 lg:grid-cols-3 lg:gap-10 lg:pt-6">
+    <aside class="top-0 z-10 min-w-0 border-line bg-canvas portrait:sticky max-lg:border-b max-lg:py-4 lg:sticky lg:order-last lg:border-s lg:ps-8">
+      <h2 class="type-card-title">{{ 'arSpace.selection' | translate }} ({{ items().length }})</h2>
+      @if (items().length) {
+        <ul class="my-3 flex gap-2 overflow-x-auto lg:flex-col">
+          @for (item of items(); track item.id) {
+            <li class="flex shrink-0 items-center border border-line sm:gap-3">
+              <img class="size-12 object-cover" [src]="item.primaryImage?.url" alt="" />
+              <span class="hidden flex-1 truncate type-caption sm:block sm:max-w-32 lg:max-w-full">{{ item.title }}</span>
+              <button
+                type="button"
+                class="flex size-10 items-center justify-center hover:bg-paper"
+                [attr.aria-label]="'arSpace.removeItem' | translate: { product: item.title }"
+                (click)="remove(item.id)"
+              >
+                <span class="material-symbols-outlined icon-md" aria-hidden="true">close</span>
+              </button>
+            </li>
+          }
+        </ul>
+        @if (platform() === 'quick-look') {
+          @if (items().length === 1 && items()[0].quickLookUrl) {
+            <app-quick-look [item]="items()[0]" (addProduct)="catalogTitle.focus()" />
+          } @else {
+            <app-camera-room [items]="items()" [disabled]="!!pendingId()" />
+          }
+        } @else if (platform() === 'webxr') {
+          <button
+            type="button"
+            class="flex min-h-(--control-height) w-full items-center justify-center gap-2 bg-action type-control text-on-action disabled:bg-paper"
+            [disabled]="!!pendingId() || room.state() !== 'idle'"
+            (click)="open(overlay)"
+          >
+            <span class="material-symbols-outlined icon-md" aria-hidden="true">view_in_ar</span>
+            {{ (room.state() === 'starting' ? 'catalog.loading' : 'arSpace.view') | translate }}
+          </button>
+          @if (room.startFailed()) {
+            <p class="mt-2 type-caption" role="alert">{{ 'arSpace.cameraError' | translate }}</p>
+          }
+        }
+      }
+      @if (platform() === 'insecure' || platform() === 'unsupported') {
+        <p class="mt-2 type-caption">{{ (platform() === 'insecure' ? 'arSpace.secure' : 'arSpace.unsupported') | translate }}</p>
+      } @else if (!items().length) {
+        <p class="mt-2 type-caption">{{ 'arSpace.empty' | translate }}</p>
+      }
+      <ng-container *ngTemplateOutlet="feedback" />
+    </aside>
+    <section class="min-w-0 lg:col-span-2">
+      <h2 #catalogTitle tabindex="-1" class="type-card-title">{{ 'catalog.products' | translate }}</h2>
+      <ng-container *ngTemplateOutlet="catalog" />
+    </section>
+  </div>
+</main>
+
+<section #overlay>
+  @if (room.active()) {
+    @if (picking()) {
+      <div class="fixed inset-0 overflow-y-auto bg-canvas p-4 text-ink">
+        <header class="sticky top-0 z-10 bg-canvas pb-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="type-card-title">{{ 'arSpace.add' | translate }}</h2>
+            <button
+              type="button"
+              class="p-3 type-control"
+              [disabled]="!!pendingId() && items().length > 0"
+              (click)="items().length ? picking.set(false) : room.end()"
+            >
+              {{ (items().length ? 'common.close' : 'arSpace.exit') | translate }}
+            </button>
+          </div>
+          <ng-container *ngTemplateOutlet="feedback" />
+        </header>
+        <ng-container *ngTemplateOutlet="catalog" />
+      </div>
+    } @else {
+      <app-room-controls [items]="items()" (add)="picking.set(true)" (remove)="remove($event)" />
+    }
+  }
+</section>
+
+<ng-template #catalog>
+  <app-ar-catalog
+    [items]="items()"
+    [pendingId]="pendingId()"
+    (selectProduct)="add($event)"
+    (deselectProduct)="remove($event)"
+  />
+</ng-template>
+
+<ng-template #feedback>
+  @if (pendingId()) {
+    <p class="mt-2 type-caption" role="status">{{ 'catalog.loadingProduct' | translate }}</p>
+  } @else if (message(); as error) {
+    <p class="mt-2 type-caption" role="alert">{{ error | translate }}</p>
+  }
+</ng-template>
