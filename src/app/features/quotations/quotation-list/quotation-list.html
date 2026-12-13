@@ -1,0 +1,109 @@
+<main class="muvia-content-container py-8 lg:py-12">
+  @let loadError = store.error();
+  @let result = store.list();
+  <header class="mb-8 flex flex-wrap items-end justify-between gap-5">
+    <div class="max-w-2xl">
+      <h1 class="text-ink type-section-title md:type-page-title">
+        {{
+          (view() === 'received' ? 'quotations.receivedTitle' : 'quotations.sentTitle') | translate
+        }}
+      </h1>
+      <p class="mt-3 text-ink type-body">
+        {{
+          (view() === 'received' ? 'quotations.receivedIntro' : 'quotations.sentIntro') | translate
+        }}
+      </p>
+      <p class="mt-2 text-ink type-caption">
+        {{ 'quotations.notifications' | translate }}
+      </p>
+    </div>
+    @if (!loadError || loadError.retryable) {
+      <button
+        type="button"
+        (click)="refresh()"
+        [disabled]="store.isLoading()"
+        class="min-h-(--control-height) cursor-pointer rounded-control border border-line px-5 py-3 text-ink hover:bg-paper disabled:opacity-60 type-control"
+      >
+        {{ (loadError ? 'common.retry' : 'quotations.refresh') | translate }}
+      </button>
+    }
+  </header>
+  @if (store.isLoading()) {
+    <p role="status" class="text-ink type-body" [class.py-12]="!result" [class.mb-4]="result">
+      {{ (result ? 'quotations.refreshing' : 'quotations.loading') | translate }}
+    </p>
+  } @else if (loadError) {
+    <p role="alert" class="mb-4 border border-error/30 p-5 text-error type-body">
+      @if (result) {
+        {{ 'quotations.refreshFailed' | translate }}
+      }
+      {{ loadError.message | translate }}
+    </p>
+  }
+  @if (result) {
+    <p class="mb-4 text-ink type-caption">
+      {{ 'quotations.count' | translate: { count: result.total } }}
+    </p>
+    @if (!result.data.length) {
+      <p class="border border-line bg-canvas p-8 text-ink type-body">
+        {{ 'quotations.empty' | translate }}
+      </p>
+    }
+    <ul class="grid gap-4 lg:grid-cols-2">
+      @for (quotation of result.data; track quotation.id) {
+        <li class="min-w-0 border border-line bg-canvas p-5 sm:p-6">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <span
+              class="rounded-control bg-paper px-3 py-2 text-ink type-caption"
+              >{{
+                (view() === 'received' && quotation.status === 'QUOTED'
+                  ? 'quotations.quoteSent'
+                  : statuses[quotation.status]
+                ) | translate
+              }}</span
+            >
+            @if (unread(quotation, view())) {
+              <span class="font-semibold text-ink type-caption">{{
+                'quotations.new' | translate
+              }}</span>
+            }
+          </div>
+          <h2 class="break-words text-ink type-section-title">{{ quotation.productTitle }}</h2>
+          <p class="mt-3 text-ink type-body">
+            {{ quotation.requestedDimensions.width }} × {{ quotation.requestedDimensions.depth }} ×
+            {{ quotation.requestedDimensions.height }} {{ quotation.requestedDimensions.unit }}
+          </p>
+          <p class="mt-2 break-words text-ink type-caption">
+            {{
+              view() === 'received'
+                ? quotation.customerEmail
+                : quotation.sellerName || ('quotations.seller' | translate)
+            }}
+          </p>
+          <div
+            class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"
+          >
+            <time [attr.datetime]="quotation.createdAt" class="text-ink type-caption">{{
+              quotation.createdAt | quotationDate: dateFormatter()
+            }}</time>
+            <a
+              [routerLink]="[baseRoute(), quotation.id]"
+              class="inline-flex min-h-11 items-center gap-2 font-medium text-ink underline underline-offset-4 type-control"
+              >{{ 'quotations.open' | translate }}
+              <span class="material-symbols-outlined icon-sm" aria-hidden="true"
+                >arrow_forward</span
+              ></a
+            >
+          </div>
+        </li>
+      }
+    </ul>
+    @if (result.totalPages > 1) {
+      <app-pagination
+        [currentPage]="result.page"
+        [totalPages]="result.totalPages"
+        (pageChange)="goTo($event)"
+      />
+    }
+  }
+</main>

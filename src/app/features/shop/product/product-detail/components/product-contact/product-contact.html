@@ -1,0 +1,36 @@
+<div class="row-start-4 mt-4 min-w-0 self-start sm:col-span-2 sm:col-start-4 sm:row-start-2 sm:mt-0 lg:self-stretch">
+  <div class="grid gap-2 *:inline-flex *:min-h-(--control-height) *:cursor-pointer *:items-center *:justify-center *:gap-2 *:border *:px-2 *:py-2 *:text-center *:type-control sm:gap-3 lg:*:px-4 lg:*:py-3">
+    <a [href]="inquiryHref()" class="border-action bg-action text-on-action hover:border-ink">
+      <span class="material-symbols-outlined icon-md" aria-hidden="true">mail</span>
+      {{ 'catalog.requestInformation' | translate }}
+    </a>
+    @if (canCustomize()) {
+      <button
+        type="button"
+        (click)="customize.emit()"
+        aria-controls="dimension-studio"
+        class="border-line hover:bg-paper"
+      >
+        <span class="material-symbols-outlined icon-md" aria-hidden="true">straighten</span>
+        {{ 'quotations.customize' | translate }}
+      </button>
+    }
+  </div>
+  @if (canCustomize()) {
+    <p class="mt-2 type-caption lg:mt-4">{{ 'catalog.customDimensionsPriceNotice' | translate }}</p>
+  }
+</div>
+<div class="col-span-full row-start-5 mt-5 flex items-center justify-between gap-x-3 border-line py-1 type-caption max-lg:border-y sm:row-start-4 lg:mt-auto lg:flex-wrap lg:gap-x-4 lg:gap-y-1 lg:pt-4 lg:pb-0">
+  @if (profile()?.businessName; as name) {
+    <p class="min-w-0 wrap-anywhere">
+      {{ 'catalog.storeLabel' | translate }} <span class="font-semibold">{{ name }}</span>
+    </p>
+  }
+  <a
+    [routerLink]="['/stores', product().sellerId]"
+    class="ms-auto inline-flex min-h-11 shrink-0 items-center gap-1 font-medium underline-offset-4 hover:underline"
+  >
+    {{ 'seller.viewStore' | translate }}
+    <span class="material-symbols-outlined icon-sm" aria-hidden="true">north_east</span>
+  </a>
+</div>

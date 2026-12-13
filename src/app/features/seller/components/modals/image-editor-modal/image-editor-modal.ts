@@ -1,0 +1,77 @@
+import { Component, computed, effect, input, output, signal } from '@angular/core';
+import type { TranslationKey, TranslationMessage } from '@core/services/i18n/i18n';
+import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+import { SellerEditDialog } from '../seller-edit-dialog/seller-edit-dialog';
+
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+@Component({
+  selector: 'app-image-editor-modal',
+  imports: [TranslatePipe, SellerEditDialog],
+  templateUrl: './image-editor-modal.html',
+  styles: `
+    .crop-guide::before {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: 0 0 0 100vmax var(--color-ink);
+      opacity: 0.6;
+      content: '';
+    }
+  `,
+})
+export class ImageEditorModal {
+  readonly isOpen = input(false);
+  readonly returnFocusTo = input<HTMLElement | null>(null);
+  readonly mode = input<'cover' | 'avatar'>('cover');
+  readonly isLoading = input(false);
+  readonly errorMessage = input<TranslationKey | null>(null);
+  readonly save = output<File>();
+  readonly cancel = output<void>();
+  readonly selectionChange = output<void>();
+
+  private readonly fileError = signal<TranslationMessage | null>(null);
+  private readonly preview = signal('');
+  readonly previewUrl = this.preview.asReadonly();
+  readonly selectedFile = signal<File | null>(null);
+
+  readonly displayedError = computed(() => this.fileError() ?? this.errorMessage());
+
+  constructor() {
+    effect(onCleanup => {
+      if (!this.isOpen()) {
+        this.selectedFile.set(null);
+        this.fileError.set(null);
+      }
+
+      const file = this.selectedFile();
+      const url = file ? URL.createObjectURL(file) : '';
+      this.preview.set(url);
+      if (url) onCleanup(() => URL.revokeObjectURL(url));
+    });
+  }
+
+  onFileSelected(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.isLoading()) return;
+    if (!IMAGE_TYPES.includes(file.type)) {
+      this.fileError.set({ key: 'files.profileImageType', params: { file: file.name } });
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      this.fileError.set({ key: 'files.imageSize', params: { file: file.name } });
+      return;
+    }
+
+    this.fileError.set(null);
+    this.selectedFile.set(file);
+    this.selectionChange.emit();
+  }
+
+  onSave(): void {
+    const file = this.selectedFile();
+    if (file && !this.isLoading()) this.save.emit(file);
+  }
+}

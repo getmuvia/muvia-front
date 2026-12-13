@@ -1,0 +1,63 @@
+:host {
+  --navbar-foreground: var(--color-ink);
+  --navbar-action: var(--color-link);
+  --navbar-border: var(--color-line);
+  --navbar-hover-surface: var(--color-mist);
+  --navbar-block-size: calc(var(--spacing) * 20);
+  --navbar-secondary-block-size: calc(var(--spacing) * 12);
+  --navbar-search-panel-offset: calc(var(--spacing) * 6);
+  --navbar-expanded-search-offset: calc(
+    (var(--navbar-block-size) - var(--control-height)) / 2 + var(--navbar-secondary-block-size) +
+      var(--spacing) * 2
+  );
+  --navbar-mobile-menu-height: calc(100dvh - var(--navbar-block-size));
+}
+
+.navbar-glass {
+  --navbar-foreground: var(--color-canvas);
+  --navbar-action: var(--color-canvas);
+  --navbar-border: var(--color-line);
+  --navbar-hover-surface: var(--color-ink);
+}
+
+.navbar-panel {
+  --navbar-foreground: var(--color-ink);
+  --navbar-hover-surface: var(--color-mist);
+}
+
+.navbar-glass :is(a, button):focus-visible {
+  outline-color: var(--navbar-foreground);
+}
+
+.navbar-link,
+.navbar-mobile-link {
+  font-weight: var(--font-weight-medium);
+}
+
+.navbar-link {
+  padding-block: calc(var(--spacing) * 2);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  text-underline-offset: var(--spacing);
+}
+
+.navbar-mobile-link {
+  padding-block: calc(var(--spacing) * 3);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.navbar-link:hover,
+.navbar-mobile-link:hover {
+  text-decoration-line: underline;
+}
+
+:host(.product-detail-navbar) {
+  --navbar-block-size: var(--control-height);
+}
+
+@media (min-width: 64rem) {
+  :host(.product-detail-navbar) {
+    --navbar-block-size: calc(var(--spacing) * 17);
+  }
+}

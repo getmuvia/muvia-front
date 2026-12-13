@@ -1,0 +1,17 @@
+:host {
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+    flex-direction: column;
+    background: var(--color-mist);
+}
+
+.seller-main {
+    flex: 1 0 auto;
+    position: relative;
+}
+
+app-shop-footer {
+    display: block;
+    flex: 0 0 auto;
+}

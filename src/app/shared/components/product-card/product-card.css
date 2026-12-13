@@ -1,0 +1,13 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.product-title {
+  overflow-wrap: anywhere;
+}
+
+.product-card:focus-within .product-image {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}

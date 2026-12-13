@@ -1,0 +1,342 @@
+@import 'tailwindcss' source(none);
+@source './app';
+@source './index.html';
+@source not './app/**/*.spec.ts';
+
+@theme {
+  /* The six colors used by the marketplace theme. */
+  --color-*: initial;
+  --color-ink: #1b211f;
+  --color-canvas: #fafaf8;
+  --color-graphite: #202c28;
+  --color-line: #d9deda;
+  --color-action: #55e2b4;
+  --color-link: #1e654f;
+
+  /* Surface, contrast and feedback roles reuse the palette. */
+  --color-paper: var(--color-line);
+  --color-sand: var(--color-line);
+  --color-mist: var(--color-line);
+  --color-on-graphite: var(--color-canvas);
+  --color-on-action: var(--color-ink);
+  --color-error: var(--color-graphite);
+  --color-success: var(--color-link);
+  --color-warning: var(--color-ink);
+
+  --font-body: 'Montserrat', sans-serif;
+  --font-headline: var(--font-body);
+
+  /* The only six font sizes. Reset Tailwind's defaults before defining the scale. */
+  --text-*: initial;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.333333;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.125;
+  --text-3xl: 3rem;
+  --text-3xl--line-height: 1.125;
+
+  --shadow-*: initial;
+  --drop-shadow-*: initial;
+
+  /* Shared control sizing for toolbar consistency */
+  --control-height: 3rem;
+
+  /* Square-first radius hierarchy: only interactive and floating UI gets subtle rounding */
+  --radius-editorial: 0;
+  --radius-control: 0.125rem;
+  --radius-panel: 0;
+  --radius-dialog: 0.125rem;
+}
+
+/* Semantic roles share the same scale; responsive variants reuse these roles. */
+@utility type-caption {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+@utility type-body {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+}
+
+@utility type-control {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-base--line-height);
+}
+
+@utility type-card-title {
+  font-family: var(--font-headline);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-lg--line-height);
+}
+
+@utility type-section-title {
+  font-family: var(--font-headline);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-xl--line-height);
+}
+
+@utility type-page-title {
+  font-family: var(--font-headline);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-2xl--line-height);
+}
+
+@utility type-hero-title {
+  font-family: var(--font-headline);
+  font-size: var(--text-3xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-3xl--line-height);
+}
+
+@utility type-price {
+  font-family: var(--font-body);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-xl--line-height);
+}
+
+/* Icon utilities consume the scale without coupling icons to text roles. */
+@utility icon-xs {
+  --icon-size: var(--text-sm);
+}
+@utility icon-sm {
+  --icon-size: var(--text-base);
+}
+@utility icon-md {
+  --icon-size: var(--text-lg);
+}
+@utility icon-lg {
+  --icon-size: var(--text-xl);
+}
+@utility icon-xl {
+  --icon-size: var(--text-2xl);
+}
+@utility icon-2xl {
+  --icon-size: var(--text-3xl);
+}
+
+@utility photo-fade {
+  background-color: var(--color-ink);
+  mask-image: linear-gradient(to top, var(--color-ink), transparent 65%);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+@utility scrim {
+  isolation: isolate;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--color-ink);
+    opacity: 0.6;
+    pointer-events: none;
+    content: '';
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    min-width: 320px;
+    scroll-behavior: smooth;
+    background: var(--color-canvas);
+  }
+
+  body {
+    min-height: 100vh;
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-headline);
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl--line-height);
+  }
+  h2 {
+    font-size: var(--text-xl);
+    line-height: var(--text-xl--line-height);
+  }
+  h3 {
+    font-size: var(--text-lg);
+    line-height: var(--text-lg--line-height);
+  }
+  h4 {
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+  h5,
+  h6,
+  small,
+  sub,
+  sup {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  ::placeholder {
+    color: var(--color-ink);
+    opacity: 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--color-sand);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  .muvia-wide-container {
+    width: min(100%, 112.5rem);
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 3vw, 3rem);
+  }
+
+  .muvia-content-container {
+    width: min(100%, 100rem);
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 3vw, 3rem);
+  }
+}
+
+/* Override the external font's unlayered defaults; utilities set only the token. */
+:root .material-symbols-outlined {
+  font-size: var(--icon-size, var(--text-xl));
+  line-height: 1;
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 400,
+    'GRAD' 0,
+    'opsz' 24;
+}
+
+/* ================================================
+   Centralized Animation Keyframes
+   ================================================ */
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scaleUp {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* ================================================
+   Animation Utility Classes
+   ================================================ */
+
+@layer utilities {
+  .animate-slide-in {
+    animation: slideIn 0.3s ease-out forwards;
+  }
+
+  .animate-fade-in-up {
+    animation: fadeInUp 0.2s ease-out forwards;
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.2s ease-out;
+  }
+
+  .animate-scale-up {
+    animation: scaleUp 0.2s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

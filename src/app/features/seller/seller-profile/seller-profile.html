@@ -1,0 +1,166 @@
+@let profileLoading = isProfileLoading();
+@if (!profileLoading && isProfileError()) {
+  <div
+    class="rounded-panel border border-error/20 bg-error/5 p-8 text-center"
+    role="alert"
+  >
+    <span class="material-symbols-outlined icon-2xl text-error/60" aria-hidden="true"
+      >cloud_off</span
+    >
+    <h2 class="mt-3 text-ink type-section-title">
+      {{ 'errors.weCouldNotLoadYourProfile' | translate }}
+    </h2>
+    <p class="mt-2 text-error type-body">
+      {{ (profileError() ?? 'errors.weCouldNotLoadYourBusinessInformation') | translate }}
+    </p>
+    <button
+      type="button"
+      (click)="retryProfile()"
+      class="mt-5 rounded-control border border-error/30 px-5 py-2 font-bold uppercase tracking-wide text-error transition-colors hover:bg-error/10 type-control"
+    >
+      {{ 'common.retry' | translate }}
+    </button>
+  </div>
+} @else {
+  <div
+    class="overflow-hidden rounded-control border border-line bg-canvas"
+    [attr.aria-busy]="profileLoading || null"
+    [attr.aria-label]="profileLoading ? ('seller.loadingStore' | translate) : null"
+  >
+    <app-store-cover-banner
+      [coverImage]="coverImageUrl()"
+      [isLoading]="profileLoading"
+      [editable]="true"
+      (edit)="openEditModal('cover', $event)"
+    />
+
+    <app-store-profile-header
+      [avatarUrl]="avatarUrl()"
+      [sellerName]="sellerName()"
+      [description]="sellerDescription()"
+      [isLoading]="profileLoading"
+      [repairSettings]="vendorProfile()"
+      [editable]="true"
+      (editAvatar)="openEditModal('avatar', $event)"
+      (editProfile)="openMetadataModal($event)"
+    />
+  </div>
+}
+
+<app-image-editor-modal
+  [isOpen]="isModalOpen()"
+  [returnFocusTo]="editTrigger()"
+  [isLoading]="isSaving()"
+  [errorMessage]="imageSaveError()"
+  [mode]="activeField() === 'coverImage' ? 'cover' : 'avatar'"
+  (save)="onSaveImage($event)"
+  (selectionChange)="imageSaveError.set(null)"
+  (cancel)="isModalOpen.set(false)"
+>
+</app-image-editor-modal>
+
+<app-profile-metadata-edit-modal
+  [isOpen]="isMetadataModalOpen()"
+  [returnFocusTo]="editTrigger()"
+  [initialData]="metadataData()"
+  [isLoading]="isSaving()"
+  [errorMessage]="metadataSaveError()"
+  (save)="onSaveMetadata($event)"
+  (formChange)="metadataSaveError.set(null)"
+  (closeModal)="isMetadataModalOpen.set(false)"
+>
+</app-profile-metadata-edit-modal>
+
+<div class="mt-8 flex flex-col gap-8 lg:flex-row lg:items-start">
+  @if (profileLoading) {
+    <!-- Sidebar Skeleton -->
+    <div class="w-full space-y-6 lg:w-64 lg:shrink-0">
+      <div class="space-y-4 rounded-panel bg-paper p-6">
+        <app-skeleton width="50%" height="1.5rem"></app-skeleton>
+        <div class="space-y-2">
+          <app-skeleton width="100%" height="1rem"></app-skeleton>
+          <app-skeleton width="90%" height="1rem"></app-skeleton>
+          <app-skeleton width="95%" height="1rem"></app-skeleton>
+        </div>
+      </div>
+      <div class="space-y-4 rounded-panel bg-paper p-6">
+        <app-skeleton width="50%" height="1.5rem"></app-skeleton>
+        <div class="space-y-2">
+          <app-skeleton width="100%" height="2rem"></app-skeleton>
+        </div>
+      </div>
+    </div>
+  } @else if (!isProfileError()) {
+    <app-store-sidebar
+      [aboutText]="aboutText()"
+      [businessHours]="businessHours()"
+      [socialLinks]="socialLinks()"
+      [editable]="true"
+      (editInfo)="openSidebarModal($event)"
+    />
+  }
+
+  <section
+    id="productos"
+    class="store-products min-w-0 flex-1"
+    [attr.aria-label]="'seller.sellerProducts' | translate"
+  >
+    @if (isProductsLoading()) {
+      <!-- Product Grid Skeleton -->
+      <div class="store-product-grid-skeleton mt-6 grid gap-6">
+        @for (item of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track item) {
+          <div class="overflow-hidden rounded-editorial bg-paper">
+            <app-skeleton height="16rem" className="w-full rounded-none"></app-skeleton>
+            <div class="p-4 space-y-2">
+              <app-skeleton width="70%" height="1.25rem"></app-skeleton>
+              <app-skeleton width="40%" height="1rem"></app-skeleton>
+              <div class="flex justify-between items-center pt-2">
+                <app-skeleton width="30%" height="1.5rem"></app-skeleton>
+                <app-skeleton shape="circle" width="32px" height="32px"></app-skeleton>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    } @else if (isProductsError()) {
+      <div
+        class="mt-6 rounded-panel border border-error/20 bg-error/5 p-6 text-center"
+        role="alert"
+      >
+        <p class="font-medium text-error type-body">
+          {{ (productsError() ?? 'errors.weCouldNotLoadYourProducts') | translate }}
+        </p>
+        @if (canRetryProducts()) {
+          <button
+            type="button"
+            (click)="retryProducts()"
+            class="mt-4 rounded-control border border-error/30 px-5 py-2 font-bold uppercase tracking-wide text-error transition-colors hover:bg-error/10 type-control"
+          >
+            {{ 'common.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+      <app-store-product-grid [products]="visibleProducts()" [editable]="true" [showCategory]="true" />
+      @if (totalProductPages() > 1) {
+        <app-pagination
+          [currentPage]="currentProductPage()"
+          [totalPages]="totalProductPages()"
+          (pageChange)="changeProductPage($event)"
+        />
+      }
+    }
+  </section>
+</div>
+
+<app-sidebar-edit-modal
+  [isOpen]="isSidebarModalOpen()"
+  [returnFocusTo]="editTrigger()"
+  [initialData]="sidebarData()"
+  [isLoading]="isSaving()"
+  [errorMessage]="sidebarSaveError()"
+  (formChange)="sidebarSaveError.set(null)"
+  (save)="onSaveSidebarInfo($event)"
+  (closeModal)="isSidebarModalOpen.set(false)"
+>
+</app-sidebar-edit-modal>

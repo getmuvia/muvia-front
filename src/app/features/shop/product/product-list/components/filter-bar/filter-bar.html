@@ -1,0 +1,104 @@
+<div class="grid grid-cols-2 items-center gap-y-2 py-3 type-caption sm:grid-cols-3 lg:flex lg:py-5">
+  <form
+    role="search"
+    [attr.aria-label]="'catalog.searchTheCatalog' | translate"
+    (submit)="onSearchSubmit($event, query)"
+    class="col-span-full flex min-w-0 items-center gap-2 max-lg:border-b max-lg:border-line max-lg:pb-2 lg:w-5/12 lg:pe-4"
+  >
+    <label for="product-search" class="sr-only">{{ 'catalog.searchProducts2' | translate }}</label>
+    <span class="material-symbols-outlined icon-md" aria-hidden="true">search</span>
+    <input
+      #query
+      type="text"
+      id="product-search"
+      enterkeyhint="search"
+      [maxLength]="maxQueryLength"
+      [placeholder]="searchPlaceholder() | translate"
+      class="min-h-11 min-w-0 flex-1 bg-transparent text-ellipsis type-body lg:min-h-8"
+    />
+    <button
+      type="submit"
+      class="min-h-11 cursor-pointer border border-transparent bg-action px-4 font-semibold text-on-action hover:border-ink lg:min-h-8 lg:px-5"
+    >
+      {{ 'catalog.search' | translate }}
+    </button>
+  </form>
+
+  <div class="min-w-0 pe-3 lg:w-1/6 lg:min-w-52 lg:border-s lg:border-line lg:ps-3 xl:px-4">
+    <ng-content select="app-category-filter" />
+  </div>
+
+  <div class="flex min-w-0 flex-col border-s border-line ps-3 sm:flex-row sm:items-center sm:gap-2 sm:border-e sm:pe-3 lg:me-3 lg:w-1/6 lg:min-w-40 xl:px-4">
+    <label for="catalog-condition">{{ 'catalog.conditionFilter' | translate }}</label>
+    <select
+      #condition
+      id="catalog-condition"
+      class="min-h-10 min-w-0 flex-1 cursor-pointer truncate bg-transparent font-medium lg:min-h-8"
+      (change)="onConditionChange(condition.value)"
+    >
+      <option value="" [selected]="selectedCondition() === ''">
+        {{ 'catalog.conditionAll' | translate }}
+      </option>
+      <option [value]="productCondition.NEW" [selected]="selectedCondition() === productCondition.NEW">
+        {{ 'catalog.conditionFilterNew' | translate }}
+      </option>
+      <option [value]="productCondition.USED" [selected]="selectedCondition() === productCondition.USED">
+        {{ 'catalog.conditionFilterUsed' | translate }}
+      </option>
+    </select>
+  </div>
+
+  <button
+    type="button"
+    (click)="measureRequested.emit()"
+    class="col-span-full inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-line px-3 font-medium hover:border-ink hover:bg-paper sm:col-span-1 sm:justify-self-end lg:ms-auto lg:min-h-8 lg:px-4"
+  >
+    <span class="material-symbols-outlined icon-sm" aria-hidden="true">straighten</span>
+    {{ 'catalog.searchByDimensions' | translate }}
+  </button>
+</div>
+
+@if (activeSearch() || activeCategory() || activeMeasurement()) {
+  <div
+    role="group"
+    [attr.aria-label]="'catalog.activeFilters' | translate"
+    class="flex flex-wrap items-center gap-2 border-t border-line py-3 type-caption"
+  >
+    <span>{{ 'catalog.filteringBy' | translate }}</span>
+    <div class="flex min-w-0 flex-wrap gap-2 *:inline-flex *:min-h-8 *:max-w-full *:cursor-pointer *:items-center *:gap-2 *:border *:border-line *:px-2 *:font-medium *:hover:border-ink *:hover:bg-paper">
+      @if (activeSearch()) {
+        <button
+          type="button"
+          (click)="query.value = ''; clearSearch.emit()"
+          [attr.aria-label]="'catalog.clearSearch' | translate"
+          [title]="activeSearch()"
+        >
+          <span class="truncate">{{ activeSearch() }}</span>
+          <span class="material-symbols-outlined icon-xs" aria-hidden="true">close</span>
+        </button>
+      }
+      @if (activeCategory()) {
+        <button
+          type="button"
+          (click)="clearCategory.emit()"
+          [title]="activeCategory()"
+          [attr.aria-label]="'catalog.removeCategoryFilter' | translate: { category: activeCategory() }"
+        >
+          <span class="truncate">{{ activeCategory() }}</span>
+          <span class="material-symbols-outlined icon-xs" aria-hidden="true">close</span>
+        </button>
+      }
+      @if (activeMeasurement()) {
+        <button
+          type="button"
+          (click)="clearMeasurement.emit()"
+          [title]="activeMeasurement()"
+          [attr.aria-label]="'catalog.removeFilter' | translate: { filter: activeMeasurement() }"
+        >
+          <span class="truncate">{{ activeMeasurement() }}</span>
+          <span class="material-symbols-outlined icon-xs" aria-hidden="true">close</span>
+        </button>
+      }
+    </div>
+  </div>
+}

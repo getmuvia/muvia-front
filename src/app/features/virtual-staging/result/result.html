@@ -1,0 +1,84 @@
+<div class="result-container min-h-screen bg-canvas pb-20">
+  @if (result(); as scene) {
+    <!-- Comparison Container -->
+    <div class="muvia-content-container py-2 md:py-4">
+      <div class="relative aspect-square max-h-dvh w-full overflow-hidden bg-canvas sm:aspect-video">
+        <!-- Generated Image (Background) -->
+        <img
+          [src]="scene.stagedImageUrl"
+          [alt]="'staging.decoratedRoom' | translate"
+          class="absolute inset-0 w-full h-full object-contain"
+        />
+
+        <!-- Original image clipped within the same comparison frame -->
+        <div
+          class="absolute inset-0 w-full h-full bg-canvas transition-all duration-75 ease-out"
+          [style.clip-path]="
+            'polygon(0 0, ' + sliderPosition() + '% 0, ' + sliderPosition() + '% 100%, 0 100%)'
+          "
+        >
+          <img
+            [src]="originalImageUrl()"
+            [alt]="'staging.originalRoom' | translate"
+            class="absolute inset-0 w-full h-full object-contain"
+          />
+        </div>
+
+        <input
+          type="range"
+          min="0"
+          max="100"
+          [value]="sliderPosition()"
+          [attr.aria-label]="'staging.comparisonSlider' | translate"
+          [attr.aria-valuetext]="'staging.comparisonVisibleOriginal' | translate: { percent: sliderPosition() }"
+          (input)="onSliderChange($event)"
+          class="peer absolute inset-0 z-30 m-0 h-full w-full cursor-ew-resize opacity-0 p-0"
+        />
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute top-1/2 z-20 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-paper text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-ink"
+          [style.left.%]="sliderPosition()"
+        >
+          <span class="material-symbols-outlined icon-lg">code</span>
+        </div>
+
+        <!-- Labels -->
+        <div
+          class="absolute top-3 left-3 bg-ink text-canvas px-3 py-1 rounded-control text-sm font-medium backdrop-blur-sm z-10 pointer-events-none"
+        >
+          {{ 'staging.original' | translate }}
+        </div>
+        <div
+          class="absolute top-3 right-3 bg-ink text-canvas px-3 py-1 rounded-control text-sm font-medium backdrop-blur-sm z-10 pointer-events-none"
+        >
+          {{ 'staging.decorated' | translate }}
+        </div>
+
+        <!-- Download Button -->
+        <button
+          type="button"
+          (click)="downloadImage()"
+          class="absolute bottom-3 right-3 z-40 bg-paper backdrop-blur-md text-ink hover:bg-ink hover:text-canvas transition-all duration-300 rounded-full p-2"
+          [title]="'staging.downloadImage' | translate"
+          [attr.aria-label]="'staging.downloadImage' | translate"
+        >
+          <span class="material-symbols-outlined icon-md">download</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Selected product -->
+    <div class="muvia-content-container relative z-10 mt-8">
+      <h3 class="text-ink mb-2 type-card-title">
+        {{ 'staging.productUsed' | translate }}
+      </h3>
+      <p class="mb-6 text-ink type-body">
+        {{ 'staging.thisVisualizationWasGeneratedWithTheProductYouSelected' | translate }}
+      </p>
+
+      <div class="max-w-64 pb-4">
+        <app-product-card [product]="scene.selectedProduct" class="block" />
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,33 @@
+<div
+  class="group/banner relative h-48 w-full overflow-hidden bg-canvas md:h-64 lg:h-112"
+>
+  @if (isLoading()) {
+    <div class="absolute inset-0 animate-pulse bg-mist" aria-hidden="true"></div>
+  } @else if (coverImageUrl()) {
+    <img
+      [src]="coverImageUrl()"
+      [attr.fetchpriority]="priority() ? 'high' : null"
+      [alt]="'seller.coverImage' | translate"
+      (error)="onImageError()"
+      class="w-full h-full object-cover absolute inset-0 z-10"
+    />
+  } @else {
+    <div
+      class="absolute inset-0 flex flex-col items-center justify-center text-ink gap-2 bg-canvas z-10"
+    >
+      <span class="material-symbols-outlined icon-2xl">store</span>
+      <p class="font-medium font-body type-body">{{ 'seller.noCoverImage' | translate }}</p>
+    </div>
+  }
+
+  <!-- Edit Button -->
+  @if (editable() && !isLoading()) {
+    <app-edit-trigger-button
+      (editRequested)="edit.emit($event)"
+      tooltip="seller.changeCover"
+      customClass="bottom-4 right-4 group-hover/banner:opacity-100"
+      [class.opacity-100]="!coverImageUrl()"
+    >
+    </app-edit-trigger-button>
+  }
+</div>

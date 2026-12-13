@@ -1,0 +1,19 @@
+@if (statusLabel(); as label) {
+  @let surface = availability().status === 'inStock' ? 'border-transparent bg-action' : 'border-line';
+  <span
+    class="inline-flex border text-sm font-medium text-ink"
+    [class]="compact() ? 'border-line bg-paper px-2 py-1' : surface + ' px-1.5 sm:px-3 sm:py-0.5'"
+  >
+    {{ label | translate }}
+  </span>
+}
+@if (!compact()) {
+  <div class="flex flex-wrap items-center gap-2 empty:hidden max-sm:contents sm:max-lg:basis-full">
+    @if (showsCustomization()) {
+      <span class="inline-flex border border-line px-1.5 text-sm font-medium text-ink sm:px-3 sm:py-0.5">
+        {{ 'catalog.customizableDimensions' | translate }}
+      </span>
+    }
+    <ng-content />
+  </div>
+}
