@@ -1,0 +1,117 @@
+<header
+  class="row-start-2 min-w-0 lg:mt-4 lg:border-y lg:border-line lg:py-6"
+  [class]="product().sellerId ? 'sm:col-span-3 sm:row-span-2' : 'sm:col-span-full'"
+>
+  <div class="flex items-start justify-between gap-4">
+    <div class="min-w-0 flex-1">
+      <h1 class="font-headline text-xl font-bold wrap-anywhere text-ink sm:text-2xl">{{ product().title }}</h1>
+      <div class="mt-2 flex flex-wrap items-center gap-2 sm:max-lg:gap-x-4 lg:gap-y-3">
+        <p class="min-w-0 wrap-anywhere type-price max-sm:basis-full lg:basis-full">
+          <app-product-price [amount]="price().amount" [currencyCode]="price().currencyCode" />
+        </p>
+        <app-product-availability [product]="product()" [customizable]="canCustomize()">
+          @if (conditionLabel(); as label) {
+            <span data-product-condition class="inline-flex border border-line px-1.5 text-sm font-medium sm:px-3 sm:py-0.5">
+              {{ label | translate }}
+            </span>
+          }
+        </app-product-availability>
+      </div>
+    </div>
+    <button
+      type="button"
+      (click)="share.emit()"
+      [attr.aria-label]="'catalog.shareProduct' | translate"
+      class="hidden size-11 shrink-0 cursor-pointer items-center justify-center border border-line text-ink hover:border-link hover:bg-paper lg:inline-flex"
+    >
+      <span class="material-symbols-outlined icon-md" aria-hidden="true">share</span>
+    </button>
+  </div>
+  <ng-content select="[shareStatus]" />
+</header>
+
+<div class="contents lg:grid lg:pt-6 lg:[reading-flow:grid-rows]" [class]="product().sellerId ? 'lg:grid-cols-5' : ''">
+  @if (product().sellerId) {
+    <aside
+      class="contents min-w-0 lg:order-last lg:col-span-2 lg:flex lg:flex-col lg:border-s lg:border-line lg:ps-8"
+      aria-labelledby="product-contact-title"
+    >
+      <h2 id="product-contact-title" class="hidden min-h-14 items-center py-2 type-control lg:flex">
+        {{ 'catalog.directAssistance' | translate }}
+      </h2>
+      <app-product-contact
+        [product]="product()"
+        [canCustomize]="canCustomize()"
+        (customize)="customize.emit()"
+      />
+    </aside>
+  }
+
+  <div
+    class="col-span-full row-start-6 min-w-0 type-caption sm:row-start-5 lg:row-auto"
+    [class]="product().sellerId ? 'lg:col-span-3 lg:pe-8' : 'mt-5 border-t border-line lg:mt-0 lg:border-0'"
+  >
+    <details class="group border-b border-line">
+      <summary class="type-control">
+        {{ 'common.description' | translate }}
+        <span class="material-symbols-outlined icon-md group-open:rotate-180" aria-hidden="true">expand_more</span>
+      </summary>
+      <p class="max-w-2xl pb-5 whitespace-pre-line wrap-anywhere">
+        {{ description() || ('catalog.descriptionUnavailable' | translate) }}
+      </p>
+    </details>
+
+    <details class="group border-b border-line">
+      <summary class="type-control">
+        {{ 'catalog.dimensionsAndMaterials' | translate }}
+        <span class="material-symbols-outlined icon-md group-open:rotate-180" aria-hidden="true">expand_more</span>
+      </summary>
+      <div class="grid gap-4 pb-5">
+        @if (dimensions(); as publishedDimensions) {
+          <app-published-dimensions [dimensions]="publishedDimensions" />
+        } @else {
+          <p>{{ 'catalog.dimensionsUnavailable' | translate }}</p>
+        }
+        @if (specifications().length) {
+          <dl class="grid gap-2">
+            @for (item of specifications(); track item.label) {
+              <div class="grid grid-cols-2 items-baseline gap-3">
+                <dt>{{ item.label | translate }}</dt>
+                <dd class="font-medium wrap-anywhere">{{ item.value }}</dd>
+              </div>
+            }
+          </dl>
+        }
+      </div>
+    </details>
+
+    <details class="group border-b border-line">
+      <summary class="type-control">
+        {{ 'catalog.deliveryAndCoordination' | translate }}
+        <span class="material-symbols-outlined icon-md group-open:rotate-180" aria-hidden="true">expand_more</span>
+      </summary>
+      <div class="grid max-w-2xl gap-3 pb-5">
+        @let count = stock();
+        @if (count !== null) {
+          <dl>
+            <div class="flex flex-wrap items-baseline gap-x-3">
+              <dt>{{ 'common.stock' | translate }}</dt>
+              <dd class="font-medium">
+                {{ (count === 1 ? 'catalog.units.one' : 'catalog.units.other') | translate: { count } }}
+              </dd>
+            </div>
+          </dl>
+        }
+        @if (availability().productionRange; as range) {
+          <div>
+            <p class="font-medium">
+              {{ (range.min === range.max ? 'catalog.productionDaysExact' : 'catalog.productionDaysRange') | translate: range }}
+            </p>
+            <p>{{ 'catalog.productionNotDelivery' | translate }}</p>
+          </div>
+        }
+        <p>{{ 'catalog.demoNotice' | translate }}</p>
+      </div>
+    </details>
+  </div>
+</div>

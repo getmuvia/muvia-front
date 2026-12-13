@@ -1,0 +1,29 @@
+<div class="relative flex min-h-[100svh] w-full bg-canvas">
+    <!-- Left Side: Visual / Hero Section -->
+    <div
+        class="relative hidden h-[100svh] overflow-hidden bg-ink p-10 lg:sticky lg:top-0 lg:flex lg:w-1/2 lg:flex-col lg:justify-between">
+        <!-- Background Image -->
+        <div class="absolute inset-0 z-0">
+            <img ngSrc="/images/auth/login-showroom-2026-09.webp" alt="" fill priority sizes="50vw"
+                class="object-cover object-center" />
+            <div class="absolute inset-0 photo-fade"></div>
+        </div>
+        <!-- Content overlay on image -->
+        <div class="relative z-10 flex h-full flex-col justify-end pb-10 pl-4">
+            <blockquote class="max-w-md">
+                <p class="font-headline text-xl font-semibold text-canvas leading-tight">
+                    {{ 'navigation.designIsNotJustWhatItLooksLikeAnd' | translate }}
+                </p>
+                <footer class="mt-4 text-canvas font-medium text-base">{{ 'navigation.steveJobs' | translate }}</footer>
+            </blockquote>
+        </div>
+    </div>
+
+    <!-- Right Side: Content Container -->
+    <div
+        class="flex min-h-[100svh] flex-1 flex-col items-center px-5 pb-12 pt-28 sm:px-8 lg:w-1/2 lg:flex-none lg:px-16 xl:px-24">
+        <div class="mx-auto my-auto w-full max-w-md">
+            <router-outlet></router-outlet>
+        </div>
+    </div>
+</div>

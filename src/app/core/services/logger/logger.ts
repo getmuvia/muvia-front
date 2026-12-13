@@ -1,0 +1,102 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injectable, isDevMode } from '@angular/core';
+import { isAppError } from '@core/models/errors/api-error.model';
+import { ErrorTelemetryService } from '@core/observability/error-telemetry';
+
+export type LogLevel = 'info' | 'warn' | 'error';
+
+export interface LogEntry {
+    level: LogLevel;
+    message: string;
+    context?: string;
+    timestamp: Date;
+    data?: unknown;
+}
+
+/**
+ * LoggerService
+ * Centralized logging service with environment-aware behavior.
+ * 
+ * - Development: Logs to console with colors
+ * - Production: Sends sanitized errors to the configured telemetry transport
+ */
+@Injectable({ providedIn: 'root' })
+export class LoggerService {
+    private readonly isProduction = !isDevMode();
+
+    constructor(private readonly telemetry: ErrorTelemetryService) {}
+
+    private readonly levelColors: Record<LogLevel, string> = {
+        info: '#2196F3',
+        warn: '#FF9800',
+        error: '#F44336'
+    };
+
+    /**
+     * Log an info message
+     */
+    info(message: string, data?: unknown, context?: string): void {
+        this.log('info', message, data, context);
+    }
+
+    /**
+     * Log a warning message
+     */
+    warn(message: string, data?: unknown, context?: string): void {
+        this.log('warn', message, data, context);
+    }
+
+    /**
+     * Log an error message
+     */
+    error(message: string, error?: unknown, context?: string): void {
+        this.log('error', message, error, context);
+        // The interceptor owns HTTP telemetry. AppError is its normalized UI
+        // representation and must not be reported again as an application error.
+        if (!(error instanceof HttpErrorResponse) && !isAppError(error)) {
+            this.telemetry.captureApplicationError(message, error, context);
+        }
+    }
+
+    private log(level: LogLevel, message: string, data?: unknown, context?: string): void {
+        if (this.isProduction) return;
+
+        const entry: LogEntry = {
+            level,
+            message,
+            context,
+            timestamp: new Date(),
+            data
+        };
+
+        this.logToConsole(entry);
+    }
+
+    private logToConsole(entry: LogEntry): void {
+        const color = this.levelColors[entry.level];
+        const prefix = entry.context ? `[${entry.context}]` : '';
+        const time = entry.timestamp.toISOString().substring(11, 23);
+
+        const style = `color: ${color}; font-weight: bold;`;
+        const message = `%c${time} ${entry.level.toUpperCase()} ${prefix} ${entry.message}`;
+
+        switch (entry.level) {
+            case 'info':
+                entry.data !== undefined
+                    ? console.info(message, style, entry.data)
+                    : console.info(message, style);
+                break;
+            case 'warn':
+                entry.data !== undefined
+                    ? console.warn(message, style, entry.data)
+                    : console.warn(message, style);
+                break;
+            case 'error':
+                entry.data !== undefined
+                    ? console.error(message, style, entry.data)
+                    : console.error(message, style);
+                break;
+        }
+    }
+
+}

@@ -1,0 +1,358 @@
+<main class="muvia-wide-container py-7 text-ink lg:py-10">
+  @let availableQuota = quota();
+  <header class="border-b border-line pb-5 lg:pb-6">
+    <h1 class="font-headline text-xl font-bold tracking-tight sm:text-2xl">
+      {{ 'staging.designYourSpaceWithAi' | translate }}
+    </h1>
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 md:flex-nowrap">
+      <p class="type-body">{{ 'staging.uploadAPhotoOfYourRoomAndChooseThe' | translate }}</p>
+      @if (quotaErrorMessage(); as message) {
+        <div class="flex flex-wrap items-center gap-3 type-caption" role="alert">
+          {{ message | translate }}
+          <button
+            type="button"
+            class="min-h-10 cursor-pointer font-semibold underline underline-offset-4"
+            (click)="retryQuota()"
+          >
+            {{ 'common.retry' | translate }}
+          </button>
+        </div>
+      } @else if (isQuotaLoading() || availableQuota) {
+        <p class="inline-flex items-center gap-1.5 bg-action/5 px-3 py-1 type-caption md:shrink-0 lg:px-4" role="status">
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">auto_awesome</span>
+          @if (isQuotaLoading()) {
+            {{ 'staging.checkingAvailableGenerations' | translate }}
+          } @else if (availableQuota) {
+            {{ 'staging.quota' | translate: { remaining: availableQuota.remaining, limit: availableQuota.limit } }}
+          }
+        </p>
+      }
+    </div>
+  </header>
+
+  <div class="grid gap-y-7 pt-7 md:grid-cols-7 md:grid-rows-[auto_1fr] md:gap-y-6 lg:pt-9">
+    <section
+      class="min-w-0 md:col-span-3 md:pe-5 lg:pe-8 xl:pe-10 2xl:pe-12"
+      aria-labelledby="room-photo-title"
+    >
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="room-photo-title" class="tracking-tight type-card-title xl:type-section-title">
+          1. {{ 'staging.chooseYourRoom' | translate }}
+        </h2>
+        <span class="type-caption">{{ 'staging.jpgOrPng' | translate }}</span>
+      </div>
+
+      <div
+        class="relative mt-5 grid aspect-video min-h-52 w-full place-items-center border border-dashed p-4 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink sm:max-md:max-h-72 lg:mt-6"
+        [class]="dragActive() ? 'border-link bg-action/15' : 'border-line bg-action/5'"
+        [class.hover:border-link]="canSelectPhoto()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+      >
+        <input
+          type="file"
+          accept="image/*"
+          [attr.aria-label]="(previewUrl() ? 'staging.changePhoto' : 'staging.selectRoomPhoto') | translate"
+          class="absolute inset-0 z-10 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+          (change)="onFileSelected($event)"
+          [disabled]="!canSelectPhoto()"
+        />
+        @if (isQuotaLoading()) {
+          <p class="grid justify-items-center gap-3 type-control" role="status">
+            <span class="material-symbols-outlined motion-safe:animate-spin icon-xl" aria-hidden="true">progress_activity</span>
+            {{ 'staging.checkingAvailability' | translate }}
+          </p>
+        } @else if (!availableQuota || quotaErrorMessage()) {
+          <div class="grid justify-items-center gap-2">
+            <span class="material-symbols-outlined icon-xl" aria-hidden="true">cloud_off</span>
+            <h3 class="type-control">{{ 'staging.availabilityNotConfirmed' | translate }}</h3>
+            <p class="type-caption">
+              {{ 'staging.tryTheAvailabilityCheckAgainBeforeSelectingAPhoto' | translate }}
+            </p>
+          </div>
+        } @else if (availableQuota.remaining === 0) {
+          <div class="grid justify-items-center gap-2" role="status">
+            <span class="material-symbols-outlined icon-xl" aria-hidden="true">hourglass_top</span>
+            <h3 class="type-control">{{ 'staging.dailyLimitReached' | translate }}</h3>
+            <p class="type-caption">
+              {{ 'staging.availableTomorrow' | translate: { limit: availableQuota.limit } }}
+            </p>
+          </div>
+        } @else if (previewUrl(); as roomPreview) {
+          <img
+            [src]="roomPreview"
+            [alt]="'staging.previewOfTheSelectedRoom' | translate"
+            class="absolute inset-0 size-full object-contain"
+          />
+          @if (!isGenerating()) {
+            <span class="absolute end-3 bottom-3 bg-canvas px-3 py-2 font-medium type-caption">
+              {{ 'staging.changePhoto' | translate }}
+            </span>
+          }
+        } @else {
+          <div class="grid justify-items-center gap-2">
+            <span class="mb-2 grid size-12 place-items-center bg-action/10" aria-hidden="true">
+              <span class="material-symbols-outlined icon-lg">add_a_photo</span>
+            </span>
+            <h3 class="type-control">{{ 'staging.uploadYourPhotoHere' | translate }}</h3>
+            <p class="type-caption">{{ 'staging.dragAndDrop' | translate }}</p>
+          </div>
+        }
+      </div>
+
+      @if (selectedFile(); as roomFile) {
+        <p class="mt-2 truncate type-caption">
+          {{ 'staging.photo' | translate }} <span class="font-medium">{{ roomFile.name }}</span>
+        </p>
+      }
+    </section>
+
+    <section
+      class="min-w-0 md:col-span-4 md:row-span-2 md:border-s md:border-line md:ps-5 lg:ps-8 xl:ps-10 2xl:ps-12"
+      aria-labelledby="product-selection-title"
+    >
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="product-selection-title" class="tracking-tight type-card-title xl:type-section-title">
+          2. {{ 'staging.chooseAProduct' | translate }}
+        </h2>
+        <p class="type-caption">{{ 'staging.theAiWillOnlyUseTheProductYouSelect' | translate }}</p>
+      </div>
+
+      <div class="mt-2 flex items-center gap-2 border-b border-line focus-within:border-ink">
+        <label for="staging-product-search" class="sr-only">{{ 'catalog.searchProducts2' | translate }}</label>
+        <span class="material-symbols-outlined icon-md" aria-hidden="true">search</span>
+        <input
+          #productSearch
+          id="staging-product-search"
+          type="search"
+          [value]="catalog.query()"
+          (input)="catalog.search(productSearch.value)"
+          [placeholder]="'staging.searchByNameOrDescription' | translate"
+          [disabled]="isGenerating()"
+          class="min-h-11 min-w-0 flex-1 bg-transparent type-body placeholder:text-sm lg:min-h-10 lg:type-caption [&::-webkit-search-cancel-button]:hidden"
+        />
+        @if (catalog.query()) {
+          <button
+            type="button"
+            (click)="catalog.search(''); productSearch.focus()"
+            [attr.aria-label]="'catalog.clearSearch' | translate"
+            [disabled]="isGenerating()"
+            class="grid size-10 cursor-pointer place-items-center hover:bg-paper"
+          >
+            <span class="material-symbols-outlined icon-md" aria-hidden="true">close</span>
+          </button>
+        }
+      </div>
+
+      @if (selectionMessage(); as message) {
+        <p class="mt-4 type-caption" role="status">{{ message | translate }}</p>
+      }
+      @if (offPageSelection(); as selected) {
+        <div class="mt-4 flex items-center gap-3 border-s-2 border-link bg-action/5 p-2">
+          <img [src]="selected.primaryImage?.url" alt="" class="size-16 object-cover" />
+          <div class="min-w-0 flex-1 type-caption">
+            <p class="font-medium">{{ 'staging.selectedProduct' | translate }}</p>
+            <p class="truncate">{{ selected.title }}</p>
+            <app-product-price [amount]="selected.price" [currencyCode]="selected.currencyCode" />
+          </div>
+          <button
+            type="button"
+            class="min-h-11 cursor-pointer px-2 font-medium underline underline-offset-4 type-caption"
+            (click)="changeProduct(); productSearch.focus()"
+            [disabled]="isGenerating()"
+          >
+            {{ 'seller.change' | translate }}
+          </button>
+        </div>
+      }
+
+      @if (catalog.error(); as message) {
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3 type-caption" role="alert">
+          {{ message | translate }}
+          <button
+            type="button"
+            (click)="catalog.retry()"
+            [disabled]="catalog.isLoading()"
+            class="min-h-10 cursor-pointer font-semibold underline underline-offset-4"
+          >
+            {{ 'common.retry' | translate }}
+          </button>
+        </div>
+      }
+
+      @if (catalog.isLoading() && !catalog.products().length) {
+        <div class="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:gap-x-4" role="status">
+          <span class="sr-only">{{ 'staging.loadingProducts' | translate }}</span>
+          @for (placeholder of [1, 2, 3, 4, 5, 6]; track placeholder) {
+            <div class="space-y-2 motion-safe:animate-pulse" aria-hidden="true">
+              <div class="aspect-square bg-paper"></div>
+              <div class="h-5 w-3/4 bg-paper"></div>
+              <div class="h-4 w-1/2 bg-paper"></div>
+            </div>
+          }
+        </div>
+      } @else if (catalog.products().length) {
+        <div
+          class="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:gap-x-4"
+          role="radiogroup"
+          [attr.aria-busy]="catalog.isLoading()"
+          [attr.aria-label]="'staging.productsAvailableForVisualization' | translate"
+        >
+          @for (product of catalog.products(); track product.id) {
+            @let chosen = selectedProductId() === product.id;
+            <div class="relative min-w-0">
+              <label class="flex h-full cursor-pointer flex-col has-disabled:cursor-not-allowed">
+                <input
+                  #productOption
+                  type="radio"
+                  name="staging-product"
+                  class="peer sr-only"
+                  [checked]="chosen"
+                  [disabled]="isGenerating()"
+                  [attr.aria-label]="product.title"
+                  [attr.aria-describedby]="'staging-product-price-' + product.id"
+                  (change)="selectProduct(product)"
+                />
+                <img
+                  [src]="product.primaryImage?.url"
+                  alt=""
+                  class="aspect-square w-full bg-paper object-cover hover:outline hover:outline-ink peer-checked:ring-2 peer-checked:ring-link peer-checked:ring-offset-1 peer-checked:ring-offset-action peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ink"
+                  loading="lazy"
+                />
+                <span class="mt-2 line-clamp-2 wrap-anywhere font-medium type-caption lg:type-control">
+                  {{ product.title }}
+                </span>
+                <app-product-price
+                  [id]="'staging-product-price-' + product.id"
+                  class="mt-auto wrap-anywhere pt-1 type-caption"
+                  [amount]="product.price"
+                  [currencyCode]="product.currencyCode"
+                />
+              </label>
+              @if (chosen) {
+                @let clearLabel = 'staging.clearSelection' | translate: { product: product.title };
+                <button
+                  type="button"
+                  class="absolute end-1.5 top-1.5 inline-flex min-h-6 cursor-pointer items-center gap-1 bg-action px-1.5 font-medium text-on-action type-caption"
+                  [attr.aria-label]="clearLabel"
+                  [title]="clearLabel"
+                  [disabled]="isGenerating()"
+                  (click)="changeProduct(); productOption.focus()"
+                >
+                  {{ 'staging.chosen' | translate }}
+                  <span class="material-symbols-outlined icon-xs" aria-hidden="true">close</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      } @else if (!catalog.error()) {
+        <p class="py-8 text-center type-caption" role="status">
+          @if (catalog.activeQuery()) {
+            {{ 'staging.weFoundNoProductsWithImagesForThisSearch' | translate }}
+          } @else {
+            {{ 'staging.thereAreNoProductsWithImagesAvailableOnThis' | translate }}
+          }
+        </p>
+      }
+
+      @if (catalog.total()) {
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-line pt-4 sm:justify-between">
+          <p class="type-caption" role="status">
+            @if (catalog.isLoading()) {
+              {{ 'staging.updatingProducts' | translate }}
+            } @else {
+              {{
+                (catalog.total() === 1 ? 'staging.pagination.one' : 'staging.pagination.other')
+                  | translate: { page: catalog.page(), pages: catalog.totalPages(), total: catalog.total() }
+              }}
+            }
+          </p>
+          @if (catalog.totalPages() > 1) {
+            <app-pagination
+              [compact]="true"
+              [currentPage]="catalog.page()"
+              [totalPages]="catalog.totalPages()"
+              (pageChange)="catalog.changePage($event)"
+            />
+          }
+        </div>
+      }
+    </section>
+
+    <div class="min-w-0 md:col-span-3 md:pe-5 lg:pe-8 xl:pe-10 2xl:pe-12">
+      <button
+        type="button"
+        (click)="generateImage()"
+        [disabled]="!canGenerate()"
+        aria-describedby="generation-help"
+        class="flex min-h-(--control-height) w-full cursor-pointer items-center justify-center gap-2 border border-transparent bg-action px-4 py-3 text-on-action type-control enabled:hover:border-ink disabled:cursor-not-allowed disabled:bg-line disabled:text-ink lg:min-h-14"
+      >
+        @if (isGenerating()) {
+          <span class="material-symbols-outlined motion-safe:animate-spin icon-md" aria-hidden="true">autorenew</span>
+          {{ 'staging.generatingImage' | translate }}
+        } @else {
+          <span class="material-symbols-outlined icon-md" aria-hidden="true">auto_awesome</span>
+          {{ 'staging.generateImage' | translate }}
+        }
+      </button>
+      <p id="generation-help" class="mt-2 text-center type-caption empty:hidden" role="status">
+        @if (quotaErrorMessage()) {
+          {{ 'staging.firstConfirmYourAvailableGenerations' | translate }}
+        } @else if (canSelectPhoto()) {
+          @if (!selectedFile()) {
+            {{ 'staging.firstSelectAPhoto' | translate }}
+          } @else if (!selectedProductId()) {
+            {{ 'staging.nowSelectTheProductYouWantToVisualize' | translate }}
+          } @else {
+            {{ 'staging.generationWillUse1OfYourAvailableUses' | translate }}
+          }
+        }
+      </p>
+      @if (errorMessage(); as message) {
+        <p class="mt-3 text-center font-medium text-error type-caption" role="alert">{{ message | translate }}</p>
+      }
+      <p class="mt-6 border-t border-line pt-3 type-caption">
+        {{ 'staging.photoPrivacy' | translate }}
+        <a
+          href="https://getmuvia.com/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-medium text-link underline-offset-4 hover:underline"
+        >
+          {{ 'staging.privacyPolicy' | translate }}
+        </a>
+      </p>
+    </div>
+  </div>
+
+  <ul class="mt-9 grid gap-6 border-y border-line py-6 md:grid-cols-3 lg:mt-12 lg:gap-10 lg:py-7">
+    <li class="flex gap-2">
+      <span class="material-symbols-outlined mt-0.5 icon-md" aria-hidden="true">auto_awesome</span>
+      <div>
+        <h2 class="font-semibold type-body">{{ 'staging.spatialAi' | translate }}</h2>
+        <p class="mt-1 type-caption">{{ 'staging.spatialAiDescription' | translate }}</p>
+      </div>
+    </li>
+    <li class="flex gap-2">
+      <span class="material-symbols-outlined mt-0.5 icon-md" aria-hidden="true">chair</span>
+      <div>
+        <h2 class="font-semibold type-body">{{ 'staging.catalogProduct' | translate }}</h2>
+        <p class="mt-1 type-caption">{{ 'staging.visualizeTheProductYouChoose' | translate }}</p>
+      </div>
+    </li>
+    <li class="flex gap-2">
+      <svg class="mt-0.5 size-5 shrink-0 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 6h5m4 0h11M2 12h11m4 0h5M2 18h5m4 0h11" />
+        <circle cx="9" cy="6" r="2" />
+        <circle cx="15" cy="12" r="2" />
+        <circle cx="9" cy="18" r="2" />
+      </svg>
+      <div>
+        <h2 class="font-semibold type-body">{{ 'staging.youDecide' | translate }}</h2>
+        <p class="mt-1 type-caption">{{ 'staging.nothingIsGeneratedUntilYouConfirmYourSelection' | translate }}</p>
+      </div>
+    </li>
+  </ul>
+</main>

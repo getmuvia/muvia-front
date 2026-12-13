@@ -1,0 +1,9 @@
+.muvia-footer h3 {
+  letter-spacing: 0.14em;
+  font-weight: var(--font-weight-semibold);
+}
+
+.footer-link:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--spacing);
+}

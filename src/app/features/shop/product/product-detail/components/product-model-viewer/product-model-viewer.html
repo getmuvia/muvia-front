@@ -1,0 +1,176 @@
+<dialog
+  #dialog
+  aria-labelledby="product-model-title"
+  (cancel)="closeModel3dViewer($event)"
+  class="bg-paper text-ink"
+>
+  <!-- Close button -->
+  <button
+    type="button"
+    (click)="closeModel3dViewer()"
+    class="absolute top-4 right-4 z-10 flex items-center justify-center size-12 bg-mist backdrop-blur-md border border-line text-ink hover:border-link transition-colors duration-300"
+    [attr.aria-label]="'common.close' | translate"
+  >
+    <span class="material-symbols-outlined icon-xl" aria-hidden="true">close</span>
+  </button>
+
+  <!-- Title -->
+  <div class="absolute top-4 left-4 z-10 text-ink font-body">
+    <h2 id="product-model-title" class="uppercase tracking-wider opacity-60 type-control">
+      {{ 'catalog.3dView' | translate }} · {{ title() }}
+    </h2>
+  </div>
+
+  @if (modelReady() && hasProductDimensions()) {
+    <button
+      type="button"
+      (click)="toggleDimensions()"
+      [attr.aria-pressed]="showDimensions()"
+      class="absolute top-14 left-4 z-10 flex items-center gap-2 px-4 py-3 bg-canvas backdrop-blur-md border border-line text-ink hover:border-link transition-colors font-body sm:top-auto sm:bottom-4"
+      [attr.title]="
+        showDimensions()
+          ? ('common.hideDimensions' | translate)
+          : ('common.showDimensions' | translate)
+      "
+    >
+      <span class="material-symbols-outlined icon-lg" aria-hidden="true">straighten</span>
+      <span class="text-sm font-semibold">{{
+        showDimensions()
+          ? ('common.hideDimensions' | translate)
+          : ('common.showDimensions' | translate)
+      }}</span>
+    </button>
+  }
+
+  <!-- Model Viewer (only if loaded) -->
+  @if (viewerError()) {
+    <div class="flex max-w-sm flex-col items-center gap-4 p-6 text-center" role="alert">
+      <p class="text-ink type-body">
+        {{ 'catalog.modelViewerUnavailable' | translate }}
+      </p>
+      <button
+        type="button"
+        (click)="retryViewer()"
+        class="rounded-control bg-ink px-5 py-3 text-canvas type-control"
+      >
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (modelViewerLoaded()) {
+    <model-viewer
+      #modelViewer
+      [attr.src]="modelSource()"
+      [attr.ios-src]="usdzAsset()?.url"
+      [alt]="title()"
+      camera-controls
+      [attr.auto-rotate]="showDimensions() ? null : ''"
+      ar
+      ar-modes="webxr scene-viewer quick-look"
+      shadow-intensity="1"
+      (load)="onModelLoaded()"
+      (error)="onModelError()"
+      (camera-change)="onCameraChange()"
+      (ar-status)="onArStatus($event)"
+      class="model-stage"
+    >
+      @if (hasProductDimensions()) {
+        <span
+          slot="hotspot-width-start"
+          class="dimension-anchor"
+          data-position="0 0 0"
+          aria-hidden="true"
+        ></span>
+        <span
+          slot="hotspot-width-end"
+          class="dimension-anchor"
+          data-position="0 0 0"
+          aria-hidden="true"
+        ></span>
+        <span
+          slot="hotspot-height-start"
+          class="dimension-anchor"
+          data-position="0 0 0"
+          aria-hidden="true"
+        ></span>
+        <span
+          slot="hotspot-height-end"
+          class="dimension-anchor"
+          data-position="0 0 0"
+          aria-hidden="true"
+        ></span>
+        <span
+          slot="hotspot-depth-start"
+          class="dimension-anchor"
+          data-position="0 0 0"
+          aria-hidden="true"
+        ></span>
+        <span
+          slot="hotspot-depth-end"
+          class="dimension-anchor"
+          data-position="0 0 0"
+          aria-hidden="true"
+        ></span>
+
+        <span
+          slot="hotspot-width-label"
+          class="dimension-label"
+          [class.dimension-overlay--hidden]="!showDimensions() || isArPresenting()"
+          data-position="0 0 0"
+        >
+          <small>{{ 'common.width' | translate }}</small>
+          {{ formatDimension(dimensions()!.width) }}
+        </span>
+        <span
+          slot="hotspot-height-label"
+          class="dimension-label"
+          [class.dimension-overlay--hidden]="!showDimensions() || isArPresenting()"
+          data-position="0 0 0"
+        >
+          <small>{{ 'common.height' | translate }}</small>
+          {{ formatDimension(dimensions()!.height) }}
+        </span>
+        <span
+          slot="hotspot-depth-label"
+          class="dimension-label"
+          [class.dimension-overlay--hidden]="!showDimensions() || isArPresenting()"
+          data-position="0 0 0"
+        >
+          <small>{{ 'catalog.depth' | translate }}</small>
+          {{ formatDimension(dimensions()!.depth) }}
+        </span>
+
+        <svg
+          #dimensionLines
+          class="dimension-lines"
+          [class.dimension-overlay--hidden]="!showDimensions() || isArPresenting()"
+          width="100%"
+          height="100%"
+          aria-hidden="true"
+        >
+          <line data-dimension-line="width"></line>
+          <line data-dimension-line="height"></line>
+          <line data-dimension-line="depth"></line>
+        </svg>
+      }
+
+      <!-- AR Button Slot -->
+      <button
+        slot="ar-button"
+        class="absolute bottom-6 left-1/2 -translate-x-1/2 px-6 py-3 bg-ink text-canvas font-bold uppercase tracking-wider hover:bg-sand hover:text-ink transition-colors font-body flex items-center gap-2 type-control"
+      >
+        <span class="material-symbols-outlined">view_in_ar</span>
+        {{ 'catalog.viewInYourSpace' | translate }}
+      </button>
+    </model-viewer>
+  } @else {
+    <!-- Loading state -->
+    <div class="flex flex-col items-center gap-4">
+      <span class="material-symbols-outlined icon-2xl text-ink animate-spin"
+        >progress_activity</span
+      >
+      <p class="text-ink font-body type-body">
+        {{ 'catalog.loading3dViewer' | translate }}
+      </p>
+    </div>
+  }
+</dialog>

@@ -1,0 +1,108 @@
+<main class="catalog-page muvia-wide-container">
+  <app-page-header [title]="pageTitle()" />
+
+  <app-filter-bar
+    class="mt-6 block border-y border-line"
+    [activeSearch]="catalog.filters().search"
+    [activeCategory]="activeCategoryName()"
+    [activeMeasurement]="activeMeasurement()"
+    [selectedCondition]="catalog.filters().condition ?? ''"
+    (searchSubmit)="onSearchSubmit($event)"
+    (clearSearch)="onClearSearch()"
+    (clearCategory)="onClearCategory()"
+    (conditionChange)="onSelectCondition($event)"
+    (clearMeasurement)="onClearMeasurement()"
+    (measureRequested)="onMeasureRequested()"
+  >
+    <app-category-filter
+      [categories]="catalog.categories()"
+      [selectedCode]="catalog.filters().categoryCode"
+      [isLoading]="catalog.isLoadingCategories()"
+      [error]="catalog.categoryResolutionError() ? null : catalog.categoryListError()"
+      (selectCategory)="onSelectCategory($event)"
+      (retry)="catalog.retryCategories()"
+    />
+  </app-filter-bar>
+
+  @if (
+    catalog.useSmartSearch() &&
+      !catalog.displayLoading() &&
+      !catalog.displayError() &&
+      catalog.interpretation();
+    as searchInterpretation
+  ) {
+    <app-search-interpretation
+      [query]="catalog.filters().search"
+      [interpretation]="searchInterpretation"
+      (refineSearch)="onRefineSearch($event)"
+    />
+  }
+
+  @if (catalog.displayError(); as error) {
+    <div role="alert" class="catalog-error">
+      <p class="type-body">{{ error | translate }}</p>
+      @if (catalog.canRetryDisplayError()) {
+        <button type="button" (click)="catalog.retryProducts()">
+          {{ 'common.retry' | translate }}
+        </button>
+      }
+    </div>
+  }
+
+  <p role="status" class="sr-only type-body">
+    @if (catalog.displayLoading()) {
+      {{
+        catalog.isLoadingMore()
+          ? ('common.loadingMoreProducts' | translate)
+          : ('common.searchingProducts' | translate)
+      }}
+    }
+  </p>
+
+  @if (!catalog.displayError() || catalog.displayProducts().length > 0) {
+    <section
+      class="catalog-results"
+      [attr.aria-label]="(catalog.useSmartSearch() ? 'catalog.yourSearchResults' : 'catalog.products') | translate"
+      [attr.aria-busy]="catalog.displayLoading()"
+    >
+      <app-product-grid
+        [products]="catalog.displayProducts()"
+        [isLoading]="catalog.displayLoading() && catalog.displayProducts().length === 0"
+        [emptyTitle]="
+          catalog.useSmartSearch()
+            ? 'catalog.noDirectMatches'
+            : 'common.noProducts'
+        "
+        [emptyDescription]="
+          catalog.relatedProducts().length > 0
+            ? 'catalog.exploreOtherOptions'
+            : 'catalog.tryOtherTerms'
+        "
+      />
+    </section>
+  }
+
+  @if (
+    catalog.useSmartSearch() &&
+    !catalog.displayLoading() &&
+    !catalog.displayError() &&
+    catalog.relatedProducts().length > 0
+  ) {
+    <section class="catalog-related" aria-labelledby="related-search-heading">
+      <h2 class="type-section-title" id="related-search-heading">
+        {{ 'catalog.otherProductsYouMightLike' | translate }}
+      </h2>
+      <app-product-grid [products]="catalog.relatedProducts()" />
+    </section>
+  }
+
+  @if (
+    !catalog.useSmartSearch() && !catalog.displayError() && catalog.displayProducts().length > 0
+  ) {
+    <app-load-more-button
+      [isLoading]="catalog.isLoadingMore()"
+      [hasMore]="catalog.hasNextPage()"
+      (loadMore)="catalog.loadMore()"
+    />
+  }
+</main>

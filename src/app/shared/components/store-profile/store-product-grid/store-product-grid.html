@@ -1,0 +1,15 @@
+<div class="store-product-grid mt-6 grid gap-6">
+  @for (product of products(); track product.id; let i = $index) {
+    <app-product-card
+      [product]="product"
+      [priority]="i === 0 && prioritizeFirst()"
+      [showCategory]="showCategory()"
+      [showEditButton]="editable()"
+    ></app-product-card>
+  } @empty {
+    <div class="col-span-full flex flex-col items-center justify-center py-12 text-ink">
+      <span class="material-symbols-outlined icon-2xl mb-4">inventory_2</span>
+      <p class="font-body text-lg">{{ 'seller.noProductsAvailable' | translate }}</p>
+    </div>
+  }
+</div>

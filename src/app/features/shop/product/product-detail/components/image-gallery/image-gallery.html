@@ -1,0 +1,126 @@
+@let previews = previewAssets();
+<section
+  #gallery
+  [attr.aria-label]="'catalog.productGallery' | translate"
+  (scroll)="updatePreview(gallery)"
+  class="flex max-h-svh w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain scrollbar-none motion-safe:scroll-smooth sm:aspect-8/5 max-lg:landscape:aspect-video lg:grid lg:aspect-12/5 lg:max-h-none lg:grid-cols-4 lg:grid-rows-2 lg:gap-2 lg:overflow-visible"
+  [class]="previews.length ? 'max-sm:portrait:aspect-4/5' : 'max-sm:portrait:aspect-square'"
+  [class.max-sm:mb-2]="previews.length < 2"
+>
+  @for (asset of previews; track asset.id; let index = $index, first = $first, last = $last) {
+    @let unavailable = failedUrls().has(asset.url);
+    @let halfWidth = first || previews.length <= 3 || (previews.length === 4 && index === 1);
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      [attr.aria-label]="('catalog.enlargePhoto' | translate) + ' · ' + ('catalog.galleryImageCount' | translate: { index: index + 1, total: imageAssets().length })"
+      [disabled]="unavailable && !(last && extraImageCount())"
+      (click)="openViewer(imageViewer, unavailable ? index + 1 : index)"
+      class="relative w-full shrink-0 cursor-zoom-in snap-start snap-always overflow-hidden bg-paper focus-visible:-outline-offset-4 disabled:cursor-default lg:w-auto"
+      [class.lg:col-span-full]="previews.length === 1"
+      [class.lg:col-span-2]="previews.length > 1 && halfWidth"
+      [class.lg:row-span-2]="first || previews.length === 2"
+    >
+      @if (unavailable) {
+        <ng-container [ngTemplateOutlet]="imagePlaceholder" />
+      } @else {
+        <img
+          [ngSrc]="asset.url"
+          [alt]="asset.metadata?.alt || ('catalog.productImage' | translate: { title: title(), index: index + 1 })"
+          fill
+          [priority]="first"
+          [sizes]="previews.length === 1 ? '100vw' : halfWidth ? '(min-width: 64rem) 50vw, 100vw' : '(min-width: 64rem) 25vw, 100vw'"
+          (error)="markImageUnavailable(asset.url)"
+          class="object-cover"
+          [class.lg:object-contain]="previews.length === 1"
+        />
+      }
+      @if (last && extraImageCount()) {
+        <span aria-hidden="true" class="absolute end-2 bottom-2 bg-ink px-2 py-1 text-canvas type-caption">+{{ extraImageCount() }}</span>
+      }
+    </button>
+  } @empty {
+    <div class="w-full bg-paper lg:col-span-full lg:row-span-2">
+      <ng-container [ngTemplateOutlet]="imagePlaceholder" />
+    </div>
+  }
+</section>
+
+@if (previews.length > 1) {
+  <div class="flex gap-1.5 px-4 sm:gap-1 sm:px-0 lg:hidden" role="group" [attr.aria-label]="'catalog.productImages' | translate">
+    @for (asset of previews; track asset.id; let index = $index) {
+      <button
+        type="button"
+        class="flex min-h-6 flex-1 cursor-pointer items-center"
+        [attr.aria-label]="'catalog.galleryImageCount' | translate: { index: index + 1, total: imageAssets().length }"
+        [attr.aria-pressed]="previewIndex() === index"
+        (click)="gallery.scrollTo({ left: index * gallery.clientWidth })"
+      >
+        <span class="h-0.5 w-full sm:h-1" [class]="previewIndex() === index ? 'bg-ink' : 'bg-line'"></span>
+      </button>
+    }
+  </div>
+}
+
+<ng-template #imagePlaceholder>
+  <div role="status" class="flex size-full flex-col items-center justify-center gap-2 p-2 text-center">
+    <span class="material-symbols-outlined icon-xl" aria-hidden="true">image</span>
+    <span class="type-caption">{{ 'catalog.productImageUnavailable' | translate }}</span>
+  </div>
+</ng-template>
+
+<dialog
+  #imageViewer
+  [attr.aria-label]="title() || ('catalog.productImages' | translate)"
+  (close)="viewerOpen.set(false)"
+  (keydown)="onViewerKeydown($event)"
+  class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden overscroll-none bg-transparent p-0 text-on-graphite backdrop:bg-ink/75 backdrop:backdrop-blur-sm"
+>
+  @if (viewerOpen()) {
+    <p class="sr-only" aria-live="polite" aria-atomic="true">
+      {{ 'catalog.galleryImageCount' | translate: { index: selectedIndex() + 1, total: imageAssets().length } }}
+    </p>
+    <div
+      class="flex size-full touch-pinch-zoom items-center justify-center max-sm:portrait:py-16"
+      (touchstart)="startSwipe($event)"
+      (touchmove)="moveSwipe($event)"
+      (touchend)="endSwipe($event)"
+      (touchcancel)="cancelSwipe()"
+    >
+      @if (selectedAsset(); as asset) {
+        @if (failedUrls().has(asset.url)) {
+          <ng-container [ngTemplateOutlet]="imagePlaceholder" />
+        } @else {
+          <img
+            [src]="asset.url"
+            [alt]="asset.metadata?.alt || ('catalog.productImage' | translate: { title: title(), index: selectedIndex() + 1 })"
+            (error)="markImageUnavailable(asset.url)"
+            class="h-5/6 w-4/5 object-contain max-sm:portrait:size-full"
+          />
+        }
+      }
+    </div>
+  }
+
+  <form
+    method="dialog"
+    class="pointer-events-none absolute inset-0 flex items-center justify-between p-3 sm:p-4 max-sm:portrait:items-end *:pointer-events-auto *:grid *:size-11 *:cursor-pointer *:touch-manipulation *:place-items-center *:bg-graphite *:hover:bg-ink *:focus-visible:outline-on-graphite"
+  >
+    <button
+      type="submit"
+      autofocus
+      [attr.aria-label]="'common.close' | translate"
+      class="absolute end-3 top-3 sm:end-5 sm:top-5"
+    >
+      <span class="material-symbols-outlined icon-lg" aria-hidden="true">close</span>
+    </button>
+    @if (hasMultipleImages()) {
+      <button type="button" (click)="stepImage(-1)" [attr.aria-label]="'catalog.previousImage' | translate">
+        <span class="material-symbols-outlined icon-lg" aria-hidden="true">chevron_left</span>
+      </button>
+      <button type="button" (click)="stepImage(1)" [attr.aria-label]="'catalog.nextImage' | translate">
+        <span class="material-symbols-outlined icon-lg" aria-hidden="true">chevron_right</span>
+      </button>
+    }
+  </form>
+</dialog>

@@ -1,0 +1,96 @@
+<div class="mb-6 flex items-center justify-between">
+  <h3 class="uppercase tracking-wider text-ink type-control">
+    {{ 'seller.3dModels' | translate }}
+  </h3>
+  <span class="material-symbols-outlined text-ink" aria-hidden="true">view_in_ar</span>
+</div>
+
+<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+  @for (picker of pickers; track picker.id) {
+    @let asset = picker.asset();
+    @let error = picker.error();
+    @let helpId = 'product-' + picker.id + '-help';
+    @let errorId = 'product-' + picker.id + '-error';
+    <div class="min-w-0">
+      <div
+        class="relative aspect-video w-full rounded-panel border border-dashed bg-mist transition-all"
+        [class.border-ink]="picker.dragging()"
+        [class.border-line]="!picker.dragging()"
+        (dragover)="onDragOver(picker, $event)"
+        (dragleave)="picker.dragging.set(false)"
+        (drop)="onDrop(picker, $event)"
+      >
+        <button
+          #chooseFile
+          type="button"
+          class="flex h-full w-full cursor-pointer flex-col items-center justify-center rounded-panel px-2 disabled:cursor-not-allowed"
+          [disabled]="disabled()"
+          [attr.aria-label]="picker.chooseLabel | translate"
+          [attr.aria-describedby]="error ? helpId + ' ' + errorId : helpId"
+          (click)="fileInput.click()"
+        >
+          <span class="material-symbols-outlined icon-xl mb-2 text-ink" aria-hidden="true">
+            {{ asset ? picker.uploadedIcon : picker.emptyIcon }}
+          </span>
+          @if (asset) {
+            <span class="font-body font-medium text-ink type-body">
+              {{ picker.uploadedLabel | translate }}
+            </span>
+            <span class="mt-1 max-w-full truncate font-body text-ink type-body">
+              {{
+                asset.metadata['originalName'] ||
+                  (picker.id === 'glb'
+                    ? (asset.metadata['format'] ?? 'GLB').toString().toUpperCase()
+                    : 'iOS AR')
+              }}
+            </span>
+          } @else {
+            <span class="text-center font-body font-medium text-ink type-body">
+              {{ picker.extensions.join(' / ').toUpperCase() }}
+            </span>
+            <span class="mt-1 font-body text-ink type-body">{{ picker.label | translate }}</span>
+          }
+        </button>
+
+        @if (asset) {
+          <button
+            type="button"
+            class="absolute bottom-2 right-2 rounded-control bg-error p-2 text-canvas transition-colors hover:bg-canvas hover:text-error disabled:cursor-not-allowed"
+            [attr.aria-label]="picker.removeLabel | translate"
+            [disabled]="disabled()"
+            (click)="removeModel(picker); chooseFile.focus()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+          </button>
+        }
+
+        <span
+          class="pointer-events-none absolute top-2 right-2 bg-ink px-2 py-0.5 font-body text-sm font-bold uppercase text-canvas"
+          aria-hidden="true"
+        >
+          {{ picker.id === 'glb' ? ('seller.website' | translate) : 'iOS' }}
+        </span>
+
+        <input
+          #fileInput
+          type="file"
+          class="hidden"
+          [accept]="picker.extensions.join(',')"
+          [disabled]="disabled()"
+          (change)="onFileSelect(picker, fileInput)"
+        />
+      </div>
+
+      <p [id]="helpId" class="sr-only type-body">{{ picker.help | translate }}</p>
+      @if (error) {
+        <p [id]="errorId" class="mt-2 font-medium text-error type-body" role="alert">
+          {{ error.key | translate: { file: error.file } }}
+        </p>
+      }
+    </div>
+  }
+</div>
+
+<p class="mt-4 text-center font-body text-ink type-body">
+  {{ 'seller.glbGltfOrUsdzMaximum50MbPerFile' | translate }}
+</p>

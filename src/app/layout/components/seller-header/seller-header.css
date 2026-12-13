@@ -1,0 +1,88 @@
+.seller-header {
+    width: 100%;
+}
+
+.seller-header--solid {
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-canvas);
+}
+
+.seller-logo-mark {
+    border: 1px solid var(--color-line);
+    background: var(--color-canvas);
+}
+
+.seller-brand:hover h2 {
+    color: var(--color-link);
+}
+
+.seller-search {
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-control);
+    background: var(--color-paper);
+}
+
+.seller-search:focus-within {
+    border-color: var(--color-ink);
+}
+
+.seller-upload-button,
+.seller-mobile-primary {
+    border: 1px solid var(--color-ink);
+    background: var(--color-ink);
+}
+
+.seller-upload-button:hover,
+.seller-mobile-primary:hover {
+    background: var(--color-sand);
+    color: var(--color-ink);
+}
+
+.seller-icon-action,
+.seller-account {
+    border: 1px solid var(--color-mist);
+    background: var(--color-mist);
+}
+
+.seller-icon-action:hover,
+.seller-account:hover {
+    background: var(--color-canvas);
+}
+
+.seller-mobile-link:hover {
+    background: var(--color-sand);
+}
+
+.seller-account.seller-account--avatar-only {
+    width: 2.5rem;
+    justify-content: center;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+}
+
+.seller-account.seller-account--avatar-only:hover {
+    border-color: var(--color-link);
+}
+
+.seller-logout:hover {
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
+    color: var(--color-error);
+}
+
+.mobile-menu {
+    animation: slideDown 180ms ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

@@ -1,0 +1,48 @@
+:host {
+  display: block;
+}
+.catalog-page {
+  min-height: 70vh;
+  padding-block: 2.25rem 5rem;
+}
+.catalog-results {
+  margin-top: 2.25rem;
+}
+.catalog-related h2 {
+  color: var(--color-ink);
+  font-weight: var(--font-weight-medium);
+  margin-bottom: 1.5rem;
+}
+.catalog-related {
+  margin-top: 3.5rem;
+  border-top: 1px solid var(--color-line);
+  padding-top: 2.5rem;
+}
+.catalog-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-error) 20%, transparent);
+  padding: 1rem;
+  color: var(--color-error);
+  font-size: var(--text-base);
+}
+.catalog-error button {
+  flex-shrink: 0;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (max-width: 639px) {
+  .catalog-error {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .catalog-page {
+    padding-top: 1.25rem;
+  }
+}
