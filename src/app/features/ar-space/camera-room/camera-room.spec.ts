@@ -1,5 +1,9 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { BoxGeometry, Mesh, PerspectiveCamera, Scene } from 'three';
+import { floorAligned } from '../furniture';
+import { CameraFurniture } from './camera-furniture';
 import { CameraRoom } from './camera-room';
+import { GroundTracker } from './ground-tracker';
 
 const engine = {
   initialize: vi.fn(),
@@ -61,6 +65,54 @@ describe('CameraRoom', () => {
     await opening;
     expect(engine.run).not.toHaveBeenCalled();
     expect(room.error()).toBe(false);
+  });
+
+  it('displays the active name and binds height and scale resets to that piece alone', async () => {
+    const desk = room.items()[0];
+    const chair = { ...desk, id: 'chair', title: 'Chair' };
+    fixture.componentRef.setInput('items', [desk, chair]);
+    const camera = new PerspectiveCamera();
+    camera.position.set(0, 1.5, 3);
+    camera.lookAt(0, 0, 0);
+    const furniture = new CameraFurniture(
+      dialog.querySelector('canvas')!, new Scene(), camera, new GroundTracker({ hitTest: () => [] }),
+      async (item) => floorAligned(new Mesh(new BoxGeometry()), item),
+    );
+    room.furniture.set(furniture);
+    try {
+      await furniture.toggle(desk);
+      await furniture.toggle(chair);
+      for (let t = 0; t <= 1200; t += 100) furniture.update(true, t);
+      furniture.editor.setScale(1.5);
+      fixture.detectChanges();
+      const panel = dialog.querySelector('app-furniture-controls')!;
+      expect(panel.textContent).toContain('Chair');
+      expect(panel.textContent).toContain('150%');
+      expect(dialog.querySelectorAll('button[aria-current=true]')).toHaveLength(1);
+      expect(dialog.querySelectorAll('button[aria-pressed=true]')).toHaveLength(2);
+      panel.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      fixture.detectChanges();
+      const range = panel.querySelector('input')!;
+      range.value = '-23';
+      range.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(furniture.editor.active()?.position.y).toBeCloseTo(-0.23);
+      expect(panel.textContent).toContain('-23 cm');
+      dialog.querySelector<HTMLButtonElement>('button[aria-current=false]')!.click();
+      fixture.detectChanges();
+      expect(panel.textContent).toContain('Desk');
+      expect(range.value).toBe('0');
+      expect(furniture.editor.scalePercent()).toBe(100);
+      dialog.querySelector<HTMLButtonElement>('button[aria-current=false]')!.click();
+      fixture.detectChanges();
+      expect(range.value).toBe('-23');
+      panel.querySelector<HTMLButtonElement>('button[aria-label]')!.click();
+      panel.querySelector<HTMLButtonElement>('button.underline')!.click();
+      expect(furniture.editor.active()?.scale.x).toBe(1);
+      expect(furniture.editor.active()?.position.y).toBeCloseTo(0);
+    } finally {
+      furniture.dispose();
+    }
   });
 
   it('stops a failed startup, accepts a retry and releases the camera on navigation', async () => {

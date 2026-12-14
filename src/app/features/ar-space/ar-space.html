@@ -15,7 +15,7 @@
               <button
                 type="button"
                 class="flex size-10 items-center justify-center hover:bg-paper"
-                [attr.aria-label]="'arSpace.removeItem' | translate: { product: item.title }"
+                [attr.aria-label]="('arSpace.remove' | translate) + ' ' + item.title"
                 (click)="remove(item.id)"
               >
                 <span class="material-symbols-outlined icon-md" aria-hidden="true">close</span>
@@ -34,7 +34,7 @@
             type="button"
             class="flex min-h-(--control-height) w-full items-center justify-center gap-2 bg-action type-control text-on-action disabled:bg-paper"
             [disabled]="!!pendingId() || room.state() !== 'idle'"
-            (click)="open(overlay)"
+            (click)="open(overlay, surface)"
           >
             <span class="material-symbols-outlined icon-md" aria-hidden="true">view_in_ar</span>
             {{ (room.state() === 'starting' ? 'catalog.loading' : 'arSpace.view') | translate }}
@@ -59,6 +59,7 @@
 </main>
 
 <section #overlay>
+  <div #surface class="inset-0 touch-none" [class.fixed]="room.active() && !picking()" aria-hidden="true"></div>
   @if (room.active()) {
     @if (picking()) {
       <div class="fixed inset-0 overflow-y-auto bg-canvas p-4 text-ink">

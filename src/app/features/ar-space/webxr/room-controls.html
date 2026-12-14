@@ -1,21 +1,24 @@
-<div class="fixed inset-0 flex flex-col justify-between gap-3 overflow-y-auto p-4 type-control text-ink">
+<div class="pointer-events-none fixed inset-0 flex flex-col justify-between gap-3 overflow-y-auto p-4 type-control text-ink">
   <div class="flex items-center justify-between gap-2">
-    <button type="button" class="bg-canvas px-4 py-3" (click)="room.end()">{{ 'arSpace.exit' | translate }}</button>
+    <button type="button" class="pointer-events-auto bg-canvas px-4 py-3" (click)="room.end()">{{ 'arSpace.exit' | translate }}</button>
     @if (room.state() === 'placed') {
-      <button type="button" class="bg-action px-4 py-3" (click)="add.emit()">{{ 'arSpace.add' | translate }}</button>
+      <button type="button" class="pointer-events-auto bg-action px-4 py-3" (click)="add.emit()">{{ 'arSpace.add' | translate }}</button>
     }
   </div>
-  <div class="flex flex-col gap-2 bg-canvas p-3">
+  <div class="pointer-events-auto flex flex-col gap-2 bg-canvas p-3">
     @if (room.state() === 'starting' || room.state() === 'loading') {
       <p role="status">{{ 'catalog.loading' | translate }}</p>
     } @else if (room.current(); as current) {
       @if (room.state() === 'placed') {
+        @if (room.editor(); as editor) {
+          <app-furniture-controls [editor]="editor" />
+        }
         <div class="flex gap-2 overflow-x-auto">
           @for (item of items(); track item.id) {
             <button
               type="button"
               class="shrink-0 border border-line px-3 py-2 type-caption"
-              [class.bg-paper]="item.id === current.id"
+              [class.bg-action]="item.id === current.id"
               [attr.aria-pressed]="item.id === current.id"
               (click)="room.select(item)"
             >{{ item.title }}</button>

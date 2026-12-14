@@ -1,21 +1,24 @@
 import { signal } from '@angular/core';
 import {
-  Box3, DirectionalLight, Group, HemisphereLight, Plane, Ray, Raycaster, Vector2, Vector3,
+  Box3, DirectionalLight, Group, HemisphereLight, Ray, Vector3,
   type Camera, type Scene,
 } from 'three';
 import type { ArItem } from '../ar-item';
-import { disposeModel, loadFurniture } from '../furniture';
-import { FurnitureGestures } from './furniture-gestures';
+import { disposeModel, FurnitureModel, loadFurniture } from '../furniture';
+import { FurnitureEditor } from '../furniture-editor';
+import { FurnitureGestures } from '../furniture-gestures';
+import type { GroundTracker } from './ground-tracker';
 
 const gapMeters = 0.2;
 
 interface Piece {
-  model?: Group;
+  model?: FurnitureModel;
   placed: boolean;
 }
 
 export class CameraFurniture {
-  readonly selected = signal<ReadonlySet<string>>(new Set());
+  readonly included = signal<ReadonlySet<string>>(new Set());
+  readonly editor = new FurnitureEditor();
   readonly loading = signal(0);
   readonly scanning = signal(true);
   readonly failed = signal(false);
@@ -25,38 +28,51 @@ export class CameraFurniture {
   private readonly gestures: FurnitureGestures;
   private readonly light = new DirectionalLight();
   private readonly ambient = new HemisphereLight();
-  private readonly ray = new Raycaster();
-  private readonly floor = new Plane(new Vector3(0, 1, 0));
-  private readonly center = new Vector2();
+  private readonly pending = new Set<FurnitureModel>();
+  private requestedId?: string;
   private disposed = false;
 
   constructor(
     canvas: HTMLCanvasElement,
     private readonly scene: Scene,
     private readonly camera: Camera,
+    private readonly ground: GroundTracker,
     private readonly loadModel = loadFurniture,
   ) {
     this.light.position.set(2, 4, 3);
     scene.add(this.visible, this.light, this.ambient);
-    this.gestures = new FurnitureGestures(canvas, camera, this.visible);
+    this.gestures = new FurnitureGestures(canvas, camera, this.visible, this.editor);
   }
 
   async toggle(item: ArItem): Promise<void> {
     if (this.disposed) return;
     const id = item.id;
     this.failed.set(false);
-    const selected = new Set(this.selected());
+    const included = new Set(this.included());
     const cached = this.pieces.get(id);
-    if (selected.delete(id)) {
-      this.gestures.cancel();
-      if (cached?.model) this.visible.remove(cached.model);
-      this.selected.set(selected);
+    this.gestures.cancel();
+    if (included.has(id)) {
+      this.requestedId = undefined;
+      if (cached?.model?.parent === this.visible && this.editor.active() !== cached.model) {
+        this.editor.select(cached.model);
+        return;
+      }
+      included.delete(id);
+      this.included.set(included);
+      if (cached?.model) this.hide(cached.model);
       return;
     }
 
-    this.selected.set(selected.add(id));
+    this.included.set(included.add(id));
+    this.requestedId = id;
     if (cached) {
-      if (cached.placed && cached.model) this.visible.add(cached.model);
+      if (!cached.model) return;
+      if (cached.placed) {
+        this.visible.add(cached.model);
+        this.editor.select(cached.model);
+      } else {
+        this.pending.add(cached.model);
+      }
       return;
     }
 
@@ -65,13 +81,17 @@ export class CameraFurniture {
     this.loading.update((count) => count + 1);
     try {
       const model = await this.loadModel(item);
-      if (this.disposed) disposeModel(model);
-      else piece.model = model;
+      if (this.disposed) {
+        disposeModel(model);
+        return;
+      }
+      piece.model = model;
+      if (this.included().has(id)) this.pending.add(model);
     } catch {
       this.pieces.delete(id);
-      const ids = new Set(this.selected());
+      const ids = new Set(this.included());
       if (!this.disposed && ids.delete(id)) {
-        this.selected.set(ids);
+        this.included.set(ids);
         this.failed.set(true);
       }
     } finally {
@@ -79,32 +99,41 @@ export class CameraFurniture {
     }
   }
 
-  // 8th Wall tracks a single floor at Y=0. Only newly requested furniture
-  // follows the camera's centre ray, and only until its first placement.
-  update(tracking: boolean): void {
+  private hide(model: FurnitureModel): void {
+    if (this.pending.delete(model) && !this.pending.size) this.ground.reset();
+    model.removeFromParent();
+    if (this.editor.active() !== model) return;
+    const next = this.visible.children.find((child) => child instanceof FurnitureModel);
+    this.editor.select(next ?? null);
+  }
+
+  update(tracking: boolean, now = performance.now()): void {
     if (this.disposed) return;
+    this.gestures.setEnabled(tracking);
     if (!tracking) {
-      this.gestures.cancel();
+      this.ground.reset();
       this.scanning.set(true);
       return;
     }
-    for (const id of this.selected()) {
-      const piece = this.pieces.get(id);
-      if (!piece?.model || piece.placed) continue;
-      this.camera.updateMatrixWorld();
-      this.ray.setFromCamera(this.center, this.camera);
-      const point = this.ray.ray.intersectPlane(this.floor, new Vector3());
-      if (!point || this.ray.ray.direction.y > -0.25 || this.camera.position.y <= 0) {
-        this.scanning.set(true);
-        return;
-      }
-      this.place(piece.model, point);
-      piece.placed = true;
+    if (!this.pending.size) {
+      if (this.scanning()) this.scanning.set(false);
+      return;
     }
-    this.scanning.set(false);
+    const point = this.ground.locate(this.camera, now);
+    this.scanning.set(!point);
+    if (!point) return;
+    for (const model of this.pending) {
+      this.place(model, point);
+      const piece = this.pieces.get(model.item.id);
+      if (piece) piece.placed = true;
+      if (model.item.id === this.requestedId || !this.editor.active()) this.editor.select(model);
+    }
+    this.pending.clear();
+    this.ground.reset();
   }
 
-  private place(model: Group, point: Vector3): void {
+  private place(model: FurnitureModel, point: Vector3): void {
+    model.groundY = point.y;
     model.rotation.y = Math.atan2(this.camera.position.x - point.x, this.camera.position.z - point.z);
     const halfSize = new Box3().setFromObject(model).getSize(new Vector3()).multiplyScalar(0.5);
     const occupied = this.visible.children.map((object) =>
@@ -138,7 +167,7 @@ export class CameraFurniture {
         if (!edge) break;
         ray.origin.copy(edge).addScaledVector(direction, gapMeters);
       }
-      const screen = ray.origin.clone().setY(midHeight).project(this.camera);
+      const screen = ray.origin.clone().setY(point.y + midHeight).project(this.camera);
       const onScreen = Math.abs(screen.x) < 0.85 && Math.abs(screen.y) < 0.85 && Math.abs(screen.z) <= 1;
       const distance = ray.origin.distanceTo(point);
       const score = onScreen ? distance / (1 + Math.abs(screen.x)) : Infinity;
@@ -153,11 +182,13 @@ export class CameraFurniture {
   dispose(): void {
     this.disposed = true;
     this.gestures.dispose();
+    this.editor.dispose();
     this.scene.remove(this.visible, this.light, this.ambient);
     for (const piece of this.pieces.values()) {
       if (piece.model) disposeModel(piece.model);
     }
     this.pieces.clear();
+    this.pending.clear();
     this.visible.clear();
   }
 }

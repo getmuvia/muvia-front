@@ -1,12 +1,18 @@
 import * as THREE from 'three';
 
+export interface SurfaceHit {
+  type: 'DETECTED_SURFACE' | 'ESTIMATED_SURFACE' | 'FEATURE_POINT' | 'UNSPECIFIED';
+  position: THREE.Vector3Like;
+  rotation: THREE.QuaternionLike;
+}
+
 // The distributed engine exposes its browser API on window without TS declarations.
 interface PipelineModule {
   name: string;
   onStart?(): void;
   onCameraStatusChange?(event: { status: string }): void;
   onException?(): void;
-  onUpdate?(frame: { processCpuResult: { reality?: { trackingStatus: string } } }): void;
+  onUpdate?(frame: { processCpuResult: { reality?: { trackingStatus: string; trackingReason?: string } } }): void;
 }
 
 interface PipelineProvider {
@@ -26,6 +32,7 @@ export interface XrEngine {
   };
   XrController: PipelineProvider & {
     configure(options: { scale: 'absolute' }): void;
+    hitTest(x: number, y: number, types: SurfaceHit['type'][]): SurfaceHit[];
     updateCameraProjectionMatrix(options: { origin: THREE.Vector3; facing: THREE.Quaternion }): void;
   };
 }
