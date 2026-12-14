@@ -1,4 +1,5 @@
 import { CameraFurniture } from './camera-furniture';
+import { GroundTracker } from './ground-tracker';
 import { loadEngine, type XrEngine } from './xr-engine';
 
 interface CameraEvents {
@@ -47,11 +48,12 @@ export class CameraSession {
           engine.XrController.updateCameraProjectionMatrix({
             origin: camera.position.clone(), facing: camera.quaternion.clone(),
           });
-          this.furniture = new CameraFurniture(canvas, scene, camera);
+          this.furniture = new CameraFurniture(canvas, scene, camera, new GroundTracker(engine.XrController));
           this.events.ready(this.furniture);
         },
         onUpdate: ({ processCpuResult }) => {
-          this.furniture?.update(processCpuResult.reality?.trackingStatus === 'NORMAL');
+          const reality = processCpuResult.reality;
+          this.furniture?.update(reality?.trackingStatus === 'NORMAL' && reality.trackingReason !== 'INITIALIZING');
         },
         onCameraStatusChange: ({ status }) => {
           if (!this.stopped && status === 'failed') this.events.failed();

@@ -1,19 +1,26 @@
 import {
-  DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer, type Group,
+  DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three';
 import type { ArItem } from '../ar-item';
-import { disposeModel, loadFurniture } from '../furniture';
+import { disposeModel, loadFurniture, type FurnitureModel } from '../furniture';
+import { FurnitureEditor } from '../furniture-editor';
+import { FurnitureGestures } from '../furniture-gestures';
 
 export class RoomScene {
+  readonly editor = new FurnitureEditor();
   private readonly renderer = new WebGLRenderer({ alpha: true, antialias: true });
   private readonly camera = new PerspectiveCamera();
   private readonly scene = new Scene();
-  private readonly models = new Map<string, Group>();
-  private moving: Group | undefined;
+  private readonly furniture = new Group();
+  private readonly models = new Map<string, FurnitureModel>();
+  private readonly gestures: FurnitureGestures;
+  private moving: FurnitureModel | undefined;
   private hitSource?: XRHitTestSource;
   private disposed = false;
 
-  constructor(private readonly onSurface: (found: boolean) => void) {}
+  constructor(surface: HTMLElement, private readonly onSurface: (found: boolean) => void) {
+    this.gestures = new FurnitureGestures(surface, this.camera, this.furniture, this.editor);
+  }
 
   async start(session: XRSession): Promise<void> {
     const viewer = await session.requestReferenceSpace('viewer');
@@ -26,7 +33,7 @@ export class RoomScene {
     this.hitSource = source;
     const light = new DirectionalLight();
     light.position.set(2, 4, 3);
-    this.scene.add(new HemisphereLight(), light);
+    this.scene.add(this.furniture, new HemisphereLight(), light);
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local');
     await this.renderer.xr.setSession(session);
@@ -34,15 +41,17 @@ export class RoomScene {
     this.renderer.setAnimationLoop((_, frame) => {
       const reference = this.renderer.xr.getReferenceSpace();
       if (this.moving && frame && reference) {
-        const pose = frame.getHitTestResults(source)[0]?.getPose(reference);
         // The local Y axis of the hit points along the surface normal.
-        const horizontal = !!pose && pose.transform.matrix[5] > 0.9;
-        this.moving.visible = horizontal;
-        if (horizontal) {
+        const pose = frame.getHitTestResults(source)
+          .map((hit) => hit.getPose(reference))
+          .find((pose) => pose && pose.transform.matrix[5] > 0.9);
+        this.moving.visible = !!pose;
+        if (pose) {
           const { x, y, z } = pose.transform.position;
-          this.moving.position.set(x, y, z);
+          this.moving.groundY = y;
+          this.moving.position.set(x, y + this.editor.heightCm() / 100, z);
         }
-        this.onSurface(horizontal);
+        this.onSurface(!!pose);
       }
       this.renderer.render(this.scene, this.camera);
     });
@@ -52,6 +61,13 @@ export class RoomScene {
     return this.models.has(id);
   }
 
+  select(id: string): void {
+    const model = this.models.get(id);
+    this.gestures.cancel();
+    this.gestures.setEnabled(!!model);
+    this.editor.select(model ?? null);
+  }
+
   async preview(item: ArItem): Promise<void> {
     const model = await loadFurniture(item);
     if (this.disposed) {
@@ -59,23 +75,26 @@ export class RoomScene {
       return;
     }
     this.models.set(item.id, model);
-    this.scene.add(model);
+    this.furniture.add(model);
     this.move(item.id);
   }
 
   move(id: string): void {
+    this.gestures.setEnabled(false);
     this.moving = this.models.get(id);
+    this.editor.select(this.moving ?? null);
     if (this.moving) this.moving.visible = false;
     this.onSurface(false);
   }
 
   place(): void {
     this.moving = undefined;
+    this.gestures.setEnabled(true);
     this.onSurface(false);
   }
 
-  rotate(id: string): void {
-    this.models.get(id)?.rotateY(Math.PI / 12);
+  rotate(): void {
+    this.editor.active()?.rotateY(Math.PI / 12);
   }
 
   remove(id: string): void {
@@ -83,7 +102,8 @@ export class RoomScene {
     if (!model) return;
     if (model === this.moving) this.place();
     this.models.delete(id);
-    this.scene.remove(model);
+    if (this.editor.active() === model) this.editor.select(null);
+    this.furniture.remove(model);
     disposeModel(model);
   }
 
@@ -91,6 +111,8 @@ export class RoomScene {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.hitSource?.cancel();
+    this.gestures.dispose();
+    this.editor.dispose();
     for (const id of this.models.keys()) this.remove(id);
     this.renderer.dispose();
   }

@@ -82,11 +82,11 @@ export class ArSpace {
     }
   }
 
-  open(overlay: HTMLElement): void {
+  open(overlay: HTMLElement, surface: HTMLElement): void {
     const first = this.items()[0];
     if (!first || this.pendingId()) return;
     this.picking.set(false);
     this.message.set(null);
-    void this.room.start(overlay, first);
+    void this.room.start(overlay, first, surface);
   }
 }

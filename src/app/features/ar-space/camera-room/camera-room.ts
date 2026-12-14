@@ -3,12 +3,13 @@ import {
 } from '@angular/core';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import type { ArItem } from '../ar-item';
+import { FurnitureControls } from '../furniture-controls';
 import type { CameraFurniture } from './camera-furniture';
 import type { CameraSession } from './camera-session';
 
 @Component({
   selector: 'app-camera-room',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, FurnitureControls],
   templateUrl: './camera-room.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:pagehide)': 'close()' },

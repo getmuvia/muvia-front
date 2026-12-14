@@ -29,27 +29,38 @@
   <button type="button" class="absolute top-4 left-4 bg-canvas px-4 py-3 type-control" (click)="close()">
     {{ 'arSpace.exit' | translate }}
   </button>
-  <div class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-4">
+  <div class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-center gap-2 p-3">
     @if (furniture(); as room) {
-      <p role="status" class="bg-canvas px-3 py-2 text-center type-caption">
+      @let active = room.editor.active();
+      <div class="w-full min-w-0 max-w-sm bg-canvas px-3 py-1">
         @if (room.failed()) {
-          {{ 'arSpace.modelError' | translate }}
-        } @else if (room.loading()) {
-          {{ 'catalog.loadingProduct' | translate }}
-        } @else {
-          {{ (room.scanning() ? 'arSpace.scan' : 'arSpace.gestures') | translate }}
+          <p role="alert" class="py-1 text-center type-caption">{{ 'arSpace.modelError' | translate }}</p>
         }
-      </p>
-      <div class="pointer-events-auto flex max-w-full gap-2 overflow-x-auto bg-canvas p-2">
+        @if (room.loading() || room.scanning() || !active) {
+          <p role="status" class="py-1 text-center type-caption">
+            @if (room.loading()) {
+              {{ 'catalog.loadingProduct' | translate }}
+            } @else {
+              {{ (room.included().size ? 'arSpace.scan' : 'arSpace.empty') | translate }}
+            }
+          </p>
+        } @else {
+          <app-furniture-controls class="pointer-events-auto block" [editor]="room.editor" />
+        }
+      </div>
+      <div class="pointer-events-auto flex min-w-0 max-w-sm gap-2 overflow-x-auto bg-canvas p-2">
         @for (item of items(); track item.id) {
-          @let selected = room.selected().has(item.id);
+          @let included = room.included().has(item.id);
+          @let editing = active?.item.id === item.id;
           <button
             type="button"
             class="relative size-16 shrink-0 overflow-hidden border-2 type-caption"
-            [class.border-action]="selected"
-            [class.border-line]="!selected"
-            [attr.aria-pressed]="selected"
+            [class.border-action]="editing"
+            [class.border-line]="!editing"
+            [attr.aria-pressed]="included"
+            [attr.aria-current]="editing"
             [attr.aria-label]="item.title"
+            [attr.aria-description]="(editing ? 'arSpace.remove' : included ? 'common.edit' : 'arSpace.add') | translate"
             (click)="room.toggle(item)"
           >
             @if (item.primaryImage; as image) {
@@ -57,8 +68,10 @@
             } @else {
               {{ item.title }}
             }
-            @if (selected) {
-              <span class="material-symbols-outlined icon-sm absolute right-0 bottom-0 bg-action text-on-action" aria-hidden="true">check</span>
+            @if (editing) {
+              <span class="material-symbols-outlined icon-md absolute right-0 bottom-0 bg-action text-on-action" aria-hidden="true">edit</span>
+            } @else if (included) {
+              <span class="material-symbols-outlined icon-md absolute right-0 bottom-0 bg-graphite text-on-graphite" aria-hidden="true">check</span>
             }
           </button>
         }

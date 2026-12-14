@@ -1,5 +1,6 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { computed, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { ArItem } from '../ar-item';
+import type { FurnitureEditor } from '../furniture-editor';
 import type { RoomScene } from './room-scene';
 
 type RoomState = 'idle' | 'starting' | 'loading' | 'moving' | 'placed' | 'failed';
@@ -12,7 +13,9 @@ export class ArRoom {
 
   readonly state = signal<RoomState>('idle');
   readonly active = signal(false);
-  readonly current = signal<ArItem | null>(null);
+  private readonly requested = signal<ArItem | null>(null);
+  readonly editor = signal<FurnitureEditor | null>(null);
+  readonly current = computed(() => this.editor()?.active()?.item ?? this.requested());
   readonly onSurface = signal(false);
   readonly startFailed = signal(false);
 
@@ -20,7 +23,7 @@ export class ArRoom {
     this.destroyRef.onDestroy(() => this.end());
   }
 
-  async start(overlay: HTMLElement, first: ArItem): Promise<void> {
+  async start(overlay: HTMLElement, first: ArItem, surface: HTMLElement): Promise<void> {
     if (this.state() !== 'idle' || !navigator.xr) return;
     this.startFailed.set(false);
     this.state.set('starting');
@@ -42,7 +45,8 @@ export class ArRoom {
 
       const { RoomScene } = await import('./room-scene');
       if (this.session !== session) return;
-      this.scene = new RoomScene((found) => this.onSurface.set(found));
+      this.scene = new RoomScene(surface, (found) => this.onSurface.set(found));
+      this.editor.set(this.scene.editor);
       await this.scene.start(session);
       if (this.session === session) await this.select(first);
     } catch {
@@ -55,7 +59,8 @@ export class ArRoom {
   async select(item: ArItem): Promise<void> {
     const scene = this.scene;
     if (!scene || this.state() === 'loading' || this.state() === 'moving') return;
-    this.current.set(item);
+    this.requested.set(item);
+    scene.select(item.id);
     if (scene.has(item.id)) {
       this.state.set('placed');
       return;
@@ -86,14 +91,14 @@ export class ArRoom {
   }
 
   rotate(): void {
-    const item = this.current();
-    if (item) this.scene?.rotate(item.id);
+    this.scene?.rotate();
   }
 
   remove(id: string, remaining: readonly ArItem[]): void {
+    const current = this.current();
     this.scene?.remove(id);
-    if (this.current()?.id !== id) return;
-    this.current.set(null);
+    if (current?.id !== id) return;
+    this.requested.set(null);
     this.state.set('placed');
     const next = remaining.find((other) => !this.scene?.has(other.id)) ?? remaining[0];
     if (next) void this.select(next);
@@ -113,7 +118,8 @@ export class ArRoom {
     this.scene = undefined;
     this.active.set(false);
     this.state.set('idle');
-    this.current.set(null);
+    this.editor.set(null);
+    this.requested.set(null);
     this.onSurface.set(false);
   }
 }

@@ -52,6 +52,7 @@ describe('Result', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
     localStorage.removeItem('muvia.language');
@@ -107,9 +108,13 @@ describe('Result', () => {
   ])('downloads $format and releases the object URL after the browser can use it', async ({ signature, contentType, extension }) => {
     vi.useFakeTimers();
     const bytes = Uint8Array.from(signature, character => character.charCodeAt(0));
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(bytes, {
-      headers: { 'Content-Type': contentType },
-    })));
+    const image = new Blob([bytes], { type: contentType });
+    // jsdom's Blob lacks arrayBuffer(). Keep the byte range requested by the download code.
+    vi.spyOn(image, 'slice').mockImplementation((start, end) => {
+      const part = bytes.slice(start, end);
+      return Object.assign(new Blob([part]), { arrayBuffer: async () => part.buffer });
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => image }));
     vi.stubGlobal('URL', class extends URL {
       static override createObjectURL = vi.fn(() => 'blob:staging-download');
       static override revokeObjectURL = vi.fn();
@@ -123,6 +128,7 @@ describe('Result', () => {
 
     expect(filename).toMatch(/^muvia-staging-\d+\./);
     expect(filename.endsWith(extension)).toBe(true);
+    expect(URL.createObjectURL).toHaveBeenCalledExactlyOnceWith(image);
     expect(document.querySelector('a[download]')).toBeNull();
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     vi.advanceTimersByTime(40_000);
