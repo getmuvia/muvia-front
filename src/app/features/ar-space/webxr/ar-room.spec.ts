@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { BoxGeometry, Group, Mesh } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { ArItem } from '../ar-item';
 import { ArRoom } from './ar-room';
 
 const calls = vi.hoisted(() => ({
   dispose: vi.fn(),
-  load: vi.fn(),
   frame: vi.fn(),
 }));
 
@@ -20,12 +20,6 @@ vi.mock('three', async (importOriginal) => ({
     setAnimationLoop = calls.frame;
     render = vi.fn();
     dispose = calls.dispose;
-  },
-}));
-
-vi.mock('three/addons/loaders/GLTFLoader.js', () => ({
-  GLTFLoader: class {
-    loadAsync = calls.load;
   },
 }));
 
@@ -53,7 +47,10 @@ describe('ArRoom', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     models = [];
-    calls.load.mockImplementation(async () => {
+    // Other AR specs can load the furniture module before this suite runs.
+    // Intercept the shared loader itself, including previously imported references.
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync');
+    vi.mocked(GLTFLoader.prototype.loadAsync, { partial: true }).mockImplementation(async () => {
       const scene = new Group().add(new Mesh(new BoxGeometry()));
       models.push(scene);
       return { scene };
@@ -71,6 +68,7 @@ describe('ArRoom', () => {
 
   afterEach(() => {
     room.end();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -101,7 +99,9 @@ describe('ArRoom', () => {
     expect(second.rotation.y).toBe(0);
     room.remove(chair.id, [desk]);
     expect(room.current()).toBe(desk);
-    expect(calls.load).toHaveBeenCalledTimes(2);
+    expect(GLTFLoader.prototype.loadAsync).toHaveBeenCalledTimes(2);
+    expect(GLTFLoader.prototype.loadAsync).toHaveBeenNthCalledWith(1, chair.modelUrl);
+    expect(GLTFLoader.prototype.loadAsync).toHaveBeenNthCalledWith(2, desk.modelUrl);
     expect(requestSession).toHaveBeenCalledOnce();
   });
 
@@ -162,11 +162,12 @@ describe('ArRoom', () => {
   });
 
   it('retries a failed model without starting another session', async () => {
-    calls.load.mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(GLTFLoader.prototype.loadAsync).mockRejectedValueOnce(new Error('offline'));
     await room.start(overlay, desk, surface);
     expect(room.state()).toBe('failed');
     await room.select(desk);
     expect(room.state()).toBe('moving');
+    expect(GLTFLoader.prototype.loadAsync).toHaveBeenCalledTimes(2);
     expect(requestSession).toHaveBeenCalledOnce();
   });
 });
