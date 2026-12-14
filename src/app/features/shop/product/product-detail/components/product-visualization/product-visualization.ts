@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Product } from '@core/models/product/product';
+import { findProductModel } from '@core/models/product/product-model';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { normalizePublishedDimensions } from '@core/models/product/product-dimensions';
 import { ProductModelViewer } from '../product-model-viewer/product-model-viewer';
@@ -31,19 +32,8 @@ export class ProductVisualization {
   readonly dimensions = computed(() =>
     normalizePublishedDimensions(this.product().specifications?.dimensions),
   );
-  readonly modelAsset = computed(() =>
-    this.product().assets?.find(
-      (asset) =>
-        asset.type === 'model_3d' &&
-        (asset.metadata?.['format'] === 'glb' || asset.metadata?.['format'] === 'gltf'),
-    ),
-  );
-  readonly usdzAsset = computed(
-    () =>
-      this.product().assets?.find(
-        (asset) => asset.type === 'model_3d' && asset.metadata?.['format'] === 'usdz',
-      ) ?? null,
-  );
+  readonly modelAsset = computed(() => findProductModel(this.product().assets, 'gltf'));
+  readonly usdzAsset = computed(() => findProductModel(this.product().assets, 'usdz') ?? null);
   readonly canUseRoomPhoto = computed(() =>
     this.product().assets?.some(
       (asset) => asset.type === 'image' && /^https?:\/\//.test(asset.url),

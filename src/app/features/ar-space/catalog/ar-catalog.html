@@ -1,0 +1,59 @@
+<form class="flex gap-3 border-b border-line pb-3" (submit)="$event.preventDefault(); search(term.value)">
+  <label class="flex min-w-0 flex-1 items-center gap-2">
+    <span aria-hidden="true" class="material-symbols-outlined icon-md">search</span>
+    <span class="sr-only">{{ 'catalog.searchProducts2' | translate }}</span>
+    <input #term class="min-w-0 flex-1 type-body" type="search" [placeholder]="'catalog.searchProducts2' | translate" />
+  </label>
+  <button type="submit" class="border border-line px-4 py-2 type-control hover:bg-paper">
+    {{ 'catalog.search' | translate }}
+  </button>
+</form>
+@if (results.isLoading()) {
+  <p role="status" class="py-5">{{ 'catalog.loading' | translate }}</p>
+} @else if (results.error()) {
+  <div class="flex flex-wrap items-center gap-4 py-5" role="alert">
+    {{ 'errors.weCouldNotLoadTheProductsTryAgain' | translate }}
+    <button type="button" class="underline" (click)="results.reload()">{{ 'common.retry' | translate }}</button>
+  </div>
+} @else if (results.value(); as result) {
+  <div class="grid grid-cols-2 gap-4 py-4 sm:grid-cols-3">
+    @for (product of result.data; track product.id) {
+      @let selected = selectedIds().has(product.id);
+      <button
+        type="button"
+        class="group flex min-w-0 flex-col gap-1 text-left"
+        [disabled]="!!pendingId()"
+        [attr.aria-pressed]="selected"
+        [attr.aria-busy]="pendingId() === product.id"
+        (click)="selected ? deselectProduct.emit(product.id) : selectProduct.emit(product)"
+      >
+        <span class="relative mb-1 aspect-square w-full overflow-hidden bg-paper">
+          @if (product.primaryImage; as image) {
+            <img class="size-full object-cover" [src]="image.url" alt="" loading="lazy" />
+          }
+          <span
+            class="absolute top-2 right-2 flex size-9 items-center justify-center text-ink"
+            [class.bg-action]="selected"
+            [class.bg-canvas]="!selected"
+          >
+            <span class="material-symbols-outlined icon-md" aria-hidden="true">
+              {{ selected ? 'check' : 'add' }}
+            </span>
+          </span>
+        </span>
+        <span class="type-control group-hover:text-link">{{ product.title }}</span>
+        <app-product-price class="type-caption" [amount]="product.price" [currencyCode]="product.currencyCode" />
+      </button>
+    } @empty {
+      <p class="col-span-full py-5" role="status">{{ 'catalog.noDirectMatches' | translate }}</p>
+    }
+  </div>
+  @if (result.totalPages > 1) {
+    <app-pagination
+      [compact]="true"
+      [currentPage]="result.page"
+      [totalPages]="result.totalPages"
+      (pageChange)="changePage($event)"
+    />
+  }
+}

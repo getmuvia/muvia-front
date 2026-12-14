@@ -1,0 +1,10 @@
+@if (href(); as link) {
+  <div class="relative flex min-h-(--control-height) items-center justify-center gap-2 bg-action type-control text-on-action">
+    <span class="material-symbols-outlined icon-md" aria-hidden="true">view_in_ar</span>
+    {{ 'arSpace.view' | translate }}
+    <!-- Safari requires an image as the only child of the AR link. -->
+    <a rel="ar" class="absolute inset-0" [href]="link" (message)="handleAction($event)" [attr.aria-label]="'arSpace.view' | translate">
+      <img class="size-full opacity-0" [src]="item().primaryImage?.url" alt="" />
+    </a>
+  </div>
+}

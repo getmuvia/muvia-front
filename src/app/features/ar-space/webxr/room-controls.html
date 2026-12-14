@@ -1,0 +1,51 @@
+<div class="fixed inset-0 flex flex-col justify-between gap-3 overflow-y-auto p-4 type-control text-ink">
+  <div class="flex items-center justify-between gap-2">
+    <button type="button" class="bg-canvas px-4 py-3" (click)="room.end()">{{ 'arSpace.exit' | translate }}</button>
+    @if (room.state() === 'placed') {
+      <button type="button" class="bg-action px-4 py-3" (click)="add.emit()">{{ 'arSpace.add' | translate }}</button>
+    }
+  </div>
+  <div class="flex flex-col gap-2 bg-canvas p-3">
+    @if (room.state() === 'starting' || room.state() === 'loading') {
+      <p role="status">{{ 'catalog.loading' | translate }}</p>
+    } @else if (room.current(); as current) {
+      @if (room.state() === 'placed') {
+        <div class="flex gap-2 overflow-x-auto">
+          @for (item of items(); track item.id) {
+            <button
+              type="button"
+              class="shrink-0 border border-line px-3 py-2 type-caption"
+              [class.bg-paper]="item.id === current.id"
+              [attr.aria-pressed]="item.id === current.id"
+              (click)="room.select(item)"
+            >{{ item.title }}</button>
+          }
+        </div>
+      } @else {
+        <p>{{ current.title }}</p>
+        @if (room.state() === 'failed') {
+          <p class="type-caption" role="alert">{{ 'arSpace.modelError' | translate }}</p>
+        } @else if (!room.onSurface()) {
+          <p class="type-caption" role="status">{{ 'arSpace.scan' | translate }}</p>
+        }
+      }
+      <div class="flex gap-2">
+        @if (room.state() === 'failed') {
+          <button type="button" class="flex-1 bg-action py-3" (click)="room.select(current)">
+            {{ 'common.retry' | translate }}
+          </button>
+        } @else {
+          @if (room.state() === 'moving') {
+            <button type="button" class="flex-1 bg-action py-3 disabled:bg-paper" [disabled]="!room.onSurface()" (click)="room.place(items())">
+              {{ 'arSpace.place' | translate }}
+            </button>
+          } @else {
+            <button type="button" class="flex-1 bg-action py-3" (click)="room.move()">{{ 'arSpace.move' | translate }}</button>
+          }
+          <button type="button" class="flex-1 border border-line py-3" (click)="room.rotate()">{{ 'arSpace.rotate' | translate }}</button>
+        }
+        <button type="button" class="flex-1 border border-line py-3" (click)="remove.emit(current.id)">{{ 'arSpace.remove' | translate }}</button>
+      </div>
+    }
+  </div>
+</div>

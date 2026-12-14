@@ -1,0 +1,70 @@
+@if (secure) {
+  <button
+    type="button"
+    class="flex min-h-(--control-height) w-full items-center justify-center gap-2 bg-action type-control text-on-action disabled:bg-paper"
+    [disabled]="disabled()"
+    (click)="open()"
+  >
+    <span class="material-symbols-outlined icon-md" aria-hidden="true">view_in_ar</span>
+    {{ 'arSpace.view' | translate }}
+  </button>
+  <p class="mt-2 type-caption">
+    8th Wall © 2026 Niantic Spatial, Inc. ·
+    <a class="underline" href="xr/LICENSE" target="_blank" rel="noopener">{{ 'arSpace.license' | translate }}</a>
+  </p>
+  @if (error()) {
+    <p class="mt-2 type-caption" role="alert">{{ 'arSpace.cameraError' | translate }}</p>
+  }
+} @else {
+  <p class="mt-2 type-caption">{{ 'arSpace.secure' | translate }}</p>
+}
+<dialog
+  #viewer
+  class="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden overscroll-none bg-ink p-0 text-ink"
+  [attr.aria-label]="'arSpace.title' | translate"
+  (cancel)="close()"
+>
+  <!-- The engine sets inline dimensions in device pixels. Keep touch coordinates in CSS pixels. -->
+  <canvas #canvas class="absolute inset-0 size-full! touch-none" aria-hidden="true"></canvas>
+  <button type="button" class="absolute top-4 left-4 bg-canvas px-4 py-3 type-control" (click)="close()">
+    {{ 'arSpace.exit' | translate }}
+  </button>
+  <div class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-4">
+    @if (furniture(); as room) {
+      <p role="status" class="bg-canvas px-3 py-2 text-center type-caption">
+        @if (room.failed()) {
+          {{ 'arSpace.modelError' | translate }}
+        } @else if (room.loading()) {
+          {{ 'catalog.loadingProduct' | translate }}
+        } @else {
+          {{ (room.scanning() ? 'arSpace.scan' : 'arSpace.gestures') | translate }}
+        }
+      </p>
+      <div class="pointer-events-auto flex max-w-full gap-2 overflow-x-auto bg-canvas p-2">
+        @for (item of items(); track item.id) {
+          @let selected = room.selected().has(item.id);
+          <button
+            type="button"
+            class="relative size-16 shrink-0 overflow-hidden border-2 type-caption"
+            [class.border-action]="selected"
+            [class.border-line]="!selected"
+            [attr.aria-pressed]="selected"
+            [attr.aria-label]="item.title"
+            (click)="room.toggle(item)"
+          >
+            @if (item.primaryImage; as image) {
+              <img class="size-full object-cover" [src]="image.url" alt="" />
+            } @else {
+              {{ item.title }}
+            }
+            @if (selected) {
+              <span class="material-symbols-outlined icon-sm absolute right-0 bottom-0 bg-action text-on-action" aria-hidden="true">check</span>
+            }
+          </button>
+        }
+      </div>
+    } @else {
+      <p role="status" class="bg-canvas px-3 py-2 type-caption">{{ 'catalog.loading' | translate }}</p>
+    }
+  </div>
+</dialog>

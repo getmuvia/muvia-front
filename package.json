@@ -23,6 +23,7 @@
   "private": true,
   "packageManager": "npm@11.4.1",
   "dependencies": {
+    "@8thwall/engine-binary": "1.0.0",
     "@angular/common": "22.2.5",
     "@angular/compiler": "22.2.5",
     "@angular/core": "22.2.5",
@@ -47,6 +48,7 @@
     "@tailwindcss/postcss": "^4.1.12",
     "@types/express": "^5.0.1",
     "@types/node": "^20.17.19",
+    "@types/three": "0.172.0",
     "jsdom": "^27.1.0",
     "postcss": "^8.5.3",
     "tailwindcss": "^4.1.12",
