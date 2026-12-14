@@ -2,22 +2,26 @@ name: Build and deploy
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
   push:
-    branches: [develop]
+    branches: [develop, main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: firebase-demo-${{ github.ref }}
+  group: firebase-hosting-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build application
     runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.hosting.outputs.target }}
+      project: ${{ steps.hosting.outputs.project }}
+      site: ${{ steps.hosting.outputs.site }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,6 +31,33 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Validate Firebase Hosting targets
+        id: hosting
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const { projects, targets } = JSON.parse(fs.readFileSync('.firebaserc', 'utf8'));
+          const project = projects.default;
+          const sites = targets[project].hosting;
+          const { hosting } = require('./firebase.json');
+          const branches = { 'refs/heads/main': 'production', 'refs/heads/develop': 'staging' };
+
+          assert.deepEqual(hosting.map(config => config.target).sort(), Object.values(branches).sort());
+          for (const { target } of hosting) {
+            assert.ok(Array.isArray(sites[target]) && sites[target].length === 1, `Expected one site for ${target}`);
+            assert.match(sites[target][0], /^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$/);
+          }
+          assert.equal(sites.production[0], project);
+          assert.notEqual(sites.staging[0], project);
+
+          const target = branches[process.env.GITHUB_REF];
+          if (target && ['push', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME)) {
+            const site = sites[target][0];
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `target=${target}\nproject=${project}\nsite=${site}\n`);
+          }
+          NODE
 
       - name: Install dependencies
         run: npm ci
@@ -58,7 +89,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
       - name: Upload Firebase Hosting artifact
-        if: github.event_name != 'pull_request'
+        if: steps.hosting.outputs.target != ''
         uses: actions/upload-artifact@v4
         with:
           name: firebase-hosting
@@ -67,18 +98,33 @@ jobs:
           retention-days: 1
 
   deploy:
-    name: Deploy demo
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    name: Deploy ${{ needs.build.outputs.target }}
+    if: github.event_name != 'pull_request' && needs.build.outputs.target != ''
     needs: build
     runs-on: ubuntu-latest
-    environment: demo
+    environment:
+      name: ${{ needs.build.outputs.target }}
+      url: https://${{ needs.build.outputs.site }}.web.app
     permissions:
       contents: read
       id-token: write
     env:
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      HOSTING_SITE: ${{ vars.FIREBASE_HOSTING_SITE }}
+      HOSTING_TARGET: ${{ needs.build.outputs.target }}
 
     steps:
+      - name: Check GitHub environment against Firebase configuration
+        env:
+          EXPECTED_PROJECT: ${{ needs.build.outputs.project }}
+          EXPECTED_SITE: ${{ needs.build.outputs.site }}
+        run: |
+          if [[ -z "$PROJECT_ID" || "$PROJECT_ID" != "$EXPECTED_PROJECT" ||
+                -z "$HOSTING_SITE" || "$HOSTING_SITE" != "$EXPECTED_SITE" ]]; then
+            echo "::error::Check GCP_PROJECT_ID and FIREBASE_HOSTING_SITE for $HOSTING_TARGET."
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -104,7 +150,7 @@ jobs:
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
 
       - name: Deploy Firebase Hosting release
-        run: firebase deploy --only hosting --project "${PROJECT_ID}" --non-interactive
+        run: firebase deploy --only "hosting:${HOSTING_TARGET}" --project "${PROJECT_ID}" --non-interactive
 
       - name: Verify deployed release
         shell: bash
@@ -113,12 +159,10 @@ jobs:
 
           hosting_dir="dist/itera-front/browser"
           expected_main="$(basename "$(find "${hosting_dir}" -maxdepth 1 -type f -name 'main-*.js' -print -quit)")"
-          hosting_site="$(node --print "require('./firebase.json').hosting.site")"
-          site_url="https://${hosting_site}.web.app"
+          site_url="https://${HOSTING_SITE}.web.app"
           routes=(home products auth/login seller)
 
           test -n "${expected_main}"
-          test -n "${hosting_site}"
 
           echo "Verifying ${expected_main} on ${site_url}."
 
