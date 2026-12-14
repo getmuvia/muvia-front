@@ -126,24 +126,22 @@ Si `storageUrl` no está bien configurado, se puede completar la subida de archi
 
 ## 9) CI/CD y Firebase Hosting
 
-El frontend se publica como sitio estático en Firebase Hosting:
+Los pull requests hacia `develop` y `main` validan los destinos de Firebase,
+compilan la aplicación, ejecutan las pruebas y auditan las dependencias de
+producción. Solo un push o una ejecución manual sobre una de estas ramas
+puede publicar el frontend después de pasar las comprobaciones.
 
-- los pull requests hacia `develop` instalan dependencias, compilan y auditan;
-- los pushes a `develop` publican el bundle de navegador;
-- GitHub se autentica en Google Cloud mediante OIDC, sin claves JSON;
-- el sitio live es `https://getmuvia-app.web.app`.
+| Rama | Entorno de GitHub y destino de Hosting | Sitio | Variables de Terraform en `muvia-infra` |
+| --- | --- | --- | --- |
+| `develop` | `staging` | https://getmuvia-dev.web.app | `terraform output -json staging_frontend_github_actions_variables` |
+| `main` | `production` | https://getmuvia-app.web.app | `terraform output -json frontend_github_actions_variables` |
 
-La infraestructura de Firebase, CORS, IAM y Workload Identity vive en
-`muvia-infra`. Después de aplicar Terraform, copia este output al GitHub
-Environment `demo` de `getmuvia/muvia-front`:
+En **Settings → Environments**, limita cada entorno a su rama y copia las
+cuatro variables del comando correspondiente a **Environment variables**.
+GitHub usa `GCP_WORKLOAD_IDENTITY_PROVIDER` y `GCP_DEPLOY_SERVICE_ACCOUNT`
+para autenticarse mediante OIDC. El despliegue se detiene si `GCP_PROJECT_ID`
+o `FIREBASE_HOSTING_SITE` no coinciden con el destino de `.firebaserc`.
 
-```bash
-terraform output -json frontend_github_actions_variables
-```
-
-El output contiene las variables:
-
-- `GCP_PROJECT_ID`
-- `FIREBASE_HOSTING_SITE`
-- `GCP_WORKLOAD_IDENTITY_PROVIDER`
-- `GCP_DEPLOY_SERVICE_ACCOUNT`
+El workflow publica solo el destino seleccionado y comprueba allí el
+bundle y las cabeceras de caché. Ambos sitios comparten API y datos.
+Los cambios realizados desde staging también afectan a producción.

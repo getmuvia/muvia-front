@@ -1,0 +1,13 @@
+{
+  "projects": {
+    "default": "getmuvia-app"
+  },
+  "targets": {
+    "getmuvia-app": {
+      "hosting": {
+        "production": ["getmuvia-app"],
+        "staging": ["getmuvia-dev"]
+      }
+    }
+  }
+}
