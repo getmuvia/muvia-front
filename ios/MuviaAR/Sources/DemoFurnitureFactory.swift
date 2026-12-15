@@ -3,16 +3,14 @@ import UIKit
 
 @MainActor
 enum DemoFurnitureFactory {
-    static func makeDemoSet(count: Int) -> [ModelEntity] {
-        var pieces: [ModelEntity] = []
+    static func makeDemoSet(count: Int) -> [Entity] {
+        var pieces: [Entity] = []
         for index in 0..<max(count, 2) {
             switch index % 3 {
             case 0:
                 pieces.append(makeTable())
             case 1:
-                pieces.append(
-                    makeChair(color: UIColor(red: 0.09, green: 0.76, blue: 0.46, alpha: 1.0))
-                )
+                pieces.append(makeReferenceChair())
             default:
                 pieces.append(
                     makeChair(color: UIColor(red: 0.13, green: 0.17, blue: 0.16, alpha: 1.0))
@@ -22,31 +20,11 @@ enum DemoFurnitureFactory {
         return pieces
     }
 
-    private static func wrapInteractivePiece(_ content: Entity) -> ModelEntity {
-        let rawBounds = content.visualBounds(relativeTo: nil)
-        content.position = SIMD3<Float>(
-            -rawBounds.center.x,
-            -rawBounds.min.y,
-            -rawBounds.center.z
-        )
-
-        let container = ModelEntity()
-        container.addChild(content)
-
-        let alignedBounds = container.visualBounds(relativeTo: container)
-        let extents = SIMD3<Float>(
-            max(alignedBounds.extents.x, 0.16),
-            max(alignedBounds.extents.y, 0.16),
-            max(alignedBounds.extents.z, 0.16)
-        )
-        let boxShape = ShapeResource
-            .generateBox(size: extents)
-            .offsetBy(translation: alignedBounds.center)
-        container.collision = CollisionComponent(shapes: [boxShape])
-        return container
+    static func makeReferenceChair() -> Entity {
+        makeChair(color: UIColor(red: 0.09, green: 0.76, blue: 0.46, alpha: 1.0))
     }
 
-    private static func makeTable() -> ModelEntity {
+    private static func makeTable() -> Entity {
         let root = Entity()
         let material = SimpleMaterial(
             color: UIColor(red: 0.69, green: 0.73, blue: 0.70, alpha: 1.0),
@@ -69,10 +47,10 @@ enum DemoFurnitureFactory {
                 root.addChild(leg)
             }
         }
-        return wrapInteractivePiece(root)
+        return root
     }
 
-    private static func makeChair(color: UIColor) -> ModelEntity {
+    private static func makeChair(color: UIColor) -> Entity {
         let root = Entity()
         let material = SimpleMaterial(color: color, roughness: 0.5, isMetallic: false)
 
@@ -98,6 +76,6 @@ enum DemoFurnitureFactory {
                 root.addChild(leg)
             }
         }
-        return wrapInteractivePiece(root)
+        return root
     }
 }

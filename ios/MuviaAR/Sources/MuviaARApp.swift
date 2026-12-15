@@ -6,6 +6,8 @@ struct MuviaARApp: App {
     @StateObject private var controller = RoomSessionController()
     @State private var request: RoomRequest = .defaultDemo
 
+    private var spanish: Bool { Locale.preferredLanguages.first?.hasPrefix("es") == true }
+
     var body: some Scene {
         WindowGroup {
             ZStack(alignment: .top) {
@@ -44,10 +46,15 @@ struct MuviaARApp: App {
 
             Spacer()
 
+            if controller.pieceCount > 0 {
+                testMenu
+            }
+
             Button {
                 controller.reloadScene()
             } label: {
-                Label("Reset", systemImage: "arrow.counterclockwise")
+                Label(spanish ? "Reiniciar" : "Reset", systemImage: "arrow.counterclockwise")
+                    .labelStyle(.iconOnly)
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
@@ -59,12 +66,46 @@ struct MuviaARApp: App {
         .padding(.top, 12)
     }
 
+    private var testMenu: some View {
+        Menu {
+            Button {
+                controller.toggleTouchAreas()
+            } label: {
+                if controller.showsTouchAreas {
+                    Label(spanish ? "Ocultar áreas táctiles" : "Hide touch areas", systemImage: "eye.slash")
+                } else {
+                    Label(spanish ? "Ver áreas táctiles" : "Show touch areas", systemImage: "eye")
+                }
+            }
+            if !request.items.isEmpty {
+                if controller.comparisonIndex != nil {
+                    Button(spanish ? "Volver al catálogo" : "Show all products") {
+                        controller.showPieces(comparing: nil)
+                    }
+                }
+                Section(spanish ? "Comparar con silla de demo" : "Compare with demo chair") {
+                    ForEach(request.items.indices, id: \.self) { index in
+                        Button("\(index + 1). \(request.items[index].title)") {
+                            controller.showPieces(comparing: index)
+                        }
+                    }
+                }
+            }
+        } label: {
+            Label(spanish ? "Pruebas" : "Tests", systemImage: "slider.horizontal.3")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.ultraThinMaterial, in: Capsule())
+        }
+    }
+
     @ViewBuilder
     private var bottomStatus: some View {
         if controller.isLoading {
             HStack(spacing: 10) {
                 ProgressView()
-                Text("Loading AR models…")
+                Text(spanish ? "Cargando muebles…" : "Loading AR models…")
                     .font(.footnote.weight(.medium))
             }
             .padding(.horizontal, 16)
@@ -75,7 +116,7 @@ struct MuviaARApp: App {
             VStack(spacing: 8) {
                 Text(error)
                     .font(.footnote.weight(.medium))
-                Button("Retry") {
+                Button(spanish ? "Reintentar" : "Retry") {
                     controller.reloadScene()
                 }
                 .font(.footnote.weight(.bold))
@@ -83,15 +124,26 @@ struct MuviaARApp: App {
             .padding(14)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
             .padding(.bottom, 24)
-        } else if let catalog = controller.catalog {
-            CatalogControls(room: catalog)
-        } else if controller.demoCount > 0 {
-            Text("\(controller.demoCount) pieces · Drag with 1 finger, rotate/pinch with 2")
-                .font(.footnote.weight(.medium))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.bottom, 24)
+        } else if controller.pieceCount > 0 {
+            VStack(spacing: 6) {
+                if let index = controller.comparisonIndex, request.items.indices.contains(index) {
+                    let chair = spanish ? "Silla de demo" : "Demo chair"
+                    Text("\(chair) + \(request.items[index].title)")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                } else if let title = controller.selectedTitle {
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
+                Text(spanish ? "Arrastra con un dedo. Gira o pellizca con dos."
+                    : "Drag with one finger. Rotate or pinch with two.")
+                    .font(.footnote.weight(.medium))
+            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
     }
 
@@ -99,59 +151,5 @@ struct MuviaARApp: App {
         let parsed = RoomRequest.parse(from: url)
         request = parsed
         controller.apply(request: parsed)
-    }
-}
-
-private struct CatalogControls: View {
-    @ObservedObject var room: CatalogInteraction
-    private var spanish: Bool { Locale.preferredLanguages.first?.hasPrefix("es") == true }
-
-    var body: some View {
-        VStack(spacing: 8) {
-            if room.placed {
-                Menu {
-                    Button(spanish ? "Selección táctil" : "Select by touch") { room.lock(nil) }
-                    ForEach(room.titles.indices, id: \.self) { index in
-                        Button("\(index + 1). \(room.titles[index])") { room.lock(index) }
-                    }
-                } label: {
-                    Label(title, systemImage: room.locked ? "lock.fill" : "chevron.up.chevron.down")
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .padding(.horizontal)
-                        .padding(.vertical, 10)
-                }
-            }
-            Text(hint)
-                .font(.footnote.weight(.medium))
-                .multilineTextAlignment(.center)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 24)
-    }
-
-    private var title: String {
-        if let index = room.selected { return room.titles[index] }
-        return spanish ? "Elegir mueble" : "Choose furniture"
-    }
-
-    private var hint: String {
-        if !room.placed {
-            if room.missedFloor {
-                return spanish ? "Mueve el iPhone despacio y vuelve a tocar el suelo."
-                    : "Move the device slowly and tap the floor again."
-            }
-            return spanish ? "Toca el suelo para colocar los muebles."
-                : "Tap the floor to place your furniture."
-        }
-        if room.locked {
-            return spanish ? "Toca el suelo para traer este mueble o arrastra para moverlo."
-                : "Tap the floor to bring this piece here or drag to move it."
-        }
-        return spanish ? "Arrastra un mueble. Gira o pellizca con dos dedos."
-            : "Drag a piece. Rotate or pinch with two fingers."
     }
 }

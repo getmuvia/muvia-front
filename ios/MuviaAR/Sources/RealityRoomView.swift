@@ -5,15 +5,19 @@ import SwiftUI
 import UIKit
 
 @MainActor
-final class RoomSessionController: ObservableObject {
-    @Published var isLoading = false
-    @Published var errorMessage: String?
-    @Published private(set) var catalog: CatalogInteraction?
-    @Published private(set) var demoCount = 0
+final class RoomSessionController: NSObject, ObservableObject {
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var pieceCount = 0
+    @Published private(set) var comparisonIndex: Int?
+    @Published private(set) var selectedTitle: String?
+    @Published private(set) var showsTouchAreas = false
 
     fileprivate weak var arView: ARView?
-    private var demoAnchor: AnchorEntity?
-    private var demoGestures: [UIGestureRecognizer] = []
+    private var anchor: AnchorEntity?
+    private var gestures: [UIGestureRecognizer] = []
+    private var available: [RoomPiece] = []
+    private var displayed: [RoomPiece] = []
     private var loadTask: Task<Void, Never>?
     private var currentRequest: RoomRequest = .defaultDemo
 
@@ -25,37 +29,32 @@ final class RoomSessionController: ObservableObject {
     func clearScene() {
         loadTask?.cancel()
         loadTask = nil
-        catalog?.detach()
-        catalog = nil
-        for gesture in demoGestures {
-            gesture.view?.removeGestureRecognizer(gesture)
-        }
-        demoGestures.removeAll()
-        if let demoAnchor { arView?.scene.removeAnchor(demoAnchor) }
-        demoAnchor = nil
-        demoCount = 0
+        removePieces()
+        if let anchor { arView?.scene.removeAnchor(anchor) }
+        anchor = nil
+        available.removeAll()
+        comparisonIndex = nil
         errorMessage = nil
         isLoading = false
     }
 
     func reloadScene() {
         clearScene()
-        guard let arView else { return }
+        guard arView != nil else { return }
         let request = currentRequest
-        if request.items.isEmpty {
-            placeDemo(count: request.demoCount, in: arView)
-            return
-        }
-
         isLoading = true
-        loadTask = Task { [weak self, weak arView] in
+        loadTask = Task { [weak self] in
             guard let self else { return }
             do {
                 let pieces = try await self.buildPieces(for: request)
-                guard !Task.isCancelled, let arView else { return }
-                self.catalog = CatalogInteraction(
-                    view: arView, pieces: pieces, titles: request.items.map(\.title)
+                guard !Task.isCancelled, let view = self.arView else { return }
+                self.available = pieces
+                let anchor = AnchorEntity(
+                    .plane(.horizontal, classification: .any, minimumBounds: SIMD2<Float>(0.25, 0.25))
                 )
+                view.scene.addAnchor(anchor)
+                self.anchor = anchor
+                self.showPieces(comparing: nil)
                 self.isLoading = false
             } catch {
                 guard !Task.isCancelled else { return }
@@ -65,26 +64,98 @@ final class RoomSessionController: ObservableObject {
         }
     }
 
-    private func buildPieces(for request: RoomRequest) async throws -> [CatalogPiece] {
-        var downloadedFiles: [URL] = []
-        defer {
-            for file in downloadedFiles {
-                try? FileManager.default.removeItem(at: file)
+    func toggleTouchAreas() {
+        showsTouchAreas.toggle()
+        if showsTouchAreas {
+            arView?.debugOptions.insert(.showPhysics)
+        } else {
+            arView?.debugOptions.remove(.showPhysics)
+        }
+    }
+
+    func showPieces(comparing index: Int?) {
+        guard let anchor, let arView else { return }
+        let pieces: [RoomPiece]
+        if let index {
+            guard currentRequest.items.indices.contains(index), available.indices.contains(index) else { return }
+            do {
+                let chair = try RoomPiece(content: DemoFurnitureFactory.makeReferenceChair())
+                pieces = [chair, available[index]]
+            } catch {
+                errorMessage = "Could not create the reference chair."
+                return
+            }
+        } else {
+            pieces = available
+        }
+
+        removePieces()
+        comparisonIndex = index
+        displayed = pieces
+        pieceCount = pieces.count
+        RoomPiece.arrange(pieces, on: anchor)
+        for piece in pieces {
+            for gesture in arView.installGestures([.translation, .rotation, .scale], for: piece.root) {
+                gesture.addTarget(self, action: #selector(gestureBegan(_:)))
+                gestures.append(gesture)
+            }
+        }
+        // Selection only drives feedback. RealityKit owns hit testing for all transforms.
+        let tap = UITapGestureRecognizer(target: self, action: #selector(highlightTap(_:)))
+        tap.cancelsTouchesInView = false
+        arView.addGestureRecognizer(tap)
+        gestures.append(tap)
+    }
+
+    private func removePieces() {
+        for gesture in gestures {
+            gesture.view?.removeGestureRecognizer(gesture)
+        }
+        gestures.removeAll()
+        for piece in displayed {
+            piece.marker.isEnabled = false
+            piece.root.removeFromParent()
+        }
+        displayed.removeAll()
+        selectedTitle = nil
+        pieceCount = 0
+    }
+
+    @objc private func gestureBegan(_ sender: UIGestureRecognizer) {
+        guard sender.state == .began, let gesture = sender as? any EntityGestureRecognizer else { return }
+        highlight(gesture.entity)
+    }
+
+    @objc private func highlightTap(_ tap: UITapGestureRecognizer) {
+        guard let arView else { return }
+        highlight(arView.entity(at: tap.location(in: arView)))
+    }
+
+    private func highlight(_ entity: Entity?) {
+        selectedTitle = nil
+        for piece in displayed {
+            let selected = piece.root === entity
+            piece.marker.isEnabled = selected
+            if selected { selectedTitle = piece.title }
+        }
+    }
+
+    private func buildPieces(for request: RoomRequest) async throws -> [RoomPiece] {
+        if request.items.isEmpty {
+            return try DemoFurnitureFactory.makeDemoSet(count: request.demoCount).map {
+                try RoomPiece(content: $0)
             }
         }
 
+        var pieces: [RoomPiece] = []
         for item in request.items {
             try Task.checkCancellation()
             let localURL = try await downloadUsdz(from: item.modelURL)
-            downloadedFiles.append(localURL)
-        }
-
-        var pieces: [CatalogPiece] = []
-        for localURL in downloadedFiles {
+            defer { try? FileManager.default.removeItem(at: localURL) }
             try Task.checkCancellation()
             let entity = try await loadEntity(from: localURL)
             try Task.checkCancellation()
-            pieces.append(try CatalogPiece(content: entity))
+            pieces.append(try RoomPiece(content: entity, title: item.title))
         }
         return pieces
     }
@@ -113,30 +184,6 @@ final class RoomSessionController: ObservableObject {
         }
         try FileManager.default.moveItem(at: temporaryURL, to: destination)
         return destination
-    }
-
-    private func placeDemo(count: Int, in arView: ARView) {
-        let pieces = DemoFurnitureFactory.makeDemoSet(count: count)
-        let anchor = AnchorEntity(
-            .plane(.horizontal, classification: .any, minimumBounds: SIMD2<Float>(0.25, 0.25))
-        )
-        arView.scene.addAnchor(anchor)
-        demoAnchor = anchor
-        demoCount = pieces.count
-        let gap: Float = 0.22
-        let widths = pieces.map { max($0.visualBounds(relativeTo: $0).extents.x, 0.35) }
-        let totalWidth = widths.reduce(0, +) + Float(max(pieces.count - 1, 0)) * gap
-        var cursor = -totalWidth / 2
-
-        for (index, piece) in pieces.enumerated() {
-            let width = widths[index]
-            piece.position = SIMD3<Float>(cursor + width / 2, 0, 0)
-            cursor += width + gap
-            anchor.addChild(piece)
-            for gesture in arView.installGestures([.translation, .rotation, .scale], for: piece) {
-                demoGestures.append(gesture)
-            }
-        }
     }
 }
 
@@ -180,6 +227,7 @@ struct RealityRoomContainer: UIViewRepresentable {
         coaching.goal = .horizontalPlane
         arView.addSubview(coaching)
 
+        if controller.showsTouchAreas { arView.debugOptions.insert(.showPhysics) }
         controller.arView = arView
         Task { @MainActor [weak arView] in
             guard let arView, controller.arView === arView else { return }
