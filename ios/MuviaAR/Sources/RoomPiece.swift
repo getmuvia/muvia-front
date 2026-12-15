@@ -8,6 +8,7 @@ import simd
 @MainActor
 struct RoomPiece {
     let root: ModelEntity
+    private let touchArea: CollisionComponent
     let marker = Entity()
     let size: SIMD3<Float>
     let title: String?
@@ -33,8 +34,15 @@ struct RoomPiece {
         // Keep the demo's minimum grab area without scaling the visible model.
         let box = ShapeResource.generateBox(size: simd_max(extent, SIMD3<Float>(repeating: 0.16)))
             .offsetBy(translation: SIMD3<Float>(0, extent.y / 2, 0))
-        root.collision = CollisionComponent(shapes: [box])
+        touchArea = CollisionComponent(shapes: [box])
+        root.collision = touchArea
         addSelectionMarker()
+    }
+
+    var isLocked: Bool { root.collision == nil }
+
+    func setLocked(_ locked: Bool) {
+        root.collision = locked ? nil : touchArea
     }
 
     // Keep local transforms and shared mesh/material resources. Do not import anchors,

@@ -112,28 +112,9 @@ struct MuviaARApp: App {
             }
             .padding()
             .background(.ultraThinMaterial, in: Capsule())
-        } else if let index = controller.comparisonIndex, request.items.indices.contains(index) {
-            let chair = spanish ? "Silla de demo" : "Demo chair"
-            Button {
-                controller.showPieces(comparing: nil)
-            } label: {
-                Label("\(chair) + \(request.items[index].title)", systemImage: "xmark.circle")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
-                    .padding()
-                    .background(.ultraThinMaterial, in: Capsule())
-            }
-            .accessibilityHint(spanish ? "Volver a tus muebles" : "Return to your furniture")
-        } else if !request.items.isEmpty {
+        } else if !request.items.isEmpty || !controller.pieces.isEmpty {
             FurnitureTray(controller: controller, gestures: controller.gestures, spanish: spanish)
                 .id(request.items.map(\.id))
-        } else if !controller.pieces.isEmpty {
-            Text(spanish ? "Arrastra, gira o pellizca. Doble toque para volver al 100 %."
-                : "Drag, rotate or pinch. Double-tap to restore 100%.")
-                .font(.footnote.weight(.medium))
-                .multilineTextAlignment(.center)
-                .padding()
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
         }
     }
 }
@@ -159,37 +140,84 @@ private struct FurnitureTray: View {
     let spanish: Bool
     @State private var expanded = true
 
+    private var isCatalog: Bool {
+        !controller.request.items.isEmpty && controller.comparisonIndex == nil
+    }
+
+    private var header: String {
+        if !gestures.visiblePieces.isEmpty, gestures.editableCount == 0 {
+            return spanish ? "Todo bloqueado" : "All locked"
+        }
+        return gestures.selectedTitle ?? (spanish ? "Muebles" : "Furniture")
+    }
+
     var body: some View {
         VStack(spacing: 6) {
-            Button {
-                expanded.toggle()
-            } label: {
-                HStack {
-                    Label(gestures.selectedTitle ?? (spanish ? "Muebles" : "Furniture"), systemImage: "sofa")
-                        .lineLimit(1)
-                    Spacer()
-                    Text("\(controller.pieces.count)/\(controller.request.items.count)")
-                        .monospacedDigit()
-                    Image(systemName: expanded ? "chevron.down" : "chevron.up")
+            HStack(spacing: 8) {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    HStack {
+                        Label(header, systemImage: "sofa").lineLimit(1)
+                        Spacer()
+                        if isCatalog {
+                            Text("\(controller.pieces.count)/\(controller.request.items.count)")
+                                .monospacedDigit()
+                        }
+                        Image(systemName: expanded ? "chevron.down" : "chevron.up")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
+                .accessibilityHint(expanded
+                    ? (spanish ? "Ocultar muebles" : "Collapse furniture list")
+                    : (spanish ? "Mostrar muebles" : "Expand furniture list"))
+
+                if controller.comparisonIndex != nil {
+                    Button {
+                        controller.showPieces(comparing: nil)
+                    } label: {
+                        Image(systemName: "xmark.circle")
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 12)
+                    }
+                    .accessibilityLabel(spanish ? "Volver a tus muebles" : "Return to your furniture")
+                }
             }
-            .accessibilityLabel(expanded
-                ? (spanish ? "Ocultar muebles" : "Collapse furniture list")
-                : (spanish ? "Mostrar muebles" : "Expand furniture list"))
+            .padding(.horizontal, 16)
 
             if expanded {
                 ScrollView(.horizontal, showsIndicators: true) {
                     HStack(spacing: 8) {
-                        ForEach(controller.request.items.indices, id: \.self) { index in
-                            toggle(at: index)
+                        if isCatalog {
+                            ForEach(controller.request.items.indices, id: \.self) { index in
+                                catalogItem(at: index)
+                            }
+                        } else {
+                            let visible = gestures.visiblePieces
+                            ForEach(visible.indices, id: \.self) { index in
+                                let piece = visible[index]
+                                lockButton(piece, title: referenceTitle(piece, index: index), showTitle: true)
+                                    .background(.regularMaterial, in: Capsule())
+                            }
                         }
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 10)
+                }
+                if gestures.visiblePieces.count > 1 {
+                    let allLocked = gestures.editableCount == 0
+                    Button {
+                        gestures.toggleAllLocks()
+                    } label: {
+                        Label(allLocked
+                            ? (spanish ? "Desbloquear todos" : "Unlock all")
+                            : (spanish ? "Bloquear todos" : "Lock all"),
+                              systemImage: allLocked ? "lock.open" : "lock")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.vertical, 10)
+                    }
                 }
                 Text(hint)
                     .font(.footnote)
@@ -202,33 +230,66 @@ private struct FurnitureTray: View {
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private func toggle(at index: Int) -> some View {
-        let active = controller.pieces[index] != nil
+    private func referenceTitle(_ piece: RoomPiece, index: Int) -> String {
+        if let title = piece.title { return title }
+        if controller.comparisonIndex != nil { return spanish ? "Silla de demo" : "Demo chair" }
+        let name = index % 3 == 0 ? (spanish ? "Mesa" : "Table") : (spanish ? "Silla" : "Chair")
+        return "\(index + 1). \(name)"
+    }
+
+    private func lockButton(_ piece: RoomPiece, title: String, showTitle: Bool) -> some View {
+        let action = piece.isLocked ? (spanish ? "Desbloquear" : "Unlock") : (spanish ? "Bloquear" : "Lock")
+        return Button {
+            gestures.toggleLock(piece)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: piece.isLocked ? "lock.fill" : "lock.open")
+                if showTitle { Text(title).lineLimit(1) }
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("\(action) \(title)")
+    }
+
+    private func catalogItem(at index: Int) -> some View {
+        let piece = controller.pieces[index]
         let loading = controller.pending[index] != nil
         let failed = controller.failed.contains(index)
         let title = controller.request.items[index].title
-        return Button {
-            controller.togglePiece(at: index)
-        } label: {
-            HStack(spacing: 6) {
-                if loading {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: active ? "checkmark.circle.fill" : failed ? "arrow.clockwise" : "plus.circle")
+        return HStack(spacing: 0) {
+            Button {
+                controller.togglePiece(at: index)
+            } label: {
+                HStack(spacing: 6) {
+                    if loading {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: piece != nil ? "checkmark.circle.fill" : failed ? "arrow.clockwise" : "plus.circle")
+                    }
+                    Text(title).lineLimit(1)
                 }
-                Text(title).lineLimit(1)
+                .font(.subheadline.weight(piece != nil ? .semibold : .regular))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
             }
-            .font(.subheadline.weight(active ? .semibold : .regular))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(.regularMaterial, in: Capsule())
-            .overlay {
-                if active { Capsule().strokeBorder(.tint) }
+            .accessibilityLabel(title)
+            .accessibilityValue(actionLabel(at: index))
+            .accessibilityAddTraits(piece != nil ? .isSelected : [])
+
+            if let piece {
+                Divider().padding(.vertical, 10)
+                lockButton(piece, title: title, showTitle: false)
             }
         }
-        .accessibilityLabel(title)
-        .accessibilityValue(actionLabel(at: index))
-        .accessibilityAddTraits(active ? .isSelected : [])
+        .fixedSize(horizontal: false, vertical: true)
+        .background(.regularMaterial, in: Capsule())
+        .overlay {
+            if piece != nil { Capsule().strokeBorder(.tint).allowsHitTesting(false) }
+        }
     }
 
     private func actionLabel(at index: Int) -> String {
@@ -247,11 +308,19 @@ private struct FurnitureTray: View {
             return spanish ? "Toca el mueble que se está cargando para cancelar."
                 : "Tap a loading piece to cancel."
         }
-        if controller.pieces.isEmpty {
+        if gestures.visiblePieces.isEmpty {
             return spanish ? "Toca un mueble para añadirlo a tu espacio."
                 : "Tap a piece to add it to your room."
         }
-        return spanish ? "Desmarca para quitar. Doble toque en el mueble para volver al 100 %."
-            : "Uncheck to remove. Double-tap the piece to restore 100%."
+        if gestures.editableCount == 0 {
+            return spanish ? "Toca un candado para volver a mover el mueble."
+                : "Tap a lock to move that piece again."
+        }
+        if gestures.editableCount == 1 {
+            return spanish ? "Usa toda la vista para mover, girar o escalar el mueble libre."
+                : "Drag, rotate or pinch anywhere in the view to edit the unlocked piece."
+        }
+        return spanish ? "Mantén pulsado un mueble un segundo para bloquearlo."
+            : "Hold a piece for one second to lock it."
     }
 }

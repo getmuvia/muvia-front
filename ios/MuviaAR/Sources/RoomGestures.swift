@@ -2,15 +2,24 @@ import Combine
 import RealityKit
 import UIKit
 
-/// Observe native gestures for feedback without taking over RealityKit's transforms.
+/// Native transforms stay attached only to editable furniture.
 @MainActor
 final class RoomGestures: NSObject, ObservableObject {
     @Published private(set) var selectedTitle: String?
     @Published private(set) var scalePercent: Int?
 
     private weak var view: ARView?
-    private var taps: [UITapGestureRecognizer] = []
-    private var targets: [ObjectIdentifier: (piece: RoomPiece, gestures: [UIGestureRecognizer])] = [:]
+    private struct Target {
+        let piece: RoomPiece
+        var gestures: [UIGestureRecognizer]
+    }
+
+    @Published private var targets: [Target] = []
+    var visiblePieces: [RoomPiece] { targets.map(\.piece) }
+    var editableCount: Int { targets.filter { !$0.piece.isLocked }.count }
+
+    private var background: RoomBackgroundGestures?
+    private var taps: [UIGestureRecognizer] = []
     private var selected: RoomPiece?
     private var hideScale: Task<Void, Never>?
 
@@ -20,7 +29,9 @@ final class RoomGestures: NSObject, ObservableObject {
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(resetScale(_:)))
         doubleTap.numberOfTapsRequired = 2
         tap.require(toFail: doubleTap)
-        taps = [tap, doubleTap]
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(lockOnHold(_:)))
+        hold.minimumPressDuration = 1
+        taps = [tap, doubleTap, hold]
         for recognizer in taps {
             recognizer.cancelsTouchesInView = false
             view.addGestureRecognizer(recognizer)
@@ -35,31 +46,77 @@ final class RoomGestures: NSObject, ObservableObject {
     }
 
     func install(for piece: RoomPiece) {
-        let id = ObjectIdentifier(piece.root)
-        guard let view, targets[id] == nil else { return }
+        guard view != nil, !targets.contains(where: { $0.piece.root === piece.root }) else { return }
+        let gestures = piece.isLocked ? [] : nativeGestures(for: piece)
+        targets.append(Target(piece: piece, gestures: gestures))
+        updateBackgroundGestures()
+    }
+
+    private func nativeGestures(for piece: RoomPiece) -> [UIGestureRecognizer] {
+        guard let view else { return [] }
         let gestures = view.installGestures([.translation, .rotation, .scale], for: piece.root)
         for gesture in gestures {
             gesture.addTarget(self, action: #selector(gestureChanged(_:)))
         }
-        targets[id] = (piece, gestures.map { $0 as UIGestureRecognizer })
+        return gestures.map { $0 as UIGestureRecognizer }
     }
 
     func remove(_ piece: RoomPiece) {
+        guard let index = targets.firstIndex(where: { $0.piece.root === piece.root }) else { return }
         if selected?.root === piece.root { highlight(nil) }
-        let target = targets.removeValue(forKey: ObjectIdentifier(piece.root))
-        for gesture in target?.gestures ?? [] {
+        let target = targets.remove(at: index)
+        for gesture in target.gestures {
             gesture.view?.removeGestureRecognizer(gesture)
         }
         piece.root.removeFromParent()
+        updateBackgroundGestures()
     }
 
     func removeAll() {
-        let pieces = targets.values.map { $0.piece }
-        for piece in pieces { remove(piece) }
+        for piece in visiblePieces { remove(piece) }
+    }
+
+    func toggleLock(_ piece: RoomPiece) {
+        setLocked(!piece.isLocked, on: [piece])
+    }
+
+    func toggleAllLocks() {
+        setLocked(editableCount > 0, on: visiblePieces)
+    }
+
+    private func setLocked(_ locked: Bool, on pieces: [RoomPiece]) {
+        for piece in pieces where piece.isLocked != locked {
+            guard let index = targets.firstIndex(where: { $0.piece.root === piece.root }) else { continue }
+            if locked {
+                if selected?.root === piece.root { highlight(nil) }
+                let transform = piece.root.transform
+                for gesture in targets[index].gestures {
+                    gesture.view?.removeGestureRecognizer(gesture)
+                }
+                piece.root.transform = transform
+            }
+            piece.setLocked(locked)
+            targets[index].gestures = locked ? [] : nativeGestures(for: piece)
+        }
+        updateBackgroundGestures()
+        if !locked, pieces.count == 1 { highlight(pieces.first) }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    private func updateBackgroundGestures() {
+        let editable = visiblePieces.filter { !$0.isLocked }
+        let sole = editable.count == 1 ? editable.first : nil
+        guard background?.piece.root !== sole?.root else { return }
+        background?.detach()
+        background = nil
+        if let sole, let view {
+            background = RoomBackgroundGestures(view: view, piece: sole, owner: self)
+            highlight(sole)
+        }
     }
 
     func highlight(_ piece: RoomPiece?) {
-        guard selected?.root !== piece?.root else { return }
+        guard piece?.isLocked != true, selected?.root !== piece?.root else { return }
         hideScale?.cancel()
         scalePercent = nil
         selected?.marker.isEnabled = false
@@ -68,17 +125,22 @@ final class RoomGestures: NSObject, ObservableObject {
         piece?.marker.isEnabled = true
     }
 
-    private func piece(at tap: UITapGestureRecognizer) -> RoomPiece? {
-        guard let view, let entity = view.entity(at: tap.location(in: view)) else { return nil }
-        return targets[ObjectIdentifier(entity)]?.piece
+    private func hitPiece(_ recognizer: UIGestureRecognizer) -> RoomPiece? {
+        guard let view, let entity = view.entity(at: recognizer.location(in: view)) else { return nil }
+        return targets.first { !$0.piece.isLocked && $0.piece.root === entity }?.piece
+    }
+
+    @objc private func lockOnHold(_ hold: UILongPressGestureRecognizer) {
+        guard hold.state == .began, let piece = hitPiece(hold) else { return }
+        setLocked(true, on: [piece])
     }
 
     @objc private func highlightTap(_ tap: UITapGestureRecognizer) {
-        highlight(piece(at: tap))
+        highlight(hitPiece(tap) ?? background?.piece)
     }
 
     @objc private func resetScale(_ tap: UITapGestureRecognizer) {
-        guard let piece = piece(at: tap) else { return }
+        guard let piece = hitPiece(tap) ?? background?.piece else { return }
         highlight(piece)
         // The asset's authored scale lives below this unit-scale gesture root.
         piece.root.scale = SIMD3<Float>(repeating: 1)
@@ -88,7 +150,7 @@ final class RoomGestures: NSObject, ObservableObject {
     @objc private func gestureChanged(_ sender: UIGestureRecognizer) {
         guard let gesture = sender as? any EntityGestureRecognizer,
               let root = gesture.entity as? ModelEntity,
-              let target = targets[ObjectIdentifier(root)] else { return }
+              let target = targets.first(where: { $0.piece.root === root && !$0.piece.isLocked }) else { return }
         if sender.state == .began { highlight(target.piece) }
         guard sender is EntityScaleGestureRecognizer else { return }
         let finished = sender.state != .began && sender.state != .changed
@@ -99,7 +161,8 @@ final class RoomGestures: NSObject, ObservableObject {
         }
     }
 
-    private func showScale(of root: ModelEntity, finished: Bool) {
+    func showScale(of root: ModelEntity, finished: Bool) {
+        guard selected?.root === root else { return }
         hideScale?.cancel()
         let percent = (root.scale.x * 100).rounded()
         guard let value = Int(exactly: percent) else { return }
