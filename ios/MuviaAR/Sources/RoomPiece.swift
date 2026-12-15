@@ -1,3 +1,4 @@
+import ARKit
 import Foundation
 import RealityKit
 import UIKit
@@ -69,6 +70,40 @@ struct RoomPiece {
         }
         marker.isEnabled = false
         root.addChild(marker)
+    }
+
+    /// Find a free spot near the camera's floor hit without reflowing existing pieces.
+    func place(on anchor: AnchorEntity, in view: ARView, alongside pieces: [RoomPiece]) {
+        var center = SIMD3<Float>.zero
+        let point = CGPoint(x: view.bounds.midX, y: view.bounds.height * 0.65)
+        if anchor.isAnchored,
+           let hit = view.raycast(from: point, allowing: .existingPlaneGeometry, alignment: .horizontal).first {
+            let position = hit.worldTransform.columns.3
+            let local = anchor.convert(position: SIMD3<Float>(position.x, position.y, position.z), from: nil)
+            if abs(local.y) < 0.15 { center = SIMD3<Float>(local.x, 0, local.z) }
+        }
+
+        let gap: Float = 0.22
+        let bounds = pieces.map { $0.root.visualBounds(relativeTo: anchor) }
+        var candidates = [center]
+        for box in bounds {
+            let x = size.x / 2 + gap
+            let z = size.z / 2 + gap
+            candidates.append(SIMD3<Float>(box.max.x + x, 0, center.z))
+            candidates.append(SIMD3<Float>(box.min.x - x, 0, center.z))
+            candidates.append(SIMD3<Float>(center.x, 0, box.min.z - z))
+            candidates.append(SIMD3<Float>(center.x, 0, box.max.z + z))
+        }
+        let free = candidates.filter { point in
+            bounds.allSatisfy { box in
+                abs(point.x - box.center.x) >= (size.x + box.extents.x) / 2
+                    || abs(point.z - box.center.z) >= (size.z + box.extents.z) / 2
+            }
+        }
+        root.position = free.min {
+            simd_distance_squared($0, center) < simd_distance_squared($1, center)
+        } ?? center
+        anchor.addChild(root)
     }
 
     static func arrange(_ pieces: [RoomPiece], on anchor: AnchorEntity) {

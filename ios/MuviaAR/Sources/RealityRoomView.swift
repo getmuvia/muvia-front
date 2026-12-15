@@ -5,61 +5,98 @@ import SwiftUI
 import UIKit
 
 @MainActor
-final class RoomSessionController: NSObject, ObservableObject {
-    @Published private(set) var isLoading = false
-    @Published private(set) var errorMessage: String?
-    @Published private(set) var pieceCount = 0
+final class RoomSessionController: ObservableObject {
+    @Published private(set) var request = RoomRequest.defaultDemo
+    @Published private(set) var pieces: [Int: RoomPiece] = [:]
+    @Published private(set) var pending: [Int: Task<Void, Never>] = [:]
+    @Published private(set) var failed = Set<Int>()
     @Published private(set) var comparisonIndex: Int?
-    @Published private(set) var selectedTitle: String?
     @Published private(set) var showsTouchAreas = false
+    @Published private(set) var sceneFailed = false
 
+    let gestures = RoomGestures()
     fileprivate weak var arView: ARView?
     private var anchor: AnchorEntity?
-    private var gestures: [UIGestureRecognizer] = []
-    private var available: [RoomPiece] = []
-    private var displayed: [RoomPiece] = []
-    private var loadTask: Task<Void, Never>?
-    private var currentRequest: RoomRequest = .defaultDemo
+    private var comparisonTransform: Transform?
 
     func apply(request: RoomRequest) {
-        currentRequest = request
+        self.request = request
         reloadScene()
     }
 
     func clearScene() {
-        loadTask?.cancel()
-        loadTask = nil
-        removePieces()
+        for task in pending.values { task.cancel() }
+        pending.removeAll()
+        failed.removeAll()
+        gestures.detach()
         if let anchor { arView?.scene.removeAnchor(anchor) }
         anchor = nil
-        available.removeAll()
+        pieces.removeAll()
         comparisonIndex = nil
-        errorMessage = nil
-        isLoading = false
+        comparisonTransform = nil
+        sceneFailed = false
     }
 
     func reloadScene() {
         clearScene()
-        guard arView != nil else { return }
-        let request = currentRequest
-        isLoading = true
-        loadTask = Task { [weak self] in
+        guard let arView else { return }
+        let floor = AnchorEntity(
+            .plane(.horizontal, classification: .any, minimumBounds: SIMD2<Float>(0.25, 0.25))
+        )
+        arView.scene.addAnchor(floor)
+        anchor = floor
+        gestures.attach(to: arView)
+
+        // The catalog starts empty. Only the built-in demo is populated automatically.
+        guard request.items.isEmpty else { return }
+        do {
+            let demo = try DemoFurnitureFactory.makeDemoSet(count: request.demoCount).map {
+                try RoomPiece(content: $0)
+            }
+            RoomPiece.arrange(demo, on: floor)
+            for (index, piece) in demo.enumerated() {
+                pieces[index] = piece
+                gestures.install(for: piece)
+            }
+        } catch {
+            sceneFailed = true
+        }
+    }
+
+    func togglePiece(at index: Int) {
+        guard comparisonIndex == nil, request.items.indices.contains(index), anchor != nil else { return }
+        if let task = pending.removeValue(forKey: index) {
+            task.cancel()
+            return
+        }
+        if let piece = pieces.removeValue(forKey: index) {
+            gestures.remove(piece)
+            return
+        }
+
+        failed.remove(index)
+        let item = request.items[index]
+        pending[index] = Task { [weak self] in
             guard let self else { return }
+            defer {
+                // An earlier cancelled task must never clear a newer request for the same item.
+                if !Task.isCancelled { self.pending[index] = nil }
+            }
             do {
-                let pieces = try await self.buildPieces(for: request)
-                guard !Task.isCancelled, let view = self.arView else { return }
-                self.available = pieces
-                let anchor = AnchorEntity(
-                    .plane(.horizontal, classification: .any, minimumBounds: SIMD2<Float>(0.25, 0.25))
-                )
-                view.scene.addAnchor(anchor)
-                self.anchor = anchor
-                self.showPieces(comparing: nil)
-                self.isLoading = false
+                try Task.checkCancellation()
+                let localURL = try await self.downloadUsdz(from: item.modelURL)
+                defer { try? FileManager.default.removeItem(at: localURL) }
+                try Task.checkCancellation()
+                let entity = try await self.loadEntity(from: localURL)
+                try Task.checkCancellation()
+                let piece = try RoomPiece(content: entity, title: item.title)
+                guard let anchor = self.anchor, let view = self.arView else { return }
+                piece.place(on: anchor, in: view, alongside: Array(self.pieces.values))
+                self.pieces[index] = piece
+                self.gestures.install(for: piece)
+                self.gestures.highlight(piece)
             } catch {
-                guard !Task.isCancelled else { return }
-                self.isLoading = false
-                self.errorMessage = "Could not load one or more USDZ models."
+                if !Task.isCancelled { self.failed.insert(index) }
             }
         }
     }
@@ -74,90 +111,32 @@ final class RoomSessionController: NSObject, ObservableObject {
     }
 
     func showPieces(comparing index: Int?) {
-        guard let anchor, let arView else { return }
-        let pieces: [RoomPiece]
-        if let index {
-            guard currentRequest.items.indices.contains(index), available.indices.contains(index) else { return }
+        guard let anchor, pending.isEmpty else { return }
+        if let index, pieces[index] == nil { return }
+
+        gestures.removeAll()
+        if let comparisonIndex, let comparisonTransform {
+            pieces[comparisonIndex]?.root.transform = comparisonTransform
+        }
+        comparisonIndex = index
+        comparisonTransform = nil
+
+        if let index, let piece = pieces[index] {
             do {
                 let chair = try RoomPiece(content: DemoFurnitureFactory.makeReferenceChair())
-                pieces = [chair, available[index]]
+                comparisonTransform = piece.root.transform
+                RoomPiece.arrange([chair, piece], on: anchor)
+                gestures.install(for: chair)
+                gestures.install(for: piece)
             } catch {
-                errorMessage = "Could not create the reference chair."
-                return
+                sceneFailed = true
             }
         } else {
-            pieces = available
-        }
-
-        removePieces()
-        comparisonIndex = index
-        displayed = pieces
-        pieceCount = pieces.count
-        RoomPiece.arrange(pieces, on: anchor)
-        for piece in pieces {
-            for gesture in arView.installGestures([.translation, .rotation, .scale], for: piece.root) {
-                gesture.addTarget(self, action: #selector(gestureBegan(_:)))
-                gestures.append(gesture)
+            for piece in pieces.values {
+                anchor.addChild(piece.root)
+                gestures.install(for: piece)
             }
         }
-        // Selection only drives feedback. RealityKit owns hit testing for all transforms.
-        let tap = UITapGestureRecognizer(target: self, action: #selector(highlightTap(_:)))
-        tap.cancelsTouchesInView = false
-        arView.addGestureRecognizer(tap)
-        gestures.append(tap)
-    }
-
-    private func removePieces() {
-        for gesture in gestures {
-            gesture.view?.removeGestureRecognizer(gesture)
-        }
-        gestures.removeAll()
-        for piece in displayed {
-            piece.marker.isEnabled = false
-            piece.root.removeFromParent()
-        }
-        displayed.removeAll()
-        selectedTitle = nil
-        pieceCount = 0
-    }
-
-    @objc private func gestureBegan(_ sender: UIGestureRecognizer) {
-        guard sender.state == .began, let gesture = sender as? any EntityGestureRecognizer else { return }
-        highlight(gesture.entity)
-    }
-
-    @objc private func highlightTap(_ tap: UITapGestureRecognizer) {
-        guard let arView else { return }
-        highlight(arView.entity(at: tap.location(in: arView)))
-    }
-
-    private func highlight(_ entity: Entity?) {
-        selectedTitle = nil
-        for piece in displayed {
-            let selected = piece.root === entity
-            piece.marker.isEnabled = selected
-            if selected { selectedTitle = piece.title }
-        }
-    }
-
-    private func buildPieces(for request: RoomRequest) async throws -> [RoomPiece] {
-        if request.items.isEmpty {
-            return try DemoFurnitureFactory.makeDemoSet(count: request.demoCount).map {
-                try RoomPiece(content: $0)
-            }
-        }
-
-        var pieces: [RoomPiece] = []
-        for item in request.items {
-            try Task.checkCancellation()
-            let localURL = try await downloadUsdz(from: item.modelURL)
-            defer { try? FileManager.default.removeItem(at: localURL) }
-            try Task.checkCancellation()
-            let entity = try await loadEntity(from: localURL)
-            try Task.checkCancellation()
-            pieces.append(try RoomPiece(content: entity, title: item.title))
-        }
-        return pieces
     }
 
     private func loadEntity(from url: URL) async throws -> Entity {

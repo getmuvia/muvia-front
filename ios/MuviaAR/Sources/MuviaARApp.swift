@@ -4,7 +4,7 @@ import UIKit
 @main
 struct MuviaARApp: App {
     @StateObject private var controller = RoomSessionController()
-    @State private var request: RoomRequest = .defaultDemo
+    private var request: RoomRequest { controller.request }
 
     private var spanish: Bool { Locale.preferredLanguages.first?.hasPrefix("es") == true }
 
@@ -16,15 +16,18 @@ struct MuviaARApp: App {
 
                 topBar
             }
+            .overlay { ScaleIndicator(gestures: controller.gestures) }
             .overlay(alignment: .bottom) {
                 bottomStatus
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
             }
             .onOpenURL { incomingURL in
-                handleIncoming(incomingURL)
+                controller.apply(request: RoomRequest.parse(from: incomingURL))
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let incomingURL = activity.webpageURL {
-                    handleIncoming(incomingURL)
+                    controller.apply(request: RoomRequest.parse(from: incomingURL))
                 }
             }
         }
@@ -46,7 +49,7 @@ struct MuviaARApp: App {
 
             Spacer()
 
-            if controller.pieceCount > 0 {
+            if !controller.pieces.isEmpty {
                 testMenu
             }
 
@@ -79,15 +82,16 @@ struct MuviaARApp: App {
             }
             if !request.items.isEmpty {
                 if controller.comparisonIndex != nil {
-                    Button(spanish ? "Volver al catálogo" : "Show all products") {
+                    Button(spanish ? "Volver a tus muebles" : "Return to your furniture") {
                         controller.showPieces(comparing: nil)
                     }
                 }
                 Section(spanish ? "Comparar con silla de demo" : "Compare with demo chair") {
-                    ForEach(request.items.indices, id: \.self) { index in
+                    ForEach(request.items.indices.filter { controller.pieces[$0] != nil }, id: \.self) { index in
                         Button("\(index + 1). \(request.items[index].title)") {
                             controller.showPieces(comparing: index)
                         }
+                        .disabled(!controller.pending.isEmpty)
                     }
                 }
             }
@@ -102,54 +106,152 @@ struct MuviaARApp: App {
 
     @ViewBuilder
     private var bottomStatus: some View {
-        if controller.isLoading {
-            HStack(spacing: 10) {
-                ProgressView()
-                Text(spanish ? "Cargando muebles…" : "Loading AR models…")
-                    .font(.footnote.weight(.medium))
+        if controller.sceneFailed {
+            Button(spanish ? "No se pudo crear la escena. Reintentar" : "Scene unavailable. Retry") {
+                controller.reloadScene()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding()
             .background(.ultraThinMaterial, in: Capsule())
-            .padding(.bottom, 24)
-        } else if let error = controller.errorMessage {
-            VStack(spacing: 8) {
-                Text(error)
-                    .font(.footnote.weight(.medium))
-                Button(spanish ? "Reintentar" : "Retry") {
-                    controller.reloadScene()
-                }
-                .font(.footnote.weight(.bold))
+        } else if let index = controller.comparisonIndex, request.items.indices.contains(index) {
+            let chair = spanish ? "Silla de demo" : "Demo chair"
+            Button {
+                controller.showPieces(comparing: nil)
+            } label: {
+                Label("\(chair) + \(request.items[index].title)", systemImage: "xmark.circle")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                    .padding()
+                    .background(.ultraThinMaterial, in: Capsule())
             }
-            .padding(14)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-            .padding(.bottom, 24)
-        } else if controller.pieceCount > 0 {
-            VStack(spacing: 6) {
-                if let index = controller.comparisonIndex, request.items.indices.contains(index) {
-                    let chair = spanish ? "Silla de demo" : "Demo chair"
-                    Text("\(chair) + \(request.items[index].title)")
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(2)
-                } else if let title = controller.selectedTitle {
-                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                }
-                Text(spanish ? "Arrastra con un dedo. Gira o pellizca con dos."
-                    : "Drag with one finger. Rotate or pinch with two.")
-                    .font(.footnote.weight(.medium))
-            }
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            .accessibilityHint(spanish ? "Volver a tus muebles" : "Return to your furniture")
+        } else if !request.items.isEmpty {
+            FurnitureTray(controller: controller, gestures: controller.gestures, spanish: spanish)
+                .id(request.items.map(\.id))
+        } else if !controller.pieces.isEmpty {
+            Text(spanish ? "Arrastra, gira o pellizca. Doble toque para volver al 100 %."
+                : "Drag, rotate or pinch. Double-tap to restore 100%.")
+                .font(.footnote.weight(.medium))
+                .multilineTextAlignment(.center)
+                .padding()
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
         }
     }
+}
 
-    private func handleIncoming(_ url: URL) {
-        let parsed = RoomRequest.parse(from: url)
-        request = parsed
-        controller.apply(request: parsed)
+private struct ScaleIndicator: View {
+    @ObservedObject var gestures: RoomGestures
+
+    var body: some View {
+        if let percent = gestures.scalePercent {
+            Text("\(percent)%")
+                .font(.headline.monospacedDigit())
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: Capsule())
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+private struct FurnitureTray: View {
+    @ObservedObject var controller: RoomSessionController
+    @ObservedObject var gestures: RoomGestures
+    let spanish: Bool
+    @State private var expanded = true
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button {
+                expanded.toggle()
+            } label: {
+                HStack {
+                    Label(gestures.selectedTitle ?? (spanish ? "Muebles" : "Furniture"), systemImage: "sofa")
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(controller.pieces.count)/\(controller.request.items.count)")
+                        .monospacedDigit()
+                    Image(systemName: expanded ? "chevron.down" : "chevron.up")
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(expanded
+                ? (spanish ? "Ocultar muebles" : "Collapse furniture list")
+                : (spanish ? "Mostrar muebles" : "Expand furniture list"))
+
+            if expanded {
+                ScrollView(.horizontal, showsIndicators: true) {
+                    HStack(spacing: 8) {
+                        ForEach(controller.request.items.indices, id: \.self) { index in
+                            toggle(at: index)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+                }
+                Text(hint)
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+            }
+        }
+        .foregroundStyle(.primary)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func toggle(at index: Int) -> some View {
+        let active = controller.pieces[index] != nil
+        let loading = controller.pending[index] != nil
+        let failed = controller.failed.contains(index)
+        let title = controller.request.items[index].title
+        return Button {
+            controller.togglePiece(at: index)
+        } label: {
+            HStack(spacing: 6) {
+                if loading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: active ? "checkmark.circle.fill" : failed ? "arrow.clockwise" : "plus.circle")
+                }
+                Text(title).lineLimit(1)
+            }
+            .font(.subheadline.weight(active ? .semibold : .regular))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(.regularMaterial, in: Capsule())
+            .overlay {
+                if active { Capsule().strokeBorder(.tint) }
+            }
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(actionLabel(at: index))
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func actionLabel(at index: Int) -> String {
+        if controller.pending[index] != nil { return spanish ? "Cancelar carga" : "Cancel loading" }
+        if controller.failed.contains(index) { return spanish ? "Reintentar" : "Retry" }
+        if controller.pieces[index] != nil { return spanish ? "Quitar" : "Remove" }
+        return spanish ? "Añadir" : "Add"
+    }
+
+    private var hint: String {
+        if !controller.failed.isEmpty {
+            return spanish ? "No se pudo cargar un mueble. Toca ↻ para reintentar."
+                : "A piece failed to load. Tap ↻ to retry."
+        }
+        if !controller.pending.isEmpty {
+            return spanish ? "Toca el mueble que se está cargando para cancelar."
+                : "Tap a loading piece to cancel."
+        }
+        if controller.pieces.isEmpty {
+            return spanish ? "Toca un mueble para añadirlo a tu espacio."
+                : "Tap a piece to add it to your room."
+        }
+        return spanish ? "Desmarca para quitar. Doble toque en el mueble para volver al 100 %."
+            : "Uncheck to remove. Double-tap the piece to restore 100%."
     }
 }
