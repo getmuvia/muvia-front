@@ -24,9 +24,12 @@ struct RoomRequest: Equatable {
     }
 
     static func parse(from url: URL) -> RoomRequest {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return .defaultDemo
         }
+        // URLSearchParams encodes spaces as "+" and literal plus signs as "%2B".
+        let query = components.percentEncodedQuery
+        components.percentEncodedQuery = query?.replacingOccurrences(of: "+", with: "%20")
         let queryItems = components.queryItems ?? []
         let urls = queryItems.filter { $0.name == "u" }.compactMap { $0.value }
         let titles = queryItems.filter { $0.name == "t" }.compactMap { $0.value }

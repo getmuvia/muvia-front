@@ -8,10 +8,12 @@ import UIKit
 final class RoomSessionController: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String?
-    @Published var loadedCount = 0
+    @Published private(set) var catalog: CatalogInteraction?
+    @Published private(set) var demoCount = 0
 
     fileprivate weak var arView: ARView?
-    private var floorAnchor: AnchorEntity?
+    private var demoAnchor: AnchorEntity?
+    private var demoGestures: [UIGestureRecognizer] = []
     private var loadTask: Task<Void, Never>?
     private var currentRequest: RoomRequest = .defaultDemo
 
@@ -20,46 +22,50 @@ final class RoomSessionController: ObservableObject {
         reloadScene()
     }
 
-    func reloadScene() {
+    func clearScene() {
         loadTask?.cancel()
-        errorMessage = nil
-        guard let arView else { return }
-
-        if let existing = floorAnchor {
-            arView.scene.removeAnchor(existing)
+        loadTask = nil
+        catalog?.detach()
+        catalog = nil
+        for gesture in demoGestures {
+            gesture.view?.removeGestureRecognizer(gesture)
         }
-        let anchor = AnchorEntity(
-            .plane(.horizontal, classification: .any, minimumBounds: SIMD2<Float>(0.25, 0.25))
-        )
-        arView.scene.addAnchor(anchor)
-        floorAnchor = anchor
+        demoGestures.removeAll()
+        if let demoAnchor { arView?.scene.removeAnchor(demoAnchor) }
+        demoAnchor = nil
+        demoCount = 0
+        errorMessage = nil
+        isLoading = false
+    }
 
+    func reloadScene() {
+        clearScene()
+        guard let arView else { return }
         let request = currentRequest
-        isLoading = true
-        loadedCount = 0
+        if request.items.isEmpty {
+            placeDemo(count: request.demoCount, in: arView)
+            return
+        }
 
-        loadTask = Task { [weak self] in
+        isLoading = true
+        loadTask = Task { [weak self, weak arView] in
             guard let self else { return }
             do {
                 let pieces = try await self.buildPieces(for: request)
-                if Task.isCancelled { return }
-                self.placeIndependently(pieces, on: anchor, in: arView)
-                self.loadedCount = pieces.count
+                guard !Task.isCancelled, let arView else { return }
+                self.catalog = CatalogInteraction(
+                    view: arView, pieces: pieces, titles: request.items.map(\.title)
+                )
                 self.isLoading = false
-            } catch is CancellationError {
-                return
             } catch {
+                guard !Task.isCancelled else { return }
                 self.isLoading = false
                 self.errorMessage = "Could not load one or more USDZ models."
             }
         }
     }
 
-    private func buildPieces(for request: RoomRequest) async throws -> [ModelEntity] {
-        if request.items.isEmpty {
-            return DemoFurnitureFactory.makeDemoSet(count: request.demoCount)
-        }
-
+    private func buildPieces(for request: RoomRequest) async throws -> [CatalogPiece] {
         var downloadedFiles: [URL] = []
         defer {
             for file in downloadedFiles {
@@ -73,11 +79,12 @@ final class RoomSessionController: ObservableObject {
             downloadedFiles.append(localURL)
         }
 
-        var pieces: [ModelEntity] = []
+        var pieces: [CatalogPiece] = []
         for localURL in downloadedFiles {
             try Task.checkCancellation()
             let entity = try await loadEntity(from: localURL)
-            pieces.append(DemoFurnitureFactory.wrapInteractivePiece(entity))
+            try Task.checkCancellation()
+            pieces.append(try CatalogPiece(content: entity))
         }
         return pieces
     }
@@ -108,11 +115,14 @@ final class RoomSessionController: ObservableObject {
         return destination
     }
 
-    private func placeIndependently(
-        _ pieces: [ModelEntity],
-        on anchor: AnchorEntity,
-        in arView: ARView
-    ) {
+    private func placeDemo(count: Int, in arView: ARView) {
+        let pieces = DemoFurnitureFactory.makeDemoSet(count: count)
+        let anchor = AnchorEntity(
+            .plane(.horizontal, classification: .any, minimumBounds: SIMD2<Float>(0.25, 0.25))
+        )
+        arView.scene.addAnchor(anchor)
+        demoAnchor = anchor
+        demoCount = pieces.count
         let gap: Float = 0.22
         let widths = pieces.map { max($0.visualBounds(relativeTo: $0).extents.x, 0.35) }
         let totalWidth = widths.reduce(0, +) + Float(max(pieces.count - 1, 0)) * gap
@@ -123,15 +133,25 @@ final class RoomSessionController: ObservableObject {
             piece.position = SIMD3<Float>(cursor + width / 2, 0, 0)
             cursor += width + gap
             anchor.addChild(piece)
-            // Install RealityKit's native Quick Look-style gestures per individual piece.
-            arView.installGestures([.translation, .rotation, .scale], for: piece)
+            for gesture in arView.installGestures([.translation, .rotation, .scale], for: piece) {
+                demoGestures.append(gesture)
+            }
         }
     }
 }
 
 struct RealityRoomContainer: UIViewRepresentable {
     let controller: RoomSessionController
-    let initialRequest: RoomRequest
+
+    func makeCoordinator() -> RoomSessionController { controller }
+
+    static func dismantleUIView(_ uiView: ARView, coordinator: RoomSessionController) {
+        uiView.session.pause()
+        if coordinator.arView === uiView {
+            coordinator.clearScene()
+            coordinator.arView = nil
+        }
+    }
 
     func makeUIView(context: Context) -> ARView {
         let arView = ARView(
@@ -154,13 +174,17 @@ struct RealityRoomContainer: UIViewRepresentable {
         arView.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
 
         let coaching = ARCoachingOverlayView()
+        coaching.frame = arView.bounds
         coaching.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         coaching.session = arView.session
         coaching.goal = .horizontalPlane
         arView.addSubview(coaching)
 
         controller.arView = arView
-        controller.apply(request: initialRequest)
+        Task { @MainActor [weak arView] in
+            guard let arView, controller.arView === arView else { return }
+            controller.reloadScene()
+        }
         return arView
     }
 

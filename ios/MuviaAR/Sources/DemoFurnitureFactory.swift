@@ -22,7 +22,7 @@ enum DemoFurnitureFactory {
         return pieces
     }
 
-    static func wrapInteractivePiece(_ content: Entity) -> ModelEntity {
+    private static func wrapInteractivePiece(_ content: Entity) -> ModelEntity {
         let rawBounds = content.visualBounds(relativeTo: nil)
         content.position = SIMD3<Float>(
             -rawBounds.center.x,

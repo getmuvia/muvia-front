@@ -9,7 +9,7 @@ struct MuviaARApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack(alignment: .top) {
-                RealityRoomContainer(controller: controller, initialRequest: request)
+                RealityRoomContainer(controller: controller)
                     .ignoresSafeArea()
 
                 topBar
@@ -83,8 +83,10 @@ struct MuviaARApp: App {
             .padding(14)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
             .padding(.bottom, 24)
-        } else if controller.loadedCount > 0 {
-            Text("\(controller.loadedCount) pieces · Drag with 1 finger, rotate/pinch with 2")
+        } else if let catalog = controller.catalog {
+            CatalogControls(room: catalog)
+        } else if controller.demoCount > 0 {
+            Text("\(controller.demoCount) pieces · Drag with 1 finger, rotate/pinch with 2")
                 .font(.footnote.weight(.medium))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
@@ -97,5 +99,59 @@ struct MuviaARApp: App {
         let parsed = RoomRequest.parse(from: url)
         request = parsed
         controller.apply(request: parsed)
+    }
+}
+
+private struct CatalogControls: View {
+    @ObservedObject var room: CatalogInteraction
+    private var spanish: Bool { Locale.preferredLanguages.first?.hasPrefix("es") == true }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if room.placed {
+                Menu {
+                    Button(spanish ? "Selección táctil" : "Select by touch") { room.lock(nil) }
+                    ForEach(room.titles.indices, id: \.self) { index in
+                        Button("\(index + 1). \(room.titles[index])") { room.lock(index) }
+                    }
+                } label: {
+                    Label(title, systemImage: room.locked ? "lock.fill" : "chevron.up.chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal)
+                        .padding(.vertical, 10)
+                }
+            }
+            Text(hint)
+                .font(.footnote.weight(.medium))
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 24)
+    }
+
+    private var title: String {
+        if let index = room.selected { return room.titles[index] }
+        return spanish ? "Elegir mueble" : "Choose furniture"
+    }
+
+    private var hint: String {
+        if !room.placed {
+            if room.missedFloor {
+                return spanish ? "Mueve el iPhone despacio y vuelve a tocar el suelo."
+                    : "Move the device slowly and tap the floor again."
+            }
+            return spanish ? "Toca el suelo para colocar los muebles."
+                : "Tap the floor to place your furniture."
+        }
+        if room.locked {
+            return spanish ? "Toca el suelo para traer este mueble o arrastra para moverlo."
+                : "Tap the floor to bring this piece here or drag to move it."
+        }
+        return spanish ? "Arrastra un mueble. Gira o pellizca con dos dedos."
+            : "Drag a piece. Rotate or pinch with two fingers."
     }
 }
