@@ -7,6 +7,7 @@ import {
   ElementRef,
   HostListener,
   inject,
+  isDevMode,
   OnInit,
   Renderer2,
   signal,
@@ -19,6 +20,7 @@ import { AuthService } from '@core/auth/services/auth';
 import { CountryNamePipe, TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { PRODUCT_SHARE_ACTION } from '@core/services/product/product-share-action';
 import { ShopSearch } from '@features/shop/components/search/shop-search';
+import { trials } from '@features/quick-look-lab/trials';
 import { MarketService } from '@core/services/market/market';
 import { StoreAvatar } from '@shared/components/store-avatar/store-avatar';
 import { LanguageSelector } from '@shared/components/language-selector/language-selector';
@@ -67,8 +69,10 @@ export class ShopNavbar implements OnInit {
   isMobileMenuOpen = signal<boolean>(false);
   isUserMenuOpen = signal<boolean>(false);
   isPreferencesOpen = signal(false);
+  readonly arTrials = isDevMode() ? trials : [];
+  readonly trialsOpen = signal(false);
   private readonly hasDismissiblePanel = computed(() =>
-    this.isUserMenuOpen() || this.isPreferencesOpen() || this.isSearchOpen(),
+    this.isUserMenuOpen() || this.isPreferencesOpen() || this.isSearchOpen() || this.trialsOpen(),
   );
 
   constructor() {
@@ -94,6 +98,10 @@ export class ShopNavbar implements OnInit {
       event.preventDefault();
       this.openSearch();
     } else if (event.key === 'Escape') {
+      if (this.trialsOpen()) {
+        this.trialsOpen.set(false);
+        this.elementRef.nativeElement.querySelector<HTMLButtonElement>('#ar-trials-trigger')?.focus();
+      }
       if (this.isSearchOpen()) this.closeSearch();
       if (this.isPreferencesOpen()) {
         this.closePreferences();
@@ -115,6 +123,9 @@ export class ShopNavbar implements OnInit {
     if (!(target instanceof Node)) return;
 
     const navbar = this.elementRef.nativeElement;
+    if (this.trialsOpen() && !navbar.querySelector('#ar-trials')?.contains(target)) {
+      this.trialsOpen.set(false);
+    }
     if (this.isSearchOpen() && !navbar.contains(target)) this.closeSearch(false);
     if (this.isUserMenuOpen()) {
       const menu = navbar.querySelector('.user-menu');
@@ -133,6 +144,7 @@ export class ShopNavbar implements OnInit {
       filter(event => event instanceof NavigationEnd),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(() => {
+      this.trialsOpen.set(false);
       this.closeUserMenu();
       this.closePreferences();
       this.closeMobileMenu();

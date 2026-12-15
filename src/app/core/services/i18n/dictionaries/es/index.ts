@@ -1,4 +1,5 @@
 import app from './app.json';
+import arLab from './ar-lab.json';
 import arSpace from './ar-space.json';
 import auth from './auth.json';
 import catalog from './catalog.json';
@@ -17,6 +18,7 @@ import quotations from './quotations.json';
 
 const dictionary = {
   ...app,
+  ...arLab,
   ...arSpace,
   ...auth,
   ...catalog,

@@ -65,7 +65,29 @@
           <a class="navbar-link" routerLink="/virtual-staging">{{
             'navigation.decorateWithAi' | translate
           }}</a>
-          <a class="navbar-link" routerLink="/ar-space">{{ 'arSpace.title' | translate }}</a>
+          <div class="relative flex items-center" id="ar-trials">
+            <a class="navbar-link" routerLink="/ar-space">{{ 'arSpace.title' | translate }}</a>
+            @if (arTrials.length) {
+              <button
+                id="ar-trials-trigger"
+                type="button"
+                class="grid size-9 place-items-center"
+                [attr.aria-label]="'arLab.title' | translate"
+                [attr.aria-expanded]="trialsOpen()"
+                (click)="trialsOpen.set(!trialsOpen())"
+              >
+                <span class="material-symbols-outlined icon-md" aria-hidden="true">expand_more</span>
+              </button>
+              @if (trialsOpen()) {
+                <div class="absolute end-0 top-full grid max-h-(--navbar-mobile-menu-height) overflow-y-auto border border-line bg-canvas text-ink">
+                  @for (trial of arTrials; track trial.path) {
+                    <a class="px-4 py-3 type-control hover:bg-paper" [routerLink]="['/ar-lab', trial.path]"
+                      (click)="trialsOpen.set(false)">{{ trial.title | translate }}</a>
+                  }
+                </div>
+              }
+            }
+          </div>
         </nav>
       </ng-template>
 
@@ -322,6 +344,11 @@
         <a (click)="closeMobileMenu()" routerLink="/ar-space" class="navbar-mobile-link">{{
           'arSpace.title' | translate
         }}</a>
+        @for (trial of arTrials; track trial.path) {
+          <a class="navbar-mobile-link ps-4" (click)="closeMobileMenu()" [routerLink]="['/ar-lab', trial.path]">
+            {{ trial.title | translate }}
+          </a>
+        }
         <div class="my-3 border-t border-line"></div>
         <a
           (click)="closeMobileMenu()"

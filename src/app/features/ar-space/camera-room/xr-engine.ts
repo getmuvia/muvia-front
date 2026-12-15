@@ -6,13 +6,25 @@ export interface SurfaceHit {
   rotation: THREE.QuaternionLike;
 }
 
+export interface WorldPoint {
+  confidence: number;
+  position: THREE.Vector3Like;
+}
+
+interface TrackingResult {
+  trackingStatus: string;
+  trackingReason?: string;
+  worldPoints?: readonly WorldPoint[];
+}
+
 // The distributed engine exposes its browser API on window without TS declarations.
 interface PipelineModule {
   name: string;
   onStart?(): void;
   onCameraStatusChange?(event: { status: string }): void;
   onException?(): void;
-  onUpdate?(frame: { processCpuResult: { reality?: { trackingStatus: string; trackingReason?: string } } }): void;
+  onUpdate?(frame: { processCpuResult: { reality?: TrackingResult } }): void;
+  onRender?(): void;
 }
 
 interface PipelineProvider {
@@ -31,7 +43,7 @@ export interface XrEngine {
     xrScene(): { scene: THREE.Scene; camera: THREE.Camera };
   };
   XrController: PipelineProvider & {
-    configure(options: { scale: 'absolute' }): void;
+    configure(options: { scale: 'absolute'; enableWorldPoints?: boolean }): void;
     hitTest(x: number, y: number, types: SurfaceHit['type'][]): SurfaceHit[];
     updateCameraProjectionMatrix(options: { origin: THREE.Vector3; facing: THREE.Quaternion }): void;
   };

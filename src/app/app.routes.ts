@@ -1,3 +1,4 @@
+import { isDevMode } from '@angular/core';
 import { Routes } from '@angular/router';
 import { authGuard, vendorGuard } from '@core/auth/guards/auth.guard';
 import { pageMetadata } from '@core/services/i18n/route-metadata';
@@ -70,6 +71,10 @@ export const routes: Routes = [
                     metadata: pageMetadata('arSpace.title', 'arSpace.description'),
                 },
             },
+            ...(isDevMode() ? [{
+                path: 'ar-lab',
+                loadChildren: () => import('./features/quick-look-lab/lab.routes').then(m => m.LAB_ROUTES),
+            }] : []),
             {
                 path: 'virtual-staging',
                 canActivate: [authGuard],

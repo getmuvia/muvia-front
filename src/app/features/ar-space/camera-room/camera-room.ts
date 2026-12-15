@@ -6,6 +6,7 @@ import type { ArItem } from '../ar-item';
 import { FurnitureControls } from '../furniture-controls';
 import type { CameraFurniture } from './camera-furniture';
 import type { CameraSession } from './camera-session';
+import type { DepthOcclusion } from './depth/depth-occlusion';
 
 @Component({
   selector: 'app-camera-room',
@@ -19,6 +20,7 @@ export class CameraRoom {
   readonly disabled = input(false);
   readonly secure = globalThis.isSecureContext;
   readonly furniture = signal<CameraFurniture | null>(null);
+  readonly depth = signal<DepthOcclusion | null>(null);
   readonly error = signal(false);
   private readonly viewer = viewChild.required<ElementRef<HTMLDialogElement>>('viewer');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -54,9 +56,10 @@ export class CameraRoom {
       const { CameraSession } = await import('./camera-session');
       if (attempt !== this.attempt) return;
       this.session = new CameraSession(this.canvas().nativeElement, {
-        ready: (room) => {
+        ready: (room, depth) => {
           if (attempt !== this.attempt) return;
           this.furniture.set(room);
+          this.depth.set(depth);
           void room.toggle(first);
         },
         failed: fail,
@@ -72,6 +75,7 @@ export class CameraRoom {
     const viewer = this.viewer().nativeElement;
     if (viewer.open) viewer.close();
     this.furniture.set(null);
+    this.depth.set(null);
     this.session?.stop();
     this.session = undefined;
   }
