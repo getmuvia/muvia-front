@@ -1,4 +1,5 @@
 import ARKit
+import Combine
 import RealityKit
 import SwiftUI
 import UIKit
@@ -75,15 +76,22 @@ final class RoomSessionController: ObservableObject {
         var pieces: [ModelEntity] = []
         for localURL in downloadedFiles {
             try Task.checkCancellation()
-            let entity: Entity
-            if #available(iOS 18.0, *) {
-                entity = try await Entity(contentsOf: localURL)
-            } else {
-                entity = try Entity.load(contentsOf: localURL)
-            }
+            let entity = try await loadEntity(from: localURL)
             pieces.append(DemoFurnitureFactory.wrapInteractivePiece(entity))
         }
         return pieces
+    }
+
+    private func loadEntity(from url: URL) async throws -> Entity {
+        if #available(iOS 18.0, *) {
+            return try await Entity(contentsOf: url)
+        } else {
+            for try await entity in Entity.loadAsync(contentsOf: url).values {
+                return entity
+            }
+            try Task.checkCancellation()
+            throw URLError(.cannotDecodeContentData)
+        }
     }
 
     private nonisolated func downloadUsdz(from remoteURL: URL) async throws -> URL {

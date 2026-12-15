@@ -13,6 +13,16 @@ struct RoomRequest: Equatable {
 
     static let defaultDemo = RoomRequest(items: [], demoCount: 3, returnURL: nil)
 
+    private static func webURL(_ value: String?) -> URL? {
+        guard let value,
+              let url = URL(string: value),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "https" || scheme == "http" else {
+            return nil
+        }
+        return url
+    }
+
     static func parse(from url: URL) -> RoomRequest {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return .defaultDemo
@@ -23,11 +33,7 @@ struct RoomRequest: Equatable {
 
         var parsedItems: [RemoteFurnitureItem] = []
         for (index, rawURL) in urls.prefix(8).enumerated() {
-            guard let modelURL = URL(string: rawURL),
-                  let scheme = modelURL.scheme?.lowercased(),
-                  scheme == "https" || scheme == "http" else {
-                continue
-            }
+            guard let modelURL = webURL(rawURL) else { continue }
             let title = index < titles.count && !titles[index].isEmpty
                 ? titles[index]
                 : "Piece \(index + 1)"
@@ -36,26 +42,14 @@ struct RoomRequest: Equatable {
             )
         }
 
-        let returnURL = queryItems
-            .first(where: { $0.name == "returnUrl" })?
-            .value
-            .flatMap(URL.init(string:))
-            .flatMap { candidate in
-                guard let scheme = candidate.scheme?.lowercased(),
-                      scheme == "https" || scheme == "http" else {
-                    return nil
-                }
-                return candidate
-            }
+        let returnURL = webURL(queryItems.first(where: { $0.name == "returnUrl" })?.value)
 
         if parsedItems.count >= 2 {
             return RoomRequest(items: parsedItems, demoCount: 0, returnURL: returnURL)
         }
 
-        let requestedDemo = queryItems
-            .first(where: { $0.name == "demo" })?
-            .value
-            .flatMap(Int.init) ?? 3
+        let demo = queryItems.first(where: { $0.name == "demo" })?.value
+        let requestedDemo = demo.flatMap { Int($0) } ?? defaultDemo.demoCount
         let clampedDemo = min(max(requestedDemo, 2), 6)
         return RoomRequest(items: [], demoCount: clampedDemo, returnURL: returnURL)
     }
