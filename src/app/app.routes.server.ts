@@ -22,6 +22,10 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client
   },
   {
+    path: 'ar-lab/**',
+    renderMode: RenderMode.Client
+  },
+  {
     path: 'virtual-staging/**',
     renderMode: RenderMode.Client
   },

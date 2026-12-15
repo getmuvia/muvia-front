@@ -1,0 +1,72 @@
+name: Build iOS AR Viewer IPA
+
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/build-ios-ipa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    name: Build unsigned MuviaAR.ipa for Sideloadly
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure XcodeGen is available
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          xcodebuild -version
+
+      - name: Generate Xcode project
+        working-directory: ios/MuviaAR
+        run: xcodegen generate
+
+      - name: Build unsigned Release app for iOS devices
+        working-directory: ios/MuviaAR
+        run: |
+          xcodebuild build \
+            -project MuviaAR.xcodeproj \
+            -scheme MuviaAR \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package Payload into MuviaAR.ipa
+        working-directory: ios/MuviaAR
+        run: |
+          set -euo pipefail
+          app_dir="build/Build/Products/Release-iphoneos/MuviaAR.app"
+          test -d "${app_dir}"
+          test -f "${app_dir}/MuviaAR"
+
+          rm -rf dist
+          mkdir -p dist/Payload
+          cp -R "${app_dir}" dist/Payload/MuviaAR.app
+          (cd dist && zip -qry MuviaAR.ipa Payload)
+          ls -lh dist/MuviaAR.ipa
+
+      - name: Upload MuviaAR.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MuviaAR-unsigned-ipa
+          path: ios/MuviaAR/dist/MuviaAR.ipa
+          if-no-files-found: error
+          retention-days: 14

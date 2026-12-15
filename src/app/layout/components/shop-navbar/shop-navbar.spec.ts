@@ -44,6 +44,29 @@ describe('ShopNavbar', () => {
     localStorage.removeItem('muvia.market');
   });
 
+  it('preserves the original AR link and exposes all trials on desktop and mobile', async () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const trigger = page.querySelector<HTMLButtonElement>('#ar-trials-trigger')!;
+    trigger.click();
+    await fixture.whenStable();
+    const paths = (selector: string) => Array.from(
+      page.querySelectorAll(`${selector} a[href^="/ar-"]`), link => link.getAttribute('href'),
+    );
+    const expected = [
+      '/ar-space', '/ar-lab/library', '/ar-lab/anchors', '/ar-lab/positions',
+      '/ar-lab/tap', '/ar-lab/config', '/ar-lab/layout', '/ar-lab/select', '/ar-lab/focus',
+      '/ar-lab/direct', '/ar-lab/components', '/ar-lab/rings', '/ar-lab/app-clip',
+    ];
+    expect(paths('#ar-trials')).toEqual(expected);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    page.querySelector<HTMLButtonElement>('#navbar-mobile-trigger')!.click();
+    await fixture.whenStable();
+    expect(paths('#navbar-mobile-menu')).toEqual(expected);
+  });
+
   it('exposes sharing on the product route only while the current product is available', () => {
     const page = fixture.nativeElement as HTMLElement;
     const action = TestBed.inject(PRODUCT_SHARE_ACTION);

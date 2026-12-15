@@ -29,6 +29,30 @@
   <button type="button" class="absolute top-4 left-4 bg-canvas px-4 py-3 type-control" (click)="close()">
     {{ 'arSpace.exit' | translate }}
   </button>
+  @if (depth(); as experiment) {
+    @let status = experiment.state();
+    <button
+      type="button"
+      role="switch"
+      class="absolute top-4 right-4 max-w-1/2 bg-canvas px-3 py-3 type-caption"
+      [class.bg-action]="status === 'active'"
+      [class.text-on-action]="status === 'active'"
+      [attr.aria-label]="'arSpace.depth' | translate"
+      [attr.aria-checked]="status === 'loading' || status === 'active'"
+      [disabled]="status === 'unsupported'"
+      (click)="experiment.toggle()"
+    >
+      <span role="status">
+        @switch (status) {
+          @case ('off') { {{ 'arSpace.depth' | translate }} }
+          @case ('loading') { {{ 'arSpace.depthLoading' | translate }} }
+          @case ('active') { {{ 'arSpace.depthActive' | translate }} }
+          @case ('unsupported') { {{ 'arSpace.depthUnsupported' | translate }} }
+          @case ('error') { {{ 'arSpace.depthError' | translate }} }
+        }
+      </span>
+    </button>
+  }
   <div class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-center gap-2 p-3">
     @if (furniture(); as room) {
       @let active = room.editor.active();

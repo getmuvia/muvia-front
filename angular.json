@@ -27,6 +27,11 @@
                 "glob": "**/*",
                 "input": "node_modules/@8thwall/engine-binary/dist",
                 "output": "xr"
+              },
+              {
+                "glob": "ort-wasm-simd-threaded.asyncify.wasm",
+                "input": "node_modules/onnxruntime-web/dist",
+                "output": "depth"
               }
             ],
             "styles": [
@@ -76,7 +81,7 @@
               "127.0.0.1",
               "192.168.134.1",
               "192.168.41.1",
-              "192.168.0.4",
+              "192.168.0.2",
               "172.20.80.1",
               "172.28.144.1"
             ]

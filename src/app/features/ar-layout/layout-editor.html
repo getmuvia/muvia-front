@@ -1,0 +1,82 @@
+<section class="mx-auto mb-5 grid max-w-md gap-3" aria-labelledby="plan-title">
+  <div class="flex items-center justify-between gap-2">
+    <h2 id="plan-title" class="type-card-title">{{ 'arLab.plan' | translate }}</h2>
+    <button type="button" class="min-h-11 type-caption underline" (click)="reset()">
+      {{ 'arLab.reset' | translate }}
+    </button>
+  </div>
+  <p id="move-hint" class="type-caption">{{ 'arLab.moveHint' | translate }}</p>
+  <div class="border border-line p-7">
+    <div class="relative">
+      <svg #grid class="block aspect-square w-full" [attr.viewBox]="viewBox" aria-hidden="true">
+        @for (line of lines; track line) {
+          <g [class]="line === 0 ? 'stroke-link' : 'stroke-line'">
+            <line
+              [attr.x1]="line" [attr.x2]="line" [attr.y1]="-limit" [attr.y2]="limit"
+              vector-effect="non-scaling-stroke"
+            />
+            <line
+              [attr.y1]="line" [attr.y2]="line" [attr.x1]="-limit" [attr.x2]="limit"
+              vector-effect="non-scaling-stroke"
+            />
+          </g>
+        }
+      </svg>
+      @for (index of indices; track index) {
+        @let piece = visible()[index];
+        <button
+          #marker
+          type="button"
+          class="absolute grid size-12 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none place-items-center rounded-full border border-graphite bg-graphite type-control font-semibold text-on-graphite select-none active:cursor-grabbing aria-pressed:z-10 aria-pressed:bg-action aria-pressed:text-on-action"
+          [style.left.%]="percent(piece.x)"
+          [style.top.%]="percent(piece.z)"
+          [attr.data-piece]="ids[index]"
+          [attr.aria-label]="'arLab.piece' | translate: { id: ids[index] }"
+          [attr.aria-pressed]="selected() === index"
+          aria-describedby="move-hint"
+          (click)="selected.set(index)"
+          (keydown)="nudge($event, index)"
+          (pointerdown)="start($event, index, marker, grid)"
+          (pointermove)="move($event)"
+          (pointerup)="end($event)"
+          (pointercancel)="end($event)"
+          (lostpointercapture)="end($event)"
+        >
+          {{ ids[index] }}
+          <svg
+            class="pointer-events-none absolute inset-0 size-full fill-current"
+            viewBox="0 0 24 24"
+            [style.rotate.deg]="-piece.yaw"
+            aria-hidden="true"
+          >
+            <path d="M9 18h6l-3 4z" />
+          </svg>
+        </button>
+      }
+    </div>
+  </div>
+  @let active = visible()[selected()];
+  <output class="text-center type-control tabular-nums">
+    {{ 'arLab.piece' | translate: { id: ids[selected()] } }} ·
+    {{ 'arLab.orientation' | translate: { degrees: active.yaw } }}
+    <span class="block type-caption">X {{ active.x }} m · Z {{ active.z }} m</span>
+  </output>
+  <div class="grid grid-cols-2 gap-2 type-caption">
+    <button
+      type="button"
+      class="flex min-h-11 items-center justify-center gap-1 border border-line px-2 hover:bg-paper"
+      (click)="rotate(15)"
+    >
+      <span class="material-symbols-outlined icon-md -scale-x-100" aria-hidden="true">refresh</span>
+      {{ 'arLab.rotateLeft' | translate }}
+    </button>
+    <button
+      type="button"
+      class="flex min-h-11 items-center justify-center gap-1 border border-line px-2 hover:bg-paper"
+      (click)="rotate(-15)"
+    >
+      {{ 'arLab.rotateRight' | translate }}
+      <span class="material-symbols-outlined icon-md" aria-hidden="true">refresh</span>
+    </button>
+  </div>
+</section>
