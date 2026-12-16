@@ -1,0 +1,83 @@
+<div class="grid gap-5 divide-y divide-line type-caption
+  [&_input]:mt-1 [&_input]:block [&_input]:min-h-11 [&_input]:w-full [&_input]:border [&_input]:border-line [&_input]:bg-canvas [&_input]:px-3
+  [&_select]:mt-1 [&_select]:block [&_select]:min-h-11 [&_select]:w-full [&_select]:border [&_select]:border-line [&_select]:bg-canvas [&_select]:px-3
+  [&_button]:min-h-11 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed">
+  <section class="pb-5">
+    <h2 class="mb-3 font-semibold type-control">{{ 'virtualRoom.template' | translate }}</h2>
+    <div class="grid grid-cols-2 gap-2">
+      @for (name of templates; track name) {
+        <button type="button" [attr.aria-pressed]="selected(name)" (click)="choose(name)"
+          class="border border-line px-3 py-2 hover:border-ink aria-pressed:border-link aria-pressed:bg-action/15">
+          {{ label(name) | translate }}
+        </button>
+      }
+    </div>
+    @if (pending(); as name) {
+      <div role="alert" class="mt-3 border border-line p-3">
+        <p>{{ 'virtualRoom.replace' | translate: { name: (label(name) | translate) } }}</p>
+        <div class="mt-2 grid grid-cols-2 gap-2">
+          <button type="button" class="border border-line hover:bg-paper" (click)="pending.set(null)">
+            {{ 'common.cancel' | translate }}
+          </button>
+          <button type="button" class="bg-action text-on-action" (click)="applyTemplate(name)">
+            {{ 'virtualRoom.confirm' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <fieldset class="min-w-0 pb-5">
+    <legend class="mb-3 font-semibold type-control">{{ 'virtualRoom.size' | translate }} (cm)</legend>
+    <div class="grid grid-cols-3 gap-2">
+      @for (dimension of dimensions; track dimension.key) {
+        <label class="min-w-0">
+          {{ dimension.label | translate }}
+          <input #field inputmode="decimal" [name]="dimension.key" [value]="values()[dimension.key]"
+            [attr.aria-invalid]="!!error() || null"
+            (input)="resize(dimension.key, field.value)" />
+        </label>
+      }
+    </div>
+    @if (error(); as message) {
+      <p class="mt-2 text-error" role="alert">{{ message | translate }}</p>
+      <button type="button" class="underline" (click)="restoreSize()">
+        {{ 'virtualRoom.restore' | translate }}
+      </button>
+    }
+  </fieldset>
+
+  <fieldset class="min-w-0 pb-5 disabled:opacity-50" [disabled]="!!error()">
+    <legend class="mb-3 font-semibold type-control">{{ 'virtualRoom.openings' | translate }}</legend>
+    <app-room-openings [(room)]="room" [(opposite)]="opposite" />
+  </fieldset>
+
+  <section>
+    <h2 class="mb-3 font-semibold type-control">{{ 'virtualRoom.finishes' | translate }}</h2>
+    <div role="group" [attr.aria-label]="'virtualRoom.floorMaterial' | translate" class="mb-3 grid grid-cols-3 gap-2">
+      @for (floor of floors; track floor) {
+        <button type="button" [attr.aria-pressed]="room().floorType === floor" (click)="layFloor(floor)"
+          class="border border-line px-2 py-2 hover:border-ink aria-pressed:border-link aria-pressed:bg-action/15">
+          {{ label(floor) | translate }}
+        </button>
+      }
+    </div>
+    @for (surface of surfaces; track surface) {
+      <div class="flex items-center justify-between">
+        <span>{{ label(surface) | translate }}</span>
+        <div role="group" [attr.aria-label]="label(surface) | translate" class="flex">
+          @for (color of finishes; track color) {
+            <button type="button" class="grid size-11 place-items-center"
+              [attr.aria-label]="colorLabel(color) | translate" [title]="colorLabel(color) | translate"
+              [attr.aria-pressed]="room()[surface] === color" (click)="paint(surface, color)">
+              <span class="size-7 rounded-full border border-ink/20 outline-2 outline-ink outline-offset-2"
+                [class.outline]="room()[surface] === color"
+                [class.bg-canvas]="color === 'canvas'" [class.bg-line]="color === 'line'"
+                [class.bg-link]="color === 'link'" [class.bg-graphite]="color === 'graphite'"></span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </section>
+</div>

@@ -1,0 +1,73 @@
+@if (draft(); as item) {
+  <form class="grid gap-3" (submit)="$event.preventDefault(); save()">
+    <h3 class="font-semibold type-control">
+      {{ (item.kind === 'door' ? 'virtualRoom.door' : 'virtualRoom.window') | translate }}
+      (cm)
+    </h3>
+    <label>
+      {{ 'virtualRoom.wall' | translate }}
+      <select #side (change)="changeWall(walls[side.selectedIndex])">
+        @for (wall of walls; track wall) {
+          <option [value]="wall" [selected]="item.wall === wall">{{ wallLabel(wall) | translate }} · {{ length(wall) }} cm</option>
+        }
+      </select>
+    </label>
+    <div class="grid grid-cols-2 gap-3">
+      @for (field of fields; track field.name) {
+        @if (field.name !== 'sill' || item.kind === 'window') {
+          <label>
+            {{ field.label | translate }}
+            <input #value inputmode="decimal" required [name]="field.name" [value]="item[field.name]"
+              [attr.aria-invalid]="!!error() || null"
+              (input)="change(field.name, value.value)" />
+          </label>
+        }
+      }
+    </div>
+    @if (error(); as message) {
+      <p class="text-error" role="alert">{{ message | translate }}</p>
+    }
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" (click)="cancel()" class="border border-line hover:bg-paper">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button type="submit" [disabled]="!!error()" class="bg-action text-on-action disabled:bg-paper">
+        {{ 'common.save' | translate }}
+      </button>
+    </div>
+  </form>
+} @else {
+  <div class="grid grid-cols-2 gap-2">
+    <button type="button" (click)="add('door')" class="border border-line hover:bg-paper">
+      + {{ 'virtualRoom.door' | translate }}
+    </button>
+    <button type="button" (click)="add('window')" class="border border-line hover:bg-paper">
+      + {{ 'virtualRoom.window' | translate }}
+    </button>
+  </div>
+  @if (room().openings.length) {
+    <ul class="mt-2 divide-y divide-line">
+      @for (opening of room().openings; track $index; let i = $index) {
+        @let kind = (opening.kind === 'door' ? 'virtualRoom.door' : 'virtualRoom.window') | translate;
+        <li class="flex items-center justify-between gap-2 py-2 last:pb-0">
+          <div>
+            <p class="font-semibold">{{ kind }} · {{ wallLabel(opening.wall) | translate }}</p>
+            <p>{{ cm(opening.width) }} × {{ cm(opening.height) }} cm</p>
+          </div>
+          <div class="flex">
+            <button type="button" class="size-11 hover:bg-paper" (click)="edit(opening, i)"
+              [attr.aria-label]="('common.edit' | translate) + ' ' + kind + ' ' + (i + 1)">
+              <span class="material-symbols-outlined icon-md" aria-hidden="true">edit</span>
+            </button>
+            <button type="button" class="size-11 hover:bg-paper" (click)="remove(i)"
+              [attr.aria-label]="('virtualRoom.remove' | translate) + ' ' + kind + ' ' + (i + 1)">
+              <span class="material-symbols-outlined icon-md" aria-hidden="true">delete</span>
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="mt-3">{{ 'virtualRoom.noOpenings' | translate }}</p>
+  }
+}

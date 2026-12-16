@@ -13,24 +13,21 @@ import {
   Scene,
   type Vector3Tuple,
 } from 'three';
-import type { RoomDimensions } from '../models/room';
+import type { Room, FINISHES } from '../models/room';
+import { buildWall, WALL_THICKNESS } from './wall';
 
-export interface RoomPalette {
-  canvas: Color;
-  line: Color;
-  graphite: Color;
-}
+export type RoomPalette = Record<(typeof FINISHES)[number], Color>;
 
-const WALL_THICKNESS = 0.12;
 const SLAB_DEPTH = 0.1;
-const SKIRTING_HEIGHT = 0.08;
-const SKIRTING_DEPTH = 0.015;
 
-export function createRoomScene(room: RoomDimensions, palette: RoomPalette) {
+export function createRoomScene(room: Room, palette: RoomPalette, opposite = false) {
   const scene = new Scene();
   const box = new BoxGeometry();
-  const plaster = new MeshLambertMaterial({ color: palette.canvas });
-  const stone = new MeshLambertMaterial({ color: palette.line });
+  const materials = {
+    wall: new MeshLambertMaterial({ color: palette[room.wallColor] }),
+    floor: new MeshLambertMaterial({ color: palette[room.floorColor] }),
+    trim: new MeshLambertMaterial({ color: room.wallColor === 'canvas' ? palette.graphite : palette.canvas }),
+  };
 
   function block(material: MeshLambertMaterial, size: Vector3Tuple, position: Vector3Tuple) {
     const mesh = new Mesh(box, material);
@@ -43,40 +40,48 @@ export function createRoomScene(room: RoomDimensions, palette: RoomPalette) {
   const x = width / 2;
   const z = depth / 2;
   const wall = WALL_THICKNESS;
-  const trim = SKIRTING_DEPTH;
+  block(materials.floor, [width + wall, SLAB_DEPTH, depth + wall], [-wall / 2, -SLAB_DEPTH / 2, -wall / 2]);
+  block(materials.wall, [wall, height, wall], [-x - wall / 2, height / 2, -z - wall / 2]);
 
-  // Leave the two camera-facing sides open for the cutaway view.
-  block(plaster, [width + wall, height, wall], [-wall / 2, height / 2, -z - wall / 2]);
-  block(plaster, [wall, height, depth], [-x - wall / 2, height / 2, 0]);
-  block(stone, [width + wall, SLAB_DEPTH, depth + wall], [-wall / 2, -SLAB_DEPTH / 2, -wall / 2]);
-  block(stone, [width, SKIRTING_HEIGHT, trim], [0, SKIRTING_HEIGHT / 2, -z + trim / 2]);
-  block(stone, [trim, SKIRTING_HEIGHT, depth], [-x + trim / 2, SKIRTING_HEIGHT / 2, 0]);
+  // The two visible walls are expressed in the same left-to-right local coordinates.
+  const back = room.openings.filter((o) => o.wall === (opposite ? 'front' : 'back'));
+  const side = room.openings.filter((o) => o.wall === (opposite ? 'right' : 'left'));
+  buildWall(width, height, back, (surface, u, y, v, w, h, d) => {
+    block(materials[surface], [w, h, d], [u - x, y, v - z]);
+  });
+  buildWall(depth, height, side, (surface, u, y, v, w, h, d) => {
+    block(materials[surface], [d, h, w], [v - x, y, z - u]);
+  });
 
-  const seams = floorJoints(room, palette.graphite);
-  scene.add(seams);
+  const darkFloor = room.floorColor === 'graphite' || room.floorColor === 'link';
+  const seams = floorJoints(room, darkFloor ? palette.canvas : palette.graphite);
+  if (seams) scene.add(seams);
   lightRoom(scene, room, palette);
 
   return {
     scene,
     dispose() {
-      seams.geometry.dispose();
-      seams.material.dispose();
+      seams?.geometry.dispose();
+      seams?.material.dispose();
       box.dispose();
-      plaster.dispose();
-      stone.dispose();
+      for (const material of Object.values(materials)) material.dispose();
     },
   };
 }
 
 // Tile joints share one draw call, even on a large floor.
-function floorJoints({ width, depth }: RoomDimensions, color: Color) {
-  const tile = 0.5;
+function floorJoints({ width, depth, floorType }: Room, color: Color) {
+  if (floorType === 'smooth') return null;
+  const length = floorType === 'tile' ? 0.5 : 1.2;
+  const breadth = floorType === 'tile' ? 0.5 : 0.18;
   const vertices: number[] = [];
-  for (let x = tile - width / 2; x < width / 2; x += tile) {
-    vertices.push(x, 0, -depth / 2, x, 0, depth / 2);
-  }
-  for (let z = tile - depth / 2; z < depth / 2; z += tile) {
-    vertices.push(-width / 2, 0, z, width / 2, 0, z);
+  for (let row = 0; row * breadth < depth; row++) {
+    const z = row * breadth - depth / 2;
+    if (row) vertices.push(-width / 2, 0, z, width / 2, 0, z);
+    const start = floorType === 'plank' && row % 2 ? length / 2 : length;
+    for (let x = start - width / 2; x < width / 2; x += length) {
+      vertices.push(x, 0, z, x, 0, Math.min(z + breadth, depth / 2));
+    }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
@@ -87,7 +92,7 @@ function floorJoints({ width, depth }: RoomDimensions, color: Color) {
   return joints;
 }
 
-function lightRoom(scene: Scene, room: RoomDimensions, palette: RoomPalette): void {
+function lightRoom(scene: Scene, room: Room, palette: RoomPalette): void {
   const sky = new HemisphereLight(palette.canvas, palette.line, 1.45);
   const sunlight = new DirectionalLight(palette.canvas, 1.35);
   sunlight.position.set(1, 2, 4);

@@ -2,11 +2,11 @@
   <header class="mb-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
     <div>
       <h1 class="type-page-title font-bold tracking-tight">{{ 'virtualRoom.title' | translate }}</h1>
-      <p class="mt-2 type-body">{{ 'virtualRoom.example' | translate: { area } }}</p>
+      <p class="mt-2 type-body">{{ 'virtualRoom.area' | translate: { area: area() } }}</p>
     </div>
     <dl class="flex divide-x divide-line">
-      @for (measurement of measurements; track measurement.label) {
-        <div class="flex-1 px-3 first:ps-0 last:pe-0 sm:flex-none lg:px-6">
+      @for (measurement of measurements(); track measurement.label) {
+        <div class="flex-1 px-2 first:ps-0 last:pe-0 sm:flex-none sm:px-3 lg:px-6">
           <dt class="type-caption">{{ measurement.label | translate }}</dt>
           <dd class="mt-1 whitespace-nowrap type-control">{{ measurement.cm }} cm</dd>
         </div>
@@ -14,9 +14,9 @@
     </dl>
   </header>
 
-  <div
-    class="relative grid aspect-square max-h-(--container-2xl) w-full place-items-center border border-line bg-linear-to-b from-line/40 to-canvas sm:aspect-video"
-  >
+  <div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
+  <section class="min-w-0 lg:sticky lg:top-4 lg:col-span-2">
+  <div class="relative grid aspect-square max-h-(--container-2xl) w-full place-items-center border border-line bg-linear-to-b from-line/40 to-canvas sm:aspect-video lg:aspect-square">
     @if (state() === 'error') {
       <div class="max-w-md p-5 text-center">
         <p role="alert" class="type-body">{{ 'virtualRoom.error' | translate }}</p>
@@ -42,5 +42,16 @@
         <p role="status" class="type-body">{{ 'catalog.loading3dViewer' | translate }}</p>
       }
     }
+  </div>
+  <div class="flex items-center justify-between gap-3 border-b border-line py-2 type-caption">
+    <span>{{ (opposite() ? 'virtualRoom.frontView' : 'virtualRoom.backView') | translate }}</span>
+    <button type="button" (click)="opposite.set(!opposite())"
+      class="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 font-medium hover:underline">
+      <span class="material-symbols-outlined icon-md" aria-hidden="true">3d_rotation</span>
+      {{ 'virtualRoom.flip' | translate }}
+    </button>
+  </div>
+  </section>
+  <app-room-settings [(room)]="room" [(opposite)]="opposite" class="min-w-0" />
   </div>
 </main>
