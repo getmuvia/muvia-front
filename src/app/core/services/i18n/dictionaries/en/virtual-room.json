@@ -1,0 +1,7 @@
+{
+  "virtualRoom.link": "3D Room",
+  "virtualRoom.title": "Virtual room",
+  "virtualRoom.description": "A 3D view of an empty room and its dimensions.",
+  "virtualRoom.example": "Sample room · {area} m²",
+  "virtualRoom.error": "The room could not be displayed. Check that WebGL 2 is enabled in your browser."
+}

@@ -1,0 +1,7 @@
+{
+  "virtualRoom.link": "Sala 3D",
+  "virtualRoom.title": "Habitación virtual",
+  "virtualRoom.description": "Vista en 3D de una habitación vacía y sus dimensiones.",
+  "virtualRoom.example": "Habitación de ejemplo · {area} m²",
+  "virtualRoom.error": "No se pudo mostrar la habitación. Comprueba que tu navegador tenga WebGL 2 habilitado."
+}

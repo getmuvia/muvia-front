@@ -44,6 +44,19 @@ describe('ShopNavbar', () => {
     localStorage.removeItem('muvia.market');
   });
 
+  it('links to the public virtual room from both navigation menus', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const link = 'a[href="/virtual-room"]';
+    expect(page.querySelector(link)?.textContent?.trim()).toBe('Sala 3D');
+    page.querySelector<HTMLButtonElement>('#navbar-mobile-trigger')!.click();
+    fixture.detectChanges();
+    const mobileLink = page.querySelector<HTMLAnchorElement>(`#navbar-mobile-menu ${link}`)!;
+    expect(mobileLink.textContent?.trim()).toBe('Sala 3D');
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    mobileLink.click();
+    expect(component.isMobileMenuOpen()).toBe(false);
+  });
+
   it('exposes sharing on the product route only while the current product is available', () => {
     const page = fixture.nativeElement as HTMLElement;
     const action = TestBed.inject(PRODUCT_SHARE_ACTION);

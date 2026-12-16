@@ -22,6 +22,10 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client
   },
   {
+    path: 'virtual-room',
+    renderMode: RenderMode.Client
+  },
+  {
     path: 'virtual-staging/**',
     renderMode: RenderMode.Client
   },
