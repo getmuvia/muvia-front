@@ -19,9 +19,9 @@ import { Pagination } from '@shared/components/pagination/pagination';
 import { ProductPrice } from '@shared/components/product-price/product-price';
 import type {
   CatalogModelStatus,
-  PlacedFurniture,
   RoomProductItem,
 } from '../models/room-furniture';
+import { FurnitureEditor } from '../services/furniture-editor';
 import { RoomCatalogModels } from '../services/room-catalog-models';
 
 export const VIRTUAL_ROOM_PRODUCT_MIME = 'application/x-muvia-virtual-room-product';
@@ -38,13 +38,13 @@ export class RoomCatalog {
   private readonly market = inject(MarketService);
   private readonly models = inject(RoomCatalogModels);
 
-  readonly placed = input.required<readonly PlacedFurniture[]>();
+  protected readonly editor = inject(FurnitureEditor);
+  protected readonly placed = this.editor.items;
   readonly loadingProductId = input<string | null>(null);
   readonly errorMessage = input<TranslationKey | null>(null);
 
   readonly addProduct = output<ProductSummary>();
   readonly addExisting = output<RoomProductItem>();
-  readonly removeInstance = output<string>();
   readonly dragProductChange = output<ProductSummary | null>();
 
   protected readonly query = signal({ search: '', categoryId: '', page: 1 });

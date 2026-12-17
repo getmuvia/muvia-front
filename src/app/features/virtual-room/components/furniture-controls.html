@@ -1,0 +1,100 @@
+@let item = editor.focused();
+<div class="@container border-t border-line px-3 py-2 type-caption">
+  <div class="flex flex-wrap items-center gap-x-2">
+    <select
+      #picker
+      class="h-10 min-w-0 flex-1 basis-36 cursor-pointer truncate border border-line bg-canvas px-2"
+      [attr.aria-label]="'virtualRoom.placedItems' | translate"
+      (change)="editor.select(picker.value || null)"
+    >
+      <option value="" [selected]="!item">{{ 'virtualRoom.selectPiece' | translate }}</option>
+      @for (piece of editor.items(); track piece.instanceId; let i = $index) {
+        <option [value]="piece.instanceId" [selected]="piece.instanceId === item?.instanceId">
+          @if (piece.locked) { {{ 'virtualRoom.locked' | translate }} · }
+          {{ i + 1 }} · {{ piece.product.title }}
+        </option>
+      }
+    </select>
+    <div class="flex">
+      <button type="button" class="size-10 cursor-pointer hover:bg-paper disabled:opacity-40"
+        [disabled]="!editor.canUndo()" (click)="editor.undo()" aria-keyshortcuts="Control+Z Meta+Z"
+        [title]="'virtualRoom.undo' | translate" [attr.aria-label]="'virtualRoom.undo' | translate">
+        <span class="material-symbols-outlined icon-md" aria-hidden="true">arrow_back</span>
+      </button>
+      <button type="button" class="size-10 cursor-pointer hover:bg-paper disabled:opacity-40"
+        [disabled]="!editor.canRedo()" (click)="editor.redo()" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
+        [title]="'virtualRoom.redo' | translate" [attr.aria-label]="'virtualRoom.redo' | translate">
+        <span class="material-symbols-outlined icon-md" aria-hidden="true">arrow_forward</span>
+      </button>
+    </div>
+    @if (editor.items().length) {
+      <fieldset [disabled]="!item" class="flex w-full flex-wrap items-center justify-between disabled:opacity-40 @xl:w-auto">
+        <button type="button" class="flex h-10 cursor-pointer items-center gap-1 px-1 hover:bg-paper disabled:opacity-40"
+          [disabled]="!!item?.locked"
+          (click)="editor.duplicate()" aria-keyshortcuts="Control+D Meta+D">
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">add</span>
+          {{ 'virtualRoom.duplicate' | translate }}
+        </button>
+        <button type="button" class="flex h-10 cursor-pointer items-center gap-1 px-1 hover:bg-paper"
+          (click)="item && editor.toggleLock(item.instanceId)">
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">{{ item?.locked ? 'key' : 'lock' }}</span>
+          {{ (item?.locked ? 'virtualRoom.unlock' : 'virtualRoom.lock') | translate }}
+        </button>
+        <button type="button" class="size-10 cursor-pointer hover:bg-paper disabled:opacity-40" aria-keyshortcuts="Delete"
+          [disabled]="!!item?.locked"
+          (click)="item && editor.remove(item.instanceId)" [title]="'virtualRoom.remove' | translate"
+          [attr.aria-label]="'virtualRoom.remove' | translate">
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">delete</span>
+        </button>
+        <button type="button" class="size-10 cursor-pointer hover:bg-paper" aria-keyshortcuts="Escape"
+          (click)="editor.select(null)" [title]="'virtualRoom.deselect' | translate"
+          [attr.aria-label]="'virtualRoom.deselect' | translate">
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">close</span>
+        </button>
+      </fieldset>
+    }
+  </div>
+  @if (editor.items().length) {
+    <dl class="mt-2 flex flex-wrap justify-between gap-x-2 border-y border-line py-2">
+      @for (dimension of dimensions(); track dimension.label) {
+        <div class="flex flex-col @lg:flex-row @lg:gap-2">
+          <dt>{{ dimension.label | translate }}</dt>
+          <dd class="font-semibold tabular-nums">{{ dimension.value }} cm</dd>
+        </div>
+      }
+    </dl>
+    <fieldset [disabled]="!editor.selected()" class="disabled:opacity-40">
+      <div class="mt-2 grid gap-2 @2xs:grid-cols-3 @lg:gap-6">
+        @for (control of adjustments(); track control.key) {
+          @let label = control.label | translate;
+          <div class="min-w-0">
+            <div class="flex items-center justify-between @2xs:flex-col @2xs:items-start @xl:flex-row @xl:items-center">
+              <label [for]="control.key">{{ label }}</label>
+              <span class="flex items-center gap-1">
+                <input #numberField type="number" inputmode="numeric"
+                  class="h-9 w-16 border border-line bg-canvas px-1 text-right tabular-nums focus:border-link @xl:w-20"
+                  [attr.aria-label]="label + ' (' + control.unit.trim() + ')'"
+                  [min]="control.min" [max]="control.max" [value]="control.value"
+                  [disabled]="control.max === 0"
+                  (change)="enterValue(numberField, control)"
+                  (keydown.enter)="numberField.blur()"
+                  (keydown.escape)="numberField.value = control.value.toString(); numberField.blur()" />
+                {{ control.unit }}
+              </span>
+            </div>
+            <input #slider type="range" class="block h-8 w-full cursor-pointer accent-link"
+              [id]="control.key" [min]="control.min" [max]="control.max" [value]="control.value"
+              [attr.aria-valuetext]="control.value + control.unit"
+              [disabled]="control.max === 0"
+              (input)="editor.begin(); editor.adjust(control.key, slider.valueAsNumber)"
+              (change)="editor.finish()" (blur)="editor.finish()" (pointercancel)="editor.finish(true)" />
+          </div>
+        }
+      </div>
+      <button type="button" class="cursor-pointer py-1 underline underline-offset-4"
+        (click)="editor.adjust('scale', 100)">
+        {{ 'virtualRoom.resetScale' | translate }}
+      </button>
+    </fieldset>
+  }
+</div>

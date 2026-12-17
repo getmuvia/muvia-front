@@ -9,6 +9,7 @@ import { CategoryService } from '@core/services/category/category';
 import { MarketService } from '@core/services/market/market';
 import { ProductService } from '@core/services/product/product';
 import { VIRTUAL_ROOM_PRODUCT_MIME } from './components/room-catalog';
+import { FurnitureEditor } from './services/furniture-editor';
 import { VirtualRoom } from './virtual-room';
 
 const renderer = vi.hoisted(() => ({
@@ -397,6 +398,93 @@ describe('VirtualRoom', () => {
     expect(
       page.querySelector<HTMLButtonElement>('button[aria-label="Pantalla completa"]'),
     ).not.toBeNull();
+  });
+
+  it('keeps model measurements independent of rotation and synchronizes manual edits', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 600);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    clickButtonWithText(page, 'Catálogo');
+    await fixture.whenStable();
+    clickButtonWithText(page, 'Silla Escandinava');
+    await fixture.whenStable();
+    const controls = page.querySelector('app-furniture-controls')!;
+    const inputs = controls.querySelectorAll<HTMLInputElement>('input[type=number]');
+    const dimensions = () => [...controls.querySelectorAll('dd')].map((dd) => dd.textContent.trim());
+    const edit = async (index: number, value: string) => {
+      inputs[index].value = value;
+      inputs[index].dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+    expect(dimensions()).toEqual(['55 cm', '55 cm', '85 cm']);
+    await edit(0, '45');
+    expect(dimensions()).toEqual(['55 cm', '55 cm', '85 cm']);
+    await edit(1, '200');
+    expect(dimensions()).toEqual(['110 cm', '110 cm', '170 cm']);
+    expect(controls.querySelector<HTMLInputElement>('#scale')!.value).toBe('200');
+    await edit(2, '999');
+    expect(inputs[2].value).toBe(inputs[2].max);
+    await edit(1, '');
+    expect(inputs[1].value).toBe('200');
+    expect(page.querySelector('app-furniture-handles [title="Elevación"]')).toBeTruthy();
+    clickButtonWithText(controls, 'Bloquear');
+    await fixture.whenStable();
+    expect(page.querySelector('app-furniture-handles [title="Elevación"]')).toBeNull();
+    expect(controls.querySelector('select')!.value).toBeTruthy();
+    expect(inputs[1].matches(':disabled')).toBe(true);
+    clickButtonWithText(controls, 'Desbloquear');
+    await fixture.whenStable();
+    expect(inputs[1].matches(':disabled')).toBe(false);
+    expect(inputs[1].value).toBe('200');
+    expect(page.querySelector('app-furniture-handles [title="Elevación"]')).toBeTruthy();
+  });
+
+  it('groups slider edits and handles shortcuts outside text fields', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 600);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    clickButtonWithText(page, 'Catálogo');
+    await fixture.whenStable();
+    clickButtonWithText(page, 'Silla Escandinava');
+    await fixture.whenStable();
+    const editor = fixture.debugElement.injector.get(FurnitureEditor);
+    const controls = page.querySelector('app-furniture-controls')!;
+    const slider = controls.querySelector<HTMLInputElement>('#scale')!;
+    const key = (key: string, ctrlKey = false, shiftKey = false, target: EventTarget = document) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, shiftKey, bubbles: true }));
+
+    for (const value of ['110', '140']) {
+      slider.value = value;
+      slider.dispatchEvent(new Event('input'));
+    }
+    slider.dispatchEvent(new Event('change'));
+    expect(editor.selected()?.scale).toBe(1.4);
+    key('z', true);
+    expect(editor.selected()?.scale).toBe(1);
+    key('z', true, true);
+    key('d', true);
+    await fixture.whenStable();
+    expect(editor.items()).toHaveLength(2);
+    expect(controls.querySelector('select')!.value).toBe(editor.selected()?.instanceId);
+    expect(editor.selected()?.scale).toBe(1.4);
+    key('Delete', false, false, page.querySelector('input[type="search"]')!);
+    expect(editor.items()).toHaveLength(2);
+    clickButtonWithText(controls, 'Bloquear');
+    await fixture.whenStable();
+    expect(editor.selected()).toBeUndefined();
+    page.querySelector<HTMLButtonElement>('[aria-label="Desbloquear Silla Escandinava 2"]')!.click();
+    await fixture.whenStable();
+    expect(editor.selected()?.locked).toBe(false);
+    key('Delete');
+    key('z', true);
+    key('Escape');
+    expect(editor.items()).toHaveLength(2);
+    expect(editor.selected()).toBeUndefined();
+    expect(GLTFLoader.prototype.loadAsync).toHaveBeenCalledOnce();
   });
 
   it('searches and filters Muvia catalog products, identifies 3D availability, places multiple instances via click and drag-drop, and reuses cached GLB models', async () => {

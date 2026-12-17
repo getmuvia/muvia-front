@@ -1,0 +1,10 @@
+@if (handles(); as view) {
+  <div #arrow class="pointer-events-auto absolute grid size-11 -translate-x-1/2 -translate-y-full touch-none cursor-ns-resize place-items-center"
+    [style.left.px]="view.arrowX" [style.top.px]="view.arrowY"
+    [title]="'virtualRoom.elevation' | translate" aria-hidden="true"
+    (pointerdown)="start($event)">
+    <svg viewBox="0 0 24 40" class="pointer-events-none h-full fill-link stroke-canvas">
+      <path d="M12 1 2 15h7v24h6V15h7Z" />
+    </svg>
+  </div>
+}

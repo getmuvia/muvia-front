@@ -3,11 +3,13 @@ import {
   EMPTY_ROOM,
   type DragMode,
   type Room,
-  type RoomDimensions,
   type ViewMode,
   type Wall,
 } from '../models/room';
-import type { PlacedFurniture, RoomProductItem } from '../models/room-furniture';
+import type { PlacedFurniture } from '../models/room-furniture';
+import type { FurnitureEditor } from '../services/furniture-editor';
+import type { FurnitureModels } from './furniture-models';
+import { bindFurniturePointer } from './furniture-pointer';
 import { createRoomNavigation } from './room-camera';
 import type { MoveDirection } from './room-first-person';
 import { createFurnitureLayer } from './room-furniture-layer';
@@ -31,7 +33,12 @@ export interface NormalizedDropPoint {
   readonly ndcY: number;
 }
 
-export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomViewportCallbacks) {
+export function attachRoomViewport(
+  canvas: HTMLCanvasElement,
+  models: FurnitureModels,
+  editor: FurnitureEditor,
+  callbacks: RoomViewportCallbacks,
+) {
   const styles = getComputedStyle(canvas);
   const color = (token: string) => new Color(styles.getPropertyValue(token).trim());
   const palette = {
@@ -44,7 +51,7 @@ export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomVie
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
   const rootScene = new Scene();
-  const furniture = createFurnitureLayer(() => draw());
+  const furniture = createFurnitureLayer(models, color('--color-action'));
   rootScene.add(furniture.group);
 
   let current: ReturnType<typeof createRoomScene> | undefined;
@@ -53,6 +60,8 @@ export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomVie
   let viewportHeight = 0;
 
   const navigation = createRoomNavigation(EMPTY_ROOM, canvas, () => draw());
+
+  const stopPointer = bindFurniturePointer(canvas, navigation.activeCamera, furniture, editor);
 
   function draw(): void {
     if (!current || !viewportWidth || !viewportHeight) return;
@@ -96,26 +105,12 @@ export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomVie
       navigation.setRoom(room, !resetCamera);
       draw();
     },
-    placeFurniture(
-      instanceId: string,
-      item: RoomProductItem,
-      room: RoomDimensions,
-      existing: readonly PlacedFurniture[],
-      drop?: NormalizedDropPoint,
-    ): Promise<PlacedFurniture> {
-      const target = drop
-        ? furniture.projectFloorPoint(drop.ndcX, drop.ndcY, navigation.activeCamera())
-        : undefined;
-      return furniture.place(instanceId, item, room, existing, target);
+    projectDrop(drop: NormalizedDropPoint) {
+      return furniture.projectFloorPoint(drop.ndcX, drop.ndcY, navigation.activeCamera());
     },
-    clampFurniture(room: RoomDimensions, items: readonly PlacedFurniture[]): PlacedFurniture[] {
-      return furniture.clampAll(room, items);
-    },
-    removeFurniture(instanceId: string) {
-      furniture.remove(instanceId);
-    },
-    clearFurniture() {
-      furniture.clear();
+    syncFurniture(items: readonly PlacedFurniture[], selected?: string) {
+      furniture.sync(items, selected);
+      draw();
     },
     setMode(mode: ViewMode) {
       navigation.setMode(mode);
@@ -143,6 +138,7 @@ export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomVie
     },
     dispose() {
       observer.disconnect();
+      stopPointer();
       navigation.dispose();
       furniture.dispose();
       if (current) {

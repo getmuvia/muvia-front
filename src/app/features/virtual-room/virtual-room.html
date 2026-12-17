@@ -17,12 +17,14 @@
   <div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
     <section
       #stage
-      class="min-w-0 border bg-canvas lg:col-span-2"
+      class="flex min-w-0 flex-col border bg-canvas lg:col-span-2 lg:h-dvh"
+      [class.lg:max-h-(--container-4xl)]="!isFullscreen()"
       [class.border-line]="!dropActive()"
       [class.border-link]="dropActive()"
       [class.lg:sticky]="!isFullscreen()"
-      [class.lg:top-4]="!isFullscreen()"
+      [class.lg:top-0]="!isFullscreen()"
       [class.fixed]="isFullscreen()"
+      [class.landscape:flex-row]="isFullscreen()"
       [class.inset-0]="isFullscreen()"
       [class.z-50]="isFullscreen()"
       [class.h-dvh]="isFullscreen()"
@@ -30,6 +32,8 @@
       [class.border-0]="isFullscreen()"
     >
       <app-room-viewer-controls
+        class="block min-h-0 min-w-0 lg:flex-1"
+        [class.flex-1]="isFullscreen()"
         [viewMode]="viewMode()"
         [dragMode]="dragMode()"
         [showDimensions]="showDimensions()"
@@ -64,11 +68,15 @@
           >
             <canvas
               #viewport
+              tabindex="0"
               role="img"
               class="block size-full touch-none"
               [attr.aria-label]="'virtualRoom.description' | translate"
               (webglcontextlost)="state.set('error')"
             ></canvas>
+            @if (lastFrame(); as frame) {
+              <app-furniture-handles [frame]="frame" />
+            }
           </div>
           @if (dropActive()) {
             <p
@@ -86,6 +94,15 @@
           }
         }
       </app-room-viewer-controls>
+      @if (editor.items().length || editor.canUndo() || editor.canRedo()) {
+        <app-furniture-controls
+          class="block shrink-0"
+          [class.landscape:w-72]="isFullscreen()"
+          [class.landscape:overflow-y-auto]="isFullscreen()"
+          [class.landscape:border-l]="isFullscreen()"
+          [class.border-line]="isFullscreen()"
+        />
+      }
     </section>
 
     <aside class="min-w-0">
@@ -113,8 +130,8 @@
           [class.border-transparent]="activeTab() !== 'catalog'"
         >
           {{ 'virtualRoom.catalogTab' | translate }}
-          @if (placedFurniture().length) {
-            <span>({{ placedFurniture().length }})</span>
+          @if (editor.items().length) {
+            <span>({{ editor.items().length }})</span>
           }
         </button>
       </div>
@@ -122,19 +139,17 @@
       @if (activeTab() === 'room') {
         <app-room-settings
           [(room)]="room"
-          [hasFurniture]="placedFurniture().length > 0"
+          [hasFurniture]="editor.items().length > 0"
           (focusWall)="focusWall($event)"
           (templateApplied)="onTemplateApplied()"
           class="block min-w-0"
         />
       } @else {
         <app-room-catalog
-          [placed]="placedFurniture()"
           [loadingProductId]="loadingProductId()"
           [errorMessage]="catalogError()"
           (addProduct)="addCatalogProduct($event)"
-          (addExisting)="addExistingProduct($event)"
-          (removeInstance)="removeFurnitureInstance($event)"
+          (addExisting)="addCatalogProduct($event)"
           (dragProductChange)="setDraggedProduct($event)"
           class="block min-w-0"
         />
