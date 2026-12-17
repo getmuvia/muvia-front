@@ -1,0 +1,36 @@
+<svg
+  class="pointer-events-none absolute inset-0 block size-full overflow-hidden text-ink"
+  aria-hidden="true"
+>
+  @for (item of measurements(); track item.id) {
+    <line
+      [attr.data-measurement-line]="item.id"
+      [attr.x1]="item.x1"
+      [attr.y1]="item.y1"
+      [attr.x2]="item.x2"
+      [attr.y2]="item.y2"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-dasharray="5 4"
+    />
+    <circle [attr.cx]="item.x1" [attr.cy]="item.y1" r="2.5" fill="currentColor" />
+    <circle [attr.cx]="item.x2" [attr.cy]="item.y2" r="2.5" fill="currentColor" />
+  }
+  @for (item of measurements(); track item.id) {
+    <foreignObject
+      [attr.x]="item.labelX - 120"
+      [attr.y]="item.labelY - 24"
+      width="240"
+      height="48"
+    >
+      <div class="flex size-full items-center justify-center">
+        <span
+          [attr.data-measurement-label]="item.id"
+          class="w-max rounded-control border border-line bg-canvas px-2 py-1 text-ink type-caption"
+        >
+          <strong class="font-semibold">{{ item.label }}</strong> · {{ item.value }}
+        </span>
+      </div>
+    </foreignObject>
+  }
+</svg>

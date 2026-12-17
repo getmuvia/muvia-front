@@ -49,7 +49,7 @@
 
   <fieldset class="min-w-0 pb-5 disabled:opacity-50" [disabled]="!!error()">
     <legend class="mb-3 font-semibold type-control">{{ 'virtualRoom.openings' | translate }}</legend>
-    <app-room-openings [(room)]="room" [(opposite)]="opposite" />
+    <app-room-openings [(room)]="room" (focusWall)="focusWall.emit($event)" />
   </fieldset>
 
   <section>

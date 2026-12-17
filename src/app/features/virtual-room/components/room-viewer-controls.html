@@ -1,0 +1,193 @@
+<div class="flex h-full flex-col">
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-3 py-2 type-caption">
+    <div
+      role="group"
+      [attr.aria-label]="'virtualRoom.viewMode' | translate"
+      class="flex flex-wrap gap-1"
+    >
+      @for (mode of modes; track mode.id) {
+        <button
+          type="button"
+          [attr.aria-pressed]="viewMode() === mode.id"
+          (click)="viewModeChange.emit(mode.id)"
+          class="flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-2.5 py-1.5 hover:border-ink aria-pressed:border-link aria-pressed:bg-action/15"
+        >
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">{{ mode.icon }}</span>
+          <span>{{ mode.label | translate }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="flex items-center gap-1">
+      <button
+        type="button"
+        [attr.aria-pressed]="showDimensions()"
+        [attr.aria-label]="
+          (showDimensions() ? 'common.hideDimensions' : 'common.showDimensions') | translate
+        "
+        [title]="
+          (showDimensions() ? 'common.hideDimensions' : 'common.showDimensions') | translate
+        "
+        (click)="toggleDimensions.emit()"
+        class="flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-2.5 hover:border-ink aria-pressed:border-link aria-pressed:bg-action/15"
+      >
+        <span class="material-symbols-outlined icon-md" aria-hidden="true">straighten</span>
+        <span class="hidden sm:inline">{{
+          (showDimensions() ? 'common.hideDimensions' : 'common.showDimensions') | translate
+        }}</span>
+      </button>
+
+      <button
+        type="button"
+        [attr.aria-pressed]="fullscreen()"
+        [attr.aria-label]="
+          (fullscreen() ? 'virtualRoom.exitFullscreen' : 'virtualRoom.enterFullscreen') | translate
+        "
+        [title]="
+          (fullscreen() ? 'virtualRoom.exitFullscreen' : 'virtualRoom.enterFullscreen') | translate
+        "
+        (click)="toggleFullscreen.emit()"
+        class="grid size-11 shrink-0 cursor-pointer place-items-center border border-line hover:border-ink aria-pressed:border-link aria-pressed:bg-action/15"
+      >
+        <span class="material-symbols-outlined icon-md" aria-hidden="true">{{
+          fullscreen() ? 'fullscreen_exit' : 'fullscreen'
+        }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div
+    class="relative grid min-h-0 flex-1 w-full place-items-center bg-linear-to-b from-line/40 to-canvas"
+    [class.aspect-square]="!fullscreen()"
+    [class.sm:aspect-video]="!fullscreen()"
+    [class.lg:aspect-square]="!fullscreen()"
+    [class.max-h-(--container-2xl)]="!fullscreen()"
+  >
+    <ng-content />
+
+    @if (ready() && viewMode() === 'first-person') {
+      <div
+        role="group"
+        [attr.aria-label]="'virtualRoom.moveControls' | translate"
+        class="absolute bottom-3 left-3 z-10 grid grid-cols-3 gap-1 border border-line bg-canvas p-1.5"
+      >
+        <span></span>
+        <button
+          type="button"
+          class="grid size-11 cursor-pointer place-items-center border border-line hover:bg-paper"
+          [attr.aria-label]="'virtualRoom.moveForward' | translate"
+          [title]="'virtualRoom.moveForward' | translate"
+          (pointerdown)="startHold('forward')"
+          (pointerup)="endHold('forward')"
+          (pointerleave)="endHold('forward')"
+          (pointercancel)="endHold('forward')"
+          (click)="tapMove('forward')"
+        >
+          <span class="material-symbols-outlined icon-md" aria-hidden="true">arrow_upward</span>
+        </button>
+        <span></span>
+
+        <button
+          type="button"
+          class="grid size-11 cursor-pointer place-items-center border border-line hover:bg-paper"
+          [attr.aria-label]="'virtualRoom.moveLeft' | translate"
+          [title]="'virtualRoom.moveLeft' | translate"
+          (pointerdown)="startHold('left')"
+          (pointerup)="endHold('left')"
+          (pointerleave)="endHold('left')"
+          (pointercancel)="endHold('left')"
+          (click)="tapMove('left')"
+        >
+          <span class="material-symbols-outlined icon-md" aria-hidden="true">arrow_back</span>
+        </button>
+        <button
+          type="button"
+          class="grid size-11 cursor-pointer place-items-center border border-line hover:bg-paper"
+          [attr.aria-label]="'virtualRoom.moveBackward' | translate"
+          [title]="'virtualRoom.moveBackward' | translate"
+          (pointerdown)="startHold('backward')"
+          (pointerup)="endHold('backward')"
+          (pointerleave)="endHold('backward')"
+          (pointercancel)="endHold('backward')"
+          (click)="tapMove('backward')"
+        >
+          <span class="material-symbols-outlined icon-md" aria-hidden="true">arrow_downward</span>
+        </button>
+        <button
+          type="button"
+          class="grid size-11 cursor-pointer place-items-center border border-line hover:bg-paper"
+          [attr.aria-label]="'virtualRoom.moveRight' | translate"
+          [title]="'virtualRoom.moveRight' | translate"
+          (pointerdown)="startHold('right')"
+          (pointerup)="endHold('right')"
+          (pointerleave)="endHold('right')"
+          (pointercancel)="endHold('right')"
+          (click)="tapMove('right')"
+        >
+          <span class="material-symbols-outlined icon-md" aria-hidden="true">arrow_forward</span>
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas px-3 py-2 type-caption">
+    @if (viewMode() === 'perspective') {
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          [attr.aria-pressed]="dragMode() === 'orbit'"
+          (click)="dragModeChange.emit('orbit')"
+          class="flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-2.5 hover:border-ink aria-pressed:border-link aria-pressed:bg-action/15"
+        >
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">3d_rotation</span>
+          <span>{{ 'virtualRoom.orbit' | translate }}</span>
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="dragMode() === 'pan'"
+          (click)="dragModeChange.emit('pan')"
+          class="flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-2.5 hover:border-ink aria-pressed:border-link aria-pressed:bg-action/15"
+        >
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">open_with</span>
+          <span>{{ 'virtualRoom.pan' | translate }}</span>
+        </button>
+      </div>
+    } @else if (viewMode() === 'top') {
+      <span>{{ 'virtualRoom.topHint' | translate }}</span>
+    } @else {
+      <span>{{ 'virtualRoom.firstPersonHint' | translate }}</span>
+    }
+
+    <div class="flex items-center gap-1">
+      <button
+        type="button"
+        [disabled]="!ready()"
+        [attr.aria-label]="'virtualRoom.zoomOut' | translate"
+        [title]="'virtualRoom.zoomOut' | translate"
+        (click)="zoom.emit(-1)"
+        class="grid size-11 cursor-pointer place-items-center border border-line hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span class="material-symbols-outlined icon-md" aria-hidden="true">remove</span>
+      </button>
+      <button
+        type="button"
+        [disabled]="!ready()"
+        [attr.aria-label]="'virtualRoom.zoomIn' | translate"
+        [title]="'virtualRoom.zoomIn' | translate"
+        (click)="zoom.emit(1)"
+        class="grid size-11 cursor-pointer place-items-center border border-line hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span class="material-symbols-outlined icon-md" aria-hidden="true">add</span>
+      </button>
+      <button
+        type="button"
+        [disabled]="!ready()"
+        (click)="resetView.emit()"
+        class="flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-3 hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span class="material-symbols-outlined icon-sm" aria-hidden="true">restart_alt</span>
+        <span>{{ 'virtualRoom.resetView' | translate }}</span>
+      </button>
+    </div>
+  </div>
+</div>

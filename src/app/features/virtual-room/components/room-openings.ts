@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, model, output, signal } from '@angular/core';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
-import { oppositeSide, WALLS, wallLength, type Opening, type Room, type Wall } from '../models/room';
+import { WALLS, wallLength, type Opening, type Room, type Wall } from '../models/room';
 import { centimetres, metres, openingError } from '../models/room-validation';
 
 interface OpeningDraft {
@@ -25,7 +25,7 @@ function floorMillimetres(value: number): number {
 })
 export class RoomOpenings {
   readonly room = model.required<Room>();
-  readonly opposite = model.required<boolean>();
+  readonly focusWall = output<Wall>();
   protected readonly draft = signal<OpeningDraft | null>(null);
   readonly editing = computed(() => this.draft() !== null);
   protected readonly walls = WALLS;
@@ -68,7 +68,7 @@ export class RoomOpenings {
 
   protected add(kind: Opening['kind']): void {
     const door = kind === 'door';
-    const wall: Wall = this.opposite() ? 'front' : 'back';
+    const wall: Wall = 'back';
     const span = wallLength(this.room(), wall);
     const width = Math.min(door ? 0.9 : 1.2, span);
     const sill = door ? 0 : floorMillimetres(Math.min(0.9, this.room().height / 2));
@@ -83,7 +83,7 @@ export class RoomOpenings {
   }
 
   protected edit(opening: Opening, index = -1): void {
-    this.opposite.set(oppositeSide(opening.wall));
+    this.focusWall.emit(opening.wall);
     this.draft.set({
       index,
       kind: opening.kind,
@@ -96,7 +96,7 @@ export class RoomOpenings {
   }
 
   protected changeWall(wall: Wall): void {
-    this.opposite.set(oppositeSide(wall));
+    this.focusWall.emit(wall);
     this.draft.update((d) => d && { ...d, wall });
   }
 
@@ -111,7 +111,7 @@ export class RoomOpenings {
     const openings = [...this.room().openings];
     openings[draft.index < 0 ? openings.length : draft.index] = opening;
     this.room.update((room) => ({ ...room, openings }));
-    this.opposite.set(oppositeSide(opening.wall));
+    this.focusWall.emit(opening.wall);
     this.draft.set(null);
   }
 

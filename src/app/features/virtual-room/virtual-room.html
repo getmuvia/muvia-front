@@ -15,43 +15,69 @@
   </header>
 
   <div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
-  <section class="min-w-0 lg:sticky lg:top-4 lg:col-span-2">
-  <div class="relative grid aspect-square max-h-(--container-2xl) w-full place-items-center border border-line bg-linear-to-b from-line/40 to-canvas sm:aspect-video lg:aspect-square">
-    @if (state() === 'error') {
-      <div class="max-w-md p-5 text-center">
-        <p role="alert" class="type-body">{{ 'virtualRoom.error' | translate }}</p>
-        <button
-          type="button"
-          class="mt-4 min-h-(--control-height) cursor-pointer bg-action px-5 text-on-action type-control"
-          (click)="state.set('loading')"
-        >
-          {{ 'common.retry' | translate }}
-        </button>
-      </div>
-    } @else {
-      <div class="absolute inset-5 sm:inset-8 lg:inset-10">
-        <canvas
-          #viewport
-          role="img"
-          class="block size-full"
-          [attr.aria-label]="'virtualRoom.description' | translate"
-          (webglcontextlost)="state.set('error')"
-        ></canvas>
-      </div>
-      @if (state() === 'loading') {
-        <p role="status" class="type-body">{{ 'catalog.loading3dViewer' | translate }}</p>
-      }
-    }
-  </div>
-  <div class="flex items-center justify-between gap-3 border-b border-line py-2 type-caption">
-    <span>{{ (opposite() ? 'virtualRoom.frontView' : 'virtualRoom.backView') | translate }}</span>
-    <button type="button" (click)="opposite.set(!opposite())"
-      class="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 font-medium hover:underline">
-      <span class="material-symbols-outlined icon-md" aria-hidden="true">3d_rotation</span>
-      {{ 'virtualRoom.flip' | translate }}
-    </button>
-  </div>
-  </section>
-  <app-room-settings [(room)]="room" [(opposite)]="opposite" class="min-w-0" />
+    <section
+      #stage
+      class="min-w-0 border border-line bg-canvas lg:col-span-2"
+      [class.lg:sticky]="!isFullscreen()"
+      [class.lg:top-4]="!isFullscreen()"
+      [class.fixed]="isFullscreen()"
+      [class.inset-0]="isFullscreen()"
+      [class.z-50]="isFullscreen()"
+      [class.h-dvh]="isFullscreen()"
+      [class.w-screen]="isFullscreen()"
+      [class.border-0]="isFullscreen()"
+    >
+      <app-room-viewer-controls
+        [viewMode]="viewMode()"
+        [dragMode]="dragMode()"
+        [showDimensions]="showDimensions()"
+        [fullscreen]="isFullscreen()"
+        [ready]="state() === 'ready'"
+        (viewModeChange)="setViewMode($event)"
+        (dragModeChange)="setDragMode($event)"
+        (zoom)="zoom($event)"
+        (resetView)="resetView()"
+        (toggleDimensions)="toggleDimensions()"
+        (toggleFullscreen)="toggleFullscreen()"
+        (stepMove)="stepMove($event)"
+        (holdMove)="holdMove($event)"
+      >
+        @if (state() === 'error') {
+          <div class="max-w-md p-5 text-center">
+            <p role="alert" class="type-body">{{ 'virtualRoom.error' | translate }}</p>
+            <button
+              type="button"
+              class="mt-4 min-h-(--control-height) cursor-pointer bg-action px-5 text-on-action type-control"
+              (click)="state.set('loading')"
+            >
+              {{ 'common.retry' | translate }}
+            </button>
+          </div>
+        } @else {
+          <div class="absolute inset-0">
+            <canvas
+              #viewport
+              role="img"
+              class="block size-full touch-none"
+              [attr.aria-label]="'virtualRoom.description' | translate"
+              (webglcontextlost)="state.set('error')"
+            ></canvas>
+          </div>
+          @if (showDimensions() && state() === 'ready') {
+            <app-room-dimension-overlay [measurements]="projectedMeasurements()" />
+          }
+          @if (state() === 'loading') {
+            <p role="status" class="z-10 type-body">{{ 'catalog.loading3dViewer' | translate }}</p>
+          }
+        }
+      </app-room-viewer-controls>
+    </section>
+
+    <app-room-settings
+      [(room)]="room"
+      (focusWall)="focusWall($event)"
+      (templateApplied)="onTemplateApplied()"
+      class="min-w-0"
+    />
   </div>
 </main>

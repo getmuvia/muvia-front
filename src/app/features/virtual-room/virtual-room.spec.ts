@@ -76,7 +76,7 @@ describe('VirtualRoom', () => {
     fixture.destroy();
     expect(disconnect).toHaveBeenCalledOnce();
     expect(geometry).toHaveBeenCalledTimes(2);
-    expect(material).toHaveBeenCalledTimes(4);
+    expect(material).toHaveBeenCalledTimes(5);
     expect(renderer.dispose).toHaveBeenCalledOnce();
     expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
   });
@@ -89,7 +89,7 @@ describe('VirtualRoom', () => {
     await fixture.whenStable();
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('WebGL 2');
-    expect(page.querySelector('button')).not.toBeNull();
+    expect(page.textContent).toContain('Reintentar');
     expect(page.querySelector('canvas')).toBeNull();
   });
 
@@ -194,7 +194,6 @@ describe('VirtualRoom', () => {
     select.selectedIndex = 2; // front
     select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
-    expect(page.textContent).toContain('Frente y derecha');
 
     setInput(page.querySelector<HTMLInputElement>('input[name="offset"]')!, '350');
     await fixture.whenStable();
@@ -211,6 +210,9 @@ describe('VirtualRoom', () => {
 
     clickButtonWithText(page, '+ Ventana');
     await fixture.whenStable();
+    const windowWall = page.querySelector<HTMLSelectElement>('select')!;
+    windowWall.selectedIndex = 2; // front
+    windowWall.dispatchEvent(new Event('change'));
     setInput(page.querySelector<HTMLInputElement>('input[name="offset"]')!, '50');
     setInput(page.querySelector<HTMLInputElement>('input[name="sill"]')!, '100');
     await fixture.whenStable();
@@ -225,5 +227,81 @@ describe('VirtualRoom', () => {
     page.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Puerta 1"]')!.click();
     await fixture.whenStable();
     expect(page.querySelectorAll('li')).toHaveLength(1);
+  });
+
+  it('switches between perspective, top, and first-person views with zoom, pan mode, movement, and reset', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 600);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    const initialRenderCount = renderer.render.mock.calls.length;
+
+    clickButtonWithText(page, 'Desplazar');
+    await fixture.whenStable();
+    expect(
+      page.querySelector('button[aria-pressed="true"] span:last-child')?.textContent,
+    ).toBeDefined();
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="Acercar"]')!.click();
+    page.querySelector<HTMLButtonElement>('button[aria-label="Alejar"]')!.click();
+    expect(renderer.render.mock.calls.length).toBe(initialRenderCount + 2);
+
+    clickButtonWithText(page, 'Superior');
+    await fixture.whenStable();
+    expect(page.textContent).toContain('Arrastra para desplazar el plano');
+
+    clickButtonWithText(page, 'Primera persona');
+    await fixture.whenStable();
+    expect(page.textContent).toContain('Arrastra para mirar');
+    const forwardButton = page.querySelector<HTMLButtonElement>('button[aria-label="Avanzar"]')!;
+    expect(forwardButton).not.toBeNull();
+    const beforeWalk = renderer.render.mock.calls.length;
+    forwardButton.click();
+    expect(renderer.render.mock.calls.length).toBe(beforeWalk + 1);
+
+    clickButtonWithText(page, 'Restablecer vista');
+    expect(renderer.render.mock.calls.length).toBe(beforeWalk + 2);
+    // Switching modes must reuse the existing WebGLRenderer instance.
+    expect(WebGLRenderer).toHaveBeenCalledOnce();
+  });
+
+  it('toggles projected room and opening measurements and fullscreen presentation', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 800);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+
+    clickButtonWithText(page, 'Dormitorio');
+    await fixture.whenStable();
+    expect(page.querySelector('app-room-dimension-overlay')).toBeNull();
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="Mostrar medidas"]')!.click();
+    await fixture.whenStable();
+    const overlay = page.querySelector('app-room-dimension-overlay')!;
+    expect(overlay).not.toBeNull();
+    expect(overlay.querySelector('[data-measurement-label="room-width"]')?.textContent).toContain(
+      '360 cm',
+    );
+    expect(overlay.querySelector('[data-measurement-label="opening-0"]')?.textContent).toContain(
+      '85 × 210 cm',
+    );
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="Ocultar medidas"]')!.click();
+    await fixture.whenStable();
+    expect(page.querySelector('app-room-dimension-overlay')).toBeNull();
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="Pantalla completa"]')!.click();
+    await fixture.whenStable();
+    expect(
+      page.querySelector<HTMLButtonElement>('button[aria-label="Salir de pantalla completa"]'),
+    ).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    expect(
+      page.querySelector<HTMLButtonElement>('button[aria-label="Pantalla completa"]'),
+    ).not.toBeNull();
   });
 });

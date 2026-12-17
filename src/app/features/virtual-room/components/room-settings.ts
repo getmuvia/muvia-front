@@ -1,6 +1,21 @@
-import { ChangeDetectionStrategy, Component, linkedSignal, model, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  linkedSignal,
+  model,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
-import { FINISHES, FLOOR_TYPES, TEMPLATES, type Room, type RoomDimensions } from '../models/room';
+import {
+  FINISHES,
+  FLOOR_TYPES,
+  TEMPLATES,
+  type Room,
+  type RoomDimensions,
+  type Wall,
+} from '../models/room';
 import { centimetres, dimensionError, metres } from '../models/room-validation';
 import { RoomOpenings } from './room-openings';
 
@@ -22,7 +37,8 @@ function dimensionsOf(room: RoomDimensions): Record<keyof RoomDimensions, string
 })
 export class RoomSettings {
   readonly room = model.required<Room>();
-  readonly opposite = model.required<boolean>();
+  readonly focusWall = output<Wall>();
+  readonly templateApplied = output<void>();
   private readonly openings = viewChild.required(RoomOpenings);
   protected readonly templates = ['empty', 'bedroom', 'living', 'office'] as const;
   protected readonly finishes = FINISHES;
@@ -33,9 +49,18 @@ export class RoomSettings {
     computation: (room, previous) => {
       if (!previous) return dimensionsOf(room);
       return {
-        width: metres(previous.value.width) === room.width ? previous.value.width : centimetres(room.width),
-        depth: metres(previous.value.depth) === room.depth ? previous.value.depth : centimetres(room.depth),
-        height: metres(previous.value.height) === room.height ? previous.value.height : centimetres(room.height),
+        width:
+          metres(previous.value.width) === room.width
+            ? previous.value.width
+            : centimetres(room.width),
+        depth:
+          metres(previous.value.depth) === room.depth
+            ? previous.value.depth
+            : centimetres(room.depth),
+        height:
+          metres(previous.value.height) === room.height
+            ? previous.value.height
+            : centimetres(room.height),
       };
     },
   });
@@ -64,7 +89,11 @@ export class RoomSettings {
       this.pending.set(null);
       return;
     }
-    if (this.openings().editing() || this.error() || !this.templates.some((key) => this.selected(key))) {
+    if (
+      this.openings().editing() ||
+      this.error() ||
+      !this.templates.some((key) => this.selected(key))
+    ) {
       this.pending.set(name);
       return;
     }
@@ -74,10 +103,10 @@ export class RoomSettings {
   protected applyTemplate(name: TemplateName): void {
     this.openings().cancel();
     this.room.set(TEMPLATES[name]);
-    this.opposite.set(false);
     this.values.set(dimensionsOf(TEMPLATES[name]));
     this.error.set(null);
     this.pending.set(null);
+    this.templateApplied.emit();
   }
 
   protected resize(key: keyof RoomDimensions, value: string): void {

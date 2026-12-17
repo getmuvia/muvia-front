@@ -1,7 +1,15 @@
-import { Box3, Color, LineSegments, Matrix4, Mesh, MeshLambertMaterial, Vector3 } from 'three';
-import { EMPTY_ROOM, TEMPLATES, type Room } from '../models/room';
-import { createRoomCamera } from './room-camera';
+import {
+  Box3,
+  Color,
+  LineSegments,
+  Mesh,
+  MeshLambertMaterial,
+  PerspectiveCamera,
+  Vector3,
+} from 'three';
+import { EMPTY_ROOM, TEMPLATES, WALLS, type Room } from '../models/room';
 import { createRoomScene, type RoomPalette } from './room-scene';
+import { WALL_THICKNESS } from './wall';
 
 function palette(): RoomPalette {
   return {
@@ -12,68 +20,111 @@ function palette(): RoomPalette {
   };
 }
 
-function sampleScene(room: Room = EMPTY_ROOM, opposite = false) {
-  return createRoomScene(room, palette(), opposite);
+function sampleScene(room: Room = EMPTY_ROOM) {
+  return createRoomScene(room, palette());
 }
 
-describe('Virtual room geometry', () => {
-  it('places the finished floor at zero and keeps the walls outside the usable area', () => {
-    const { scene, dispose } = sampleScene();
+describe('Virtual room geometry and wall occlusion', () => {
+  it('places the floor at zero, ceiling at room height, and all four walls outside the usable interior', () => {
+    const { scene, walls, ceiling, dispose } = sampleScene();
     const { width, height, depth } = EMPTY_ROOM;
-    const bounds = scene.children
-      .filter((object) => object instanceof Mesh)
-      .map((mesh) => new Box3().setFromObject(mesh));
-    const floor = bounds.find((box) => box.min.y < 0)!;
-    expect(floor.max.y).toBeCloseTo(0);
-    expect(floor.max.x).toBeCloseTo(width / 2);
-    expect(floor.max.z).toBeCloseTo(depth / 2);
-    const walls = bounds.filter((box) => Math.abs(box.max.y - height) < 1e-6);
-    expect(walls).toHaveLength(3);
-    for (const wall of walls) {
-      expect(wall.max.x <= -width / 2 + 1e-6 || wall.max.z <= -depth / 2 + 1e-6).toBe(true);
+
+    const directMeshes = scene.children.filter((object): object is Mesh => object instanceof Mesh);
+    const floorBox = directMeshes
+      .map((mesh) => new Box3().setFromObject(mesh))
+      .find((box) => box.min.y < 0)!;
+    expect(floorBox.max.y).toBeCloseTo(0);
+    expect(floorBox.max.x).toBeCloseTo(width / 2 + WALL_THICKNESS);
+    expect(floorBox.max.z).toBeCloseTo(depth / 2 + WALL_THICKNESS);
+
+    const ceilingBox = new Box3().setFromObject(ceiling);
+    expect(ceilingBox.min.y).toBeCloseTo(height);
+    expect(ceiling.visible).toBe(false);
+
+    for (const wall of WALLS) {
+      const box = new Box3().setFromObject(walls[wall]);
+      const outsideX = box.max.x <= -width / 2 + 0.02 || box.min.x >= width / 2 - 0.02;
+      const outsideZ = box.max.z <= -depth / 2 + 0.02 || box.min.z >= depth / 2 - 0.02;
+      expect(outsideX || outsideZ).toBe(true);
     }
     dispose();
   });
 
-  it('cuts clear openings for doors and windows and flips to the opposite walls', () => {
+  it('automatically hides obstructing walls in perspective and shows enclosure in top and first-person modes', () => {
+    const { walls, ceiling, updateVisibility, dispose } = sampleScene();
+    const camera = new PerspectiveCamera(45, 1, 0.1, 100);
+
+    camera.position.set(4, 3, 5);
+    const frontRightCutaway = updateVisibility(camera, 'perspective');
+    expect([...frontRightCutaway].sort()).toEqual(['back', 'left']);
+    expect(walls.back.visible).toBe(true);
+    expect(walls.left.visible).toBe(true);
+    expect(walls.front.visible).toBe(false);
+    expect(walls.right.visible).toBe(false);
+    expect(ceiling.visible).toBe(false);
+
+    camera.position.set(-4, 3, -5);
+    const backLeftCutaway = updateVisibility(camera, 'perspective');
+    expect([...backLeftCutaway].sort()).toEqual(['front', 'right']);
+    expect(walls.front.visible).toBe(true);
+    expect(walls.right.visible).toBe(true);
+    expect(walls.back.visible).toBe(false);
+    expect(walls.left.visible).toBe(false);
+
+    camera.position.set(0, 2.5, 5);
+    const frontStage = updateVisibility(camera, 'perspective');
+    expect([...frontStage].sort()).toEqual(['back', 'left', 'right']);
+    expect(walls.front.visible).toBe(false);
+
+    const topVisible = updateVisibility(camera, 'top');
+    expect(topVisible.size).toBe(4);
+    expect(ceiling.visible).toBe(false);
+
+    const firstPersonVisible = updateVisibility(camera, 'first-person');
+    expect(firstPersonVisible.size).toBe(4);
+    expect(ceiling.visible).toBe(true);
+    dispose();
+  });
+
+  it('cuts clear openings for doors and windows on every wall', () => {
     const room: Room = {
       ...EMPTY_ROOM,
+      wallColor: 'graphite',
       openings: [
         { kind: 'window', wall: 'back', offset: 1.2, width: 1.4, height: 1.1, sill: 0.9 },
         { kind: 'door', wall: 'front', offset: 0.5, width: 0.9, height: 2.1, sill: 0 },
       ],
     };
-    const backView = sampleScene(room, false);
+    const { walls, dispose } = sampleScene(room);
+
     const windowCenter = new Vector3(
       1.2 + 0.7 - room.width / 2,
       0.9 + 0.55,
-      -room.depth / 2 - 0.06,
+      -room.depth / 2 - WALL_THICKNESS / 2,
     );
-    const backWallSolids = backView.scene.children.filter(
+    const backSolids = walls.back.children.filter(
       (object): object is Mesh =>
         object instanceof Mesh &&
-        (object.material as MeshLambertMaterial).color.getHex() === 0xfafaf8,
+        (object.material as MeshLambertMaterial).color.getHex() === 0x202c28,
     );
-    expect(
-      backWallSolids.some((mesh) => new Box3().setFromObject(mesh).containsPoint(windowCenter)),
-    ).toBe(false);
-    backView.dispose();
+    expect(backSolids.some((mesh) => new Box3().setFromObject(mesh).containsPoint(windowCenter))).toBe(
+      false,
+    );
 
-    const frontView = sampleScene(room, true);
     const doorCenter = new Vector3(
-      0.5 + 0.45 - room.width / 2,
+      room.width / 2 - (0.5 + 0.45),
       1.05,
-      -room.depth / 2 - 0.06,
+      room.depth / 2 + WALL_THICKNESS / 2,
     );
-    const frontWallSolids = frontView.scene.children.filter(
+    const frontSolids = walls.front.children.filter(
       (object): object is Mesh =>
         object instanceof Mesh &&
-        (object.material as MeshLambertMaterial).color.getHex() === 0xfafaf8,
+        (object.material as MeshLambertMaterial).color.getHex() === 0x202c28,
     );
-    expect(
-      frontWallSolids.some((mesh) => new Box3().setFromObject(mesh).containsPoint(doorCenter)),
-    ).toBe(false);
-    frontView.dispose();
+    expect(frontSolids.some((mesh) => new Box3().setFromObject(mesh).containsPoint(doorCenter))).toBe(
+      false,
+    );
+    dispose();
   });
 
   it('applies floor materials and omits seam geometry on smooth floors', () => {
@@ -84,25 +135,5 @@ describe('Virtual room geometry', () => {
     const smoothScene = sampleScene(TEMPLATES.office);
     expect(smoothScene.scene.children.some((child) => child instanceof LineSegments)).toBe(false);
     smoothScene.dispose();
-  });
-
-  it('fits the entire model without distortion after changing orientation', () => {
-    const { scene, dispose } = sampleScene(TEMPLATES.living);
-    const { camera, fit } = createRoomCamera(scene);
-    const bounds = new Box3().setFromObject(scene);
-    for (const aspect of [1, 2, 0.5]) {
-      fit(aspect);
-      const projection = new Matrix4().multiplyMatrices(
-        camera.projectionMatrix,
-        camera.matrixWorldInverse,
-      );
-      const projected = bounds.clone().applyMatrix4(projection);
-      const extent = projected.getSize(new Vector3());
-      expect(projected.getCenter(new Vector3()).length()).toBeCloseTo(0);
-      expect(Math.max(extent.x, extent.y)).toBeCloseTo(2);
-      expect(extent.z).toBeLessThan(2);
-      expect(camera.right / camera.top).toBeCloseTo(aspect);
-    }
-    dispose();
   });
 });

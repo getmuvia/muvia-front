@@ -1,12 +1,23 @@
-import { Color, WebGLRenderer } from 'three';
-import type { Room } from '../models/room';
-import { createRoomCamera } from './room-camera';
+import { type Camera, Color, WebGLRenderer } from 'three';
+import { EMPTY_ROOM, type DragMode, type Room, type ViewMode, type Wall } from '../models/room';
+import { createRoomNavigation } from './room-camera';
+import type { MoveDirection } from './room-first-person';
 import { createRoomScene } from './room-scene';
 
-export function attachRoomViewport(
-  canvas: HTMLCanvasElement,
-  onState: (state: 'ready' | 'error') => void,
-) {
+export interface RoomFrameSnapshot {
+  readonly camera: Camera;
+  readonly mode: ViewMode;
+  readonly visibleWalls: ReadonlySet<Wall>;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface RoomViewportCallbacks {
+  readonly onState: (state: 'ready' | 'error') => void;
+  readonly onFrame?: (snapshot: RoomFrameSnapshot) => void;
+}
+
+export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomViewportCallbacks) {
   const styles = getComputedStyle(canvas);
   const color = (token: string) => new Color(styles.getPropertyValue(token).trim());
   const palette = {
@@ -19,38 +30,77 @@ export function attachRoomViewport(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
   let current: ReturnType<typeof createRoomScene> | undefined;
-  let view: ReturnType<typeof createRoomCamera> | undefined;
-  let aspect = 0;
+  let visibleWalls: ReadonlySet<Wall> = new Set();
+  let viewportWidth = 0;
+  let viewportHeight = 0;
+
+  const navigation = createRoomNavigation(EMPTY_ROOM, canvas, () => draw());
 
   function draw(): void {
-    if (!current || !view || !aspect) return;
+    if (!current || !viewportWidth || !viewportHeight) return;
     try {
-      view.fit(aspect);
-      renderer.render(current.scene, view.camera);
-      onState('ready');
+      const camera = navigation.activeCamera();
+      const mode = navigation.mode();
+      visibleWalls = current.updateVisibility(camera, mode);
+      renderer.render(current.scene, camera);
+      callbacks.onState('ready');
+      callbacks.onFrame?.({
+        camera,
+        mode,
+        visibleWalls,
+        width: viewportWidth,
+        height: viewportHeight,
+      });
     } catch {
-      onState('error');
+      callbacks.onState('error');
     }
   }
 
   const observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
     if (!width || !height) return;
-    aspect = width / height;
+    viewportWidth = width;
+    viewportHeight = height;
+    navigation.fit(width / height);
     renderer.setSize(width, height, false);
     draw();
   });
   observer.observe(canvas);
 
   return {
-    update(room: Room, opposite: boolean) {
+    update(room: Room, resetCamera = false) {
       current?.dispose();
-      current = createRoomScene(room, palette, opposite);
-      view = createRoomCamera(current.scene);
+      current = createRoomScene(room, palette);
+      navigation.setRoom(room, !resetCamera);
+      draw();
+    },
+    setMode(mode: ViewMode) {
+      navigation.setMode(mode);
+    },
+    setDragMode(dragMode: DragMode) {
+      navigation.setDragMode(dragMode);
+    },
+    zoom(direction: 1 | -1) {
+      navigation.zoom(direction);
+    },
+    focusWall(wall: Wall) {
+      navigation.focusWall(wall, visibleWalls);
+    },
+    moveFirstPerson(forward: number, strafe: number) {
+      navigation.moveFirstPerson(forward, strafe);
+    },
+    holdFirstPerson(direction: MoveDirection, active: boolean) {
+      navigation.holdFirstPerson(direction, active);
+    },
+    resetView() {
+      navigation.reset();
+    },
+    refreshFrame() {
       draw();
     },
     dispose() {
       observer.disconnect();
+      navigation.dispose();
       current?.dispose();
       renderer.dispose();
       if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
