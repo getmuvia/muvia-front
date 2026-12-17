@@ -21,6 +21,8 @@ import { centimetres, dimensionError, metres } from '../models/room-validation';
 import { RoomOpenings } from './room-openings';
 import type { PlacedFurniture } from '../models/room-furniture';
 import { fitsRoom } from '../models/spatial-layout';
+import { insideRoom, parseScan } from '../models/room-scan';
+import example from '../models/example-scan.json';
 
 type TemplateName = keyof typeof TEMPLATES;
 
@@ -48,6 +50,34 @@ export class RoomSettings {
   protected readonly finishes = FINISHES;
   protected readonly floors = FLOOR_TYPES;
   protected readonly pending = signal<TemplateName | null>(null);
+  protected readonly candidate = signal<Room | null>(null);
+  protected readonly invalidScan = signal(false);
+  private request = 0;
+
+  protected async readScan(input?: HTMLInputElement): Promise<void> {
+    const file = input?.files?.[0];
+    if (input && !file) return;
+    if (input) input.value = '';
+    const request = ++this.request;
+    this.pending.set(null);
+    this.invalidScan.set(false);
+    this.candidate.set(null);
+    try {
+      if (file && file.size > 1_000_000) throw new Error('Scan too large');
+      const json = file ? await file.text() : JSON.stringify(example);
+      if (request === this.request) this.candidate.set(parseScan(json));
+    } catch {
+      if (request === this.request) this.invalidScan.set(true);
+    }
+  }
+
+  protected toggleScan(index?: number): void {
+    this.room.update(room => ({
+      ...room,
+      scanned: room.scanned?.map((item, i) =>
+        index === undefined || i === index ? { ...item, hidden: index === undefined || !item.hidden } : item),
+    }));
+  }
   protected readonly values = linkedSignal<Room, Record<keyof RoomDimensions, string>>({
     source: this.room,
     computation: (room, previous) => {
@@ -89,6 +119,9 @@ export class RoomSettings {
   }
 
   protected choose(name: TemplateName): void {
+    this.request++;
+    this.candidate.set(null);
+    this.invalidScan.set(false);
     if (!this.openings().editing() && !this.error() && !this.furniture().length && this.selected(name)) {
       this.pending.set(null);
       return;
@@ -106,9 +139,14 @@ export class RoomSettings {
   }
 
   protected applyTemplate(name: TemplateName): void {
+    this.replaceRoom(TEMPLATES[name]);
+  }
+
+  protected replaceRoom(room: Room): void {
+    this.candidate.set(null);
     this.openings().cancel();
-    this.room.set(TEMPLATES[name]);
-    this.values.set(dimensionsOf(TEMPLATES[name]));
+    this.room.set(room);
+    this.values.set(dimensionsOf(room));
     this.error.set(null);
     this.pending.set(null);
     this.templateApplied.emit();
@@ -119,7 +157,8 @@ export class RoomSettings {
     const { width, depth, height } = this.values();
     const dimensions = { width: metres(width), depth: metres(depth), height: metres(height) };
     this.error.set(dimensionError(dimensions, this.room().openings));
-    if (!this.error() && this.furniture().some((piece) => !fitsRoom(dimensions, piece))) {
+    if (!this.error() && (this.furniture().some((piece) => !fitsRoom(dimensions, piece)) ||
+        this.room().scanned?.some(item => !insideRoom(item, dimensions)))) {
       this.error.set('virtualRoom.resizeFurniture');
     }
     if (!this.error()) this.room.update((room) => ({ ...room, ...dimensions }));

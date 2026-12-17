@@ -1,4 +1,13 @@
 {
+  "virtualRoom.scanHelp": "Open a rectangular room from Muvia Scan on iPhone. The JSON stays in this browser.",
+  "virtualRoom.scanImport": "Import JSON",
+  "virtualRoom.scanDemo": "Synthetic example",
+  "virtualRoom.scanError": "Check the Muvia Scan JSON (up to 1 MB). A complete rectangular room with valid openings is required.",
+  "virtualRoom.scanReplace": "Replace the room and remove all products in the current design?",
+  "virtualRoom.scanObjects": "Green blocks show approximate objects for visual reference only. Hiding them keeps catalog products.",
+  "virtualRoom.scanShow": "Show",
+  "virtualRoom.scanHide": "Hide",
+  "virtualRoom.scanClear": "Empty scanned room",
   "virtualRoom.aiTab": "AI design",
   "virtualRoom.aiTitle": "Design your room",
   "virtualRoom.aiLogin": "Sign in to generate a layout",

@@ -75,6 +75,24 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
   );
   ceiling.visible = false;
 
+  let scanMaterial: MeshLambertMaterial | undefined;
+  for (const item of room.scanned ?? []) {
+    if (item.hidden) continue;
+    scanMaterial ??= new MeshLambertMaterial({
+      color: palette.link,
+      transparent: true,
+      opacity: 0.65,
+    });
+    const mesh = block(
+      scene,
+      scanMaterial,
+      [item.width, item.height, item.depth],
+      [item.x, item.y, item.z],
+    );
+    mesh.rotation.y = item.yaw;
+    mesh.name = 'scan-' + item.category;
+  }
+
   const walls = {} as Record<Wall, Group>;
   for (const wall of WALLS) {
     const group = new Group();
@@ -149,6 +167,7 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
       seams?.geometry.dispose();
       seams?.material.dispose();
       box.dispose();
+      scanMaterial?.dispose();
       for (const material of Object.values(materials)) material.dispose();
     },
   };

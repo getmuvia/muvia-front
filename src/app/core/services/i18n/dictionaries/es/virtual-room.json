@@ -1,4 +1,13 @@
 {
+  "virtualRoom.scanHelp": "Abre una habitación rectangular de Muvia Scan para iPhone. El JSON se procesa en este navegador.",
+  "virtualRoom.scanImport": "Importar JSON",
+  "virtualRoom.scanDemo": "Ejemplo sintético",
+  "virtualRoom.scanError": "Revisa el JSON de Muvia Scan (máximo 1 MB). Se necesita una habitación rectangular completa con aberturas válidas.",
+  "virtualRoom.scanReplace": "¿Reemplazar la habitación y retirar los productos del diseño actual?",
+  "virtualRoom.scanObjects": "Los bloques verdes son referencias visuales aproximadas. Al ocultarlos se conservan los productos del catálogo.",
+  "virtualRoom.scanShow": "Mostrar",
+  "virtualRoom.scanHide": "Ocultar",
+  "virtualRoom.scanClear": "Vaciar habitación escaneada",
   "virtualRoom.aiTab": "Diseñar con IA",
   "virtualRoom.aiTitle": "Diseña tu habitación",
   "virtualRoom.aiLogin": "Inicia sesión para generar una distribución",

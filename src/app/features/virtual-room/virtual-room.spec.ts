@@ -253,6 +253,27 @@ describe('VirtualRoom', () => {
     expect(page.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('previews a scan and toggles its objects independently of the openings', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    clickButtonWithText(page, 'Ejemplo sintético');
+    await fixture.whenStable();
+    expect(page.textContent).toContain('5 × 4 × 2.6 m');
+    clickButtonWithText(page, 'Reemplazar');
+    await fixture.whenStable();
+    const sofa = clickButtonWithText(page, 'sofa');
+    await fixture.whenStable();
+    expect(sofa.getAttribute('aria-pressed')).toBe('false');
+    clickButtonWithText(page, 'Vaciar habitación escaneada');
+    await fixture.whenStable();
+    expect(page.querySelectorAll('button[aria-pressed="false"] span.text-link')).toHaveLength(3);
+    expect(page.querySelectorAll('li')).toHaveLength(2);
+    sofa.click();
+    await fixture.whenStable();
+    expect(sofa.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('applies initial room templates and asks for confirmation before overwriting custom edits', async () => {
     const fixture = TestBed.createComponent(VirtualRoom);
     await fixture.whenStable();

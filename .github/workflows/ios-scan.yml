@@ -1,0 +1,54 @@
+name: Muvia Scan unsigned IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile RoomPlan scanner and package for Sideloadly
+        run: |
+          set -euo pipefail
+          app=Payload/MuviaScan.app
+          mkdir -p "$app"
+          xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios16.0 \
+            ios/MuviaScan.swift -o "$app/MuviaScan"
+          cat > "$app/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleIdentifier</key><string>app.muvia.scan</string>
+            <key>CFBundleExecutable</key><string>MuviaScan</string>
+            <key>CFBundleName</key><string>MuviaScan</string>
+            <key>CFBundleDisplayName</key><string>Muvia Scan</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>CFBundleShortVersionString</key><string>1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>MinimumOSVersion</key><string>16.0</string>
+            <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+            <key>UIDeviceFamily</key><array><integer>1</integer></array>
+            <key>LSRequiresIPhoneOS</key><true/>
+            <key>UILaunchScreen</key><dict/>
+            <key>NSCameraUsageDescription</key><string>Muvia Scan usa la cámara para medir la habitación y detectar muebles.</string>
+          </dict></plist>
+          PLIST
+          plutil -lint "$app/Info.plist"
+          test -x "$app/MuviaScan"
+          zip -qr MuviaScan.ipa Payload
+          unzip -t MuviaScan.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuviaScan-unsigned
+          path: MuviaScan.ipa
+          if-no-files-found: error
+          retention-days: 7

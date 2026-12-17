@@ -27,6 +27,53 @@
     }
   </section>
 
+  <section class="grid min-w-0 gap-3 pb-5">
+    <h2 class="font-semibold type-control">Apple RoomPlan</h2>
+    <p>{{ 'virtualRoom.scanHelp' | translate }}</p>
+    <div class="grid grid-cols-2 gap-2">
+      <input #scanFile type="file" hidden accept=".json,application/json" class="!hidden"
+        (change)="readScan(scanFile)" />
+      <button type="button" class="bg-action px-3 text-on-action" (click)="scanFile.click()">
+        {{ 'virtualRoom.scanImport' | translate }}
+      </button>
+      <button type="button" class="border border-line px-3 hover:border-ink" (click)="readScan()">
+        {{ 'virtualRoom.scanDemo' | translate }}
+      </button>
+    </div>
+    @if (invalidScan()) {
+      <p role="alert">{{ 'virtualRoom.scanError' | translate }}</p>
+    }
+    @if (candidate(); as scan) {
+      <div role="alert" class="grid gap-2 border border-line p-3">
+        <strong>{{ scan.width }} × {{ scan.depth }} × {{ scan.height }} m</strong>
+        {{ 'virtualRoom.scanReplace' | translate }}
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" class="border border-line" (click)="candidate.set(null)">
+            {{ 'common.cancel' | translate }}
+          </button>
+          <button type="button" class="bg-action text-on-action" (click)="replaceRoom(scan)">
+            {{ 'virtualRoom.confirm' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+    @if (room().scanned; as objects) {
+      @if (objects.length) {
+        <p>{{ 'virtualRoom.scanObjects' | translate }}</p>
+        @for (item of objects; track $index) {
+          <button type="button" class="flex items-center justify-between gap-2 border-b border-line text-left"
+            [attr.aria-pressed]="!item.hidden" (click)="toggleScan($index)">
+            <span class="min-w-0 break-all">{{ $index + 1 }} · {{ item.category }}</span>
+            <span class="text-link">{{ (item.hidden ? 'virtualRoom.scanShow' : 'virtualRoom.scanHide') | translate }}</span>
+          </button>
+        }
+        <button type="button" class="border border-line hover:border-ink" (click)="toggleScan()">
+          {{ 'virtualRoom.scanClear' | translate }}
+        </button>
+      }
+    }
+  </section>
+
   <fieldset class="min-w-0 pb-5">
     <legend class="mb-3 font-semibold type-control">{{ 'virtualRoom.size' | translate }} (cm)</legend>
     <div class="grid grid-cols-3 gap-2">

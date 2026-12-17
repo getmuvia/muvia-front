@@ -10,6 +10,8 @@ import {
 import { EMPTY_ROOM, TEMPLATES, WALLS, type Room } from '../models/room';
 import { createRoomScene, type RoomPalette } from './room-scene';
 import { WALL_THICKNESS } from './wall';
+import example from '../models/example-scan.json';
+import { parseScan } from '../models/room-scan';
 
 function palette(): RoomPalette {
   return {
@@ -23,6 +25,21 @@ function palette(): RoomPalette {
 function sampleScene(room: Room = EMPTY_ROOM) {
   return createRoomScene(room, palette());
 }
+
+it('draws only visible scan objects and releases their shared material', () => {
+  const room = parseScan(JSON.stringify(example));
+  const view = sampleScene({
+    ...room,
+    scanned: room.scanned?.map(item => ({ ...item, hidden: item.category === 'table' })),
+  });
+  expect(view.scene.getObjectByName('scan-table')).toBeUndefined();
+  const chair = view.scene.getObjectByName('scan-chair');
+  expect(chair?.rotation.y).toBeCloseTo(-1.2);
+  if (!(chair instanceof Mesh)) throw new Error('Expected a chair mesh');
+  const dispose = vi.spyOn(chair.material, 'dispose');
+  view.dispose();
+  expect(dispose).toHaveBeenCalledOnce();
+});
 
 describe('Virtual room geometry and wall occlusion', () => {
   it('places the floor at zero, ceiling at room height, and all four walls outside the usable interior', () => {

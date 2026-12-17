@@ -27,6 +27,7 @@ export interface Opening {
 }
 
 export interface Room extends RoomDimensions {
+  readonly scanned?: readonly import('./room-scan').ScanObject[];
   readonly openings: readonly Opening[];
   readonly wallColor: (typeof FINISHES)[number];
   readonly floorColor: (typeof FINISHES)[number];
