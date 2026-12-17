@@ -1,6 +1,8 @@
 name: Muvia Scan unsigned IPA
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -8,6 +10,7 @@ permissions:
 
 jobs:
   build:
+    name: Build unsigned iPhone IPA
     runs-on: macos-15
     timeout-minutes: 15
     steps:
