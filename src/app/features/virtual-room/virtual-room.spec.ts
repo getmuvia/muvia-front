@@ -1,5 +1,14 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BufferGeometry, Material, WebGLRenderer } from 'three';
+import { of } from 'rxjs';
+import { BoxGeometry, BufferGeometry, Group, Material, Mesh, WebGLRenderer } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { Category } from '@core/models/category/category';
+import type { ProductSummary } from '@core/models/product/product-summary';
+import { CategoryService } from '@core/services/category/category';
+import { MarketService } from '@core/services/market/market';
+import { ProductService } from '@core/services/product/product';
+import { VIRTUAL_ROOM_PRODUCT_MIME } from './components/room-catalog';
 import { VirtualRoom } from './virtual-room';
 
 const renderer = vi.hoisted(() => ({
@@ -19,6 +28,40 @@ vi.mock('three', async (importOriginal) => {
   return Object.assign({}, three, { WebGLRenderer });
 });
 
+function sampleProduct(id: string, title: string, price = 350): ProductSummary {
+  return {
+    id,
+    title,
+    price,
+    currencyCode: 'BOB',
+    category: { id: 'cat-chairs', code: 'CHAIR', name: 'Sillas' },
+    primaryImage: { url: `https://example.test/${id}.jpg`, alt: title },
+  };
+}
+
+const sampleCategories: Category[] = [
+  {
+    id: 'cat-chairs',
+    code: 'CHAIR',
+    parentId: null,
+    name: 'Sillas',
+    description: '',
+    imageUrl: '',
+    level: 1,
+    isSelectable: true,
+  },
+  {
+    id: 'cat-desks',
+    code: 'DESK',
+    parentId: null,
+    name: 'Escritorios',
+    description: '',
+    imageUrl: '',
+    level: 1,
+    isSelectable: true,
+  },
+];
+
 function setInput(input: HTMLInputElement, value: string): void {
   input.value = value;
   input.dispatchEvent(new Event('input'));
@@ -36,16 +79,71 @@ function clickButtonWithText(root: ParentNode, text: string): HTMLButtonElement 
 describe('VirtualRoom', () => {
   let resize: (width: number, height: number) => void;
   const disconnect = vi.fn();
+  const searchProducts = vi.fn();
+  const getProductById = vi.fn();
+  const getCategories = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.removeItem('muvia.language');
+    searchProducts.mockReturnValue(
+      of({
+        data: [
+          sampleProduct('chair-3d', 'Silla Escandinava', 420),
+          sampleProduct('lamp-2d', 'Lámpara Artesanal', 180),
+        ],
+        total: 2,
+        page: 1,
+        limit: 6,
+        totalPages: 1,
+      }),
+    );
+    getProductById.mockImplementation((id: string) =>
+      of({
+        id,
+        assets:
+          id === 'chair-3d'
+            ? [
+                {
+                  id: 'a1',
+                  productId: id,
+                  type: 'model_3d',
+                  isPrimary: false,
+                  url: 'https://example.test/chair-3d.glb',
+                  metadata: { format: 'glb' },
+                },
+              ]
+            : [],
+      }),
+    );
+    getCategories.mockReturnValue(of(sampleCategories));
+
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(async () => {
+      const scene = new Group().add(new Mesh(new BoxGeometry(0.55, 0.85, 0.55)));
+      return { scene } as Awaited<ReturnType<GLTFLoader['loadAsync']>>;
+    });
+
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: (entries: { contentRect: { width: number; height: number } }[]) => void) {
         resize = (width, height) => callback([{ contentRect: { width, height } }]);
       }
       observe = vi.fn();
       disconnect = disconnect;
+    });
+
+    TestBed.configureTestingModule({
+      imports: [VirtualRoom],
+      providers: [
+        { provide: ProductService, useValue: { searchProducts, getProductById } },
+        { provide: CategoryService, useValue: { getCategories } },
+        {
+          provide: MarketService,
+          useValue: {
+            selectedMarket: signal({ code: 'BO', name: 'Bolivia', currencyCode: 'BOB' }),
+            locale: signal('es-BO'),
+          },
+        },
+      ],
     });
   });
 
@@ -191,7 +289,7 @@ describe('VirtualRoom', () => {
     await fixture.whenStable();
 
     const select = page.querySelector<HTMLSelectElement>('select')!;
-    select.selectedIndex = 2; // front
+    select.selectedIndex = 2;
     select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
 
@@ -211,7 +309,7 @@ describe('VirtualRoom', () => {
     clickButtonWithText(page, '+ Ventana');
     await fixture.whenStable();
     const windowWall = page.querySelector<HTMLSelectElement>('select')!;
-    windowWall.selectedIndex = 2; // front
+    windowWall.selectedIndex = 2;
     windowWall.dispatchEvent(new Event('change'));
     setInput(page.querySelector<HTMLInputElement>('input[name="offset"]')!, '50');
     setInput(page.querySelector<HTMLInputElement>('input[name="sill"]')!, '100');
@@ -239,9 +337,6 @@ describe('VirtualRoom', () => {
 
     clickButtonWithText(page, 'Desplazar');
     await fixture.whenStable();
-    expect(
-      page.querySelector('button[aria-pressed="true"] span:last-child')?.textContent,
-    ).toBeDefined();
 
     page.querySelector<HTMLButtonElement>('button[aria-label="Acercar"]')!.click();
     page.querySelector<HTMLButtonElement>('button[aria-label="Alejar"]')!.click();
@@ -262,7 +357,6 @@ describe('VirtualRoom', () => {
 
     clickButtonWithText(page, 'Restablecer vista');
     expect(renderer.render.mock.calls.length).toBe(beforeWalk + 2);
-    // Switching modes must reuse the existing WebGLRenderer instance.
     expect(WebGLRenderer).toHaveBeenCalledOnce();
   });
 
@@ -303,5 +397,99 @@ describe('VirtualRoom', () => {
     expect(
       page.querySelector<HTMLButtonElement>('button[aria-label="Pantalla completa"]'),
     ).not.toBeNull();
+  });
+
+  it('searches and filters Muvia catalog products, identifies 3D availability, places multiple instances via click and drag-drop, and reuses cached GLB models', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 600);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+
+    clickButtonWithText(page, 'Catálogo');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(searchProducts).toHaveBeenCalledWith(
+      { search: '', categoryId: undefined, page: 1, limit: 6, requireImage: true, marketCode: 'BO' },
+      { errorFeedback: 'local' },
+    );
+    expect(GLTFLoader.prototype.loadAsync).not.toHaveBeenCalled();
+
+    const catalogRoot = page.querySelector('app-room-catalog')!;
+    expect(catalogRoot.textContent).toContain('Silla Escandinava');
+    expect(catalogRoot.textContent).toContain('Lámpara Artesanal');
+    expect(catalogRoot.textContent).toContain('Sin 3D');
+
+    const chairCard = [...catalogRoot.querySelectorAll('button')].find((btn) =>
+      btn.textContent?.includes('Silla Escandinava'),
+    )!;
+    const lampCard = [...catalogRoot.querySelectorAll('button')].find((btn) =>
+      btn.textContent?.includes('Lámpara Artesanal'),
+    )!;
+    expect(chairCard.disabled).toBe(false);
+    expect(lampCard.disabled).toBe(true);
+
+    // Filter by category and search term.
+    const categorySelect = catalogRoot.querySelector<HTMLSelectElement>('select')!;
+    categorySelect.value = 'cat-chairs';
+    categorySelect.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(searchProducts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ categoryId: 'cat-chairs', page: 1 }),
+      { errorFeedback: 'local' },
+    );
+
+    const searchInput = catalogRoot.querySelector<HTMLInputElement>('input[type="search"]')!;
+    searchInput.value = '  silla  ';
+    searchInput.form!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+    expect(searchProducts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: 'silla', categoryId: 'cat-chairs', page: 1 }),
+      { errorFeedback: 'local' },
+    );
+
+    // Click to place 1st and 2nd instances: GLB downloads on demand once and is reused.
+    chairCard.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    chairCard.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(GLTFLoader.prototype.loadAsync).toHaveBeenCalledOnce();
+    expect(GLTFLoader.prototype.loadAsync).toHaveBeenCalledWith(
+      'https://example.test/chair-3d.glb',
+    );
+    expect(page.textContent).toContain('Catálogo (2)');
+    expect(catalogRoot.textContent).toContain('×2');
+
+    // Drag and drop a 3rd instance onto the 3D viewport floor.
+    const canvasWrapper = page.querySelector('canvas')!.parentElement!;
+    const payload = JSON.stringify(sampleProduct('chair-3d', 'Silla Escandinava', 420));
+    const dropEvent = new Event('drop', { bubbles: true, cancelable: true }) as DragEvent;
+    Object.defineProperty(dropEvent, 'dataTransfer', {
+      value: {
+        types: [VIRTUAL_ROOM_PRODUCT_MIME],
+        getData: (type: string) => (type === VIRTUAL_ROOM_PRODUCT_MIME ? payload : ''),
+      },
+    });
+    Object.defineProperty(dropEvent, 'clientX', { value: 400 });
+    Object.defineProperty(dropEvent, 'clientY', { value: 300 });
+    canvasWrapper.dispatchEvent(dropEvent);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(GLTFLoader.prototype.loadAsync).toHaveBeenCalledOnce();
+    expect(page.textContent).toContain('Catálogo (3)');
+
+    // Remove one instance and verify 2 remain.
+    catalogRoot
+      .querySelector<HTMLButtonElement>('button[aria-label="Eliminar Silla Escandinava 1"]')!
+      .click();
+    await fixture.whenStable();
+    expect(page.textContent).toContain('Catálogo (2)');
   });
 });

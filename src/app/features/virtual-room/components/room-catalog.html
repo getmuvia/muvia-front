@@ -1,0 +1,210 @@
+<div class="grid gap-4 type-caption">
+  <form
+    class="flex gap-2"
+    (submit)="$event.preventDefault(); search(term.value)"
+  >
+    <label class="flex min-h-11 min-w-0 flex-1 items-center gap-2 border border-line bg-canvas px-3">
+      <span aria-hidden="true" class="material-symbols-outlined icon-md">search</span>
+      <span class="sr-only">{{ 'catalog.searchProducts2' | translate }}</span>
+      <input
+        #term
+        type="search"
+        class="min-w-0 flex-1 bg-transparent type-caption focus:outline-none"
+        [value]="query().search"
+        [placeholder]="'catalog.searchProducts2' | translate"
+      />
+      @if (query().search) {
+        <button
+          type="button"
+          class="grid size-8 shrink-0 cursor-pointer place-items-center hover:bg-paper"
+          [attr.aria-label]="'catalog.clearSearch' | translate"
+          (click)="clearSearch(term)"
+        >
+          <span class="material-symbols-outlined icon-sm" aria-hidden="true">close</span>
+        </button>
+      }
+    </label>
+    <button
+      type="submit"
+      class="min-h-11 shrink-0 cursor-pointer border border-line px-3 font-medium hover:bg-paper"
+    >
+      {{ 'catalog.search' | translate }}
+    </button>
+  </form>
+
+  <label class="grid gap-1">
+    <span class="font-medium">{{ 'common.category' | translate }}</span>
+    <select
+      #categorySelect
+      class="min-h-11 w-full cursor-pointer border border-line bg-canvas px-3"
+      [value]="query().categoryId"
+      [disabled]="categories.isLoading()"
+      (change)="selectCategory(categorySelect.value)"
+    >
+      <option value="" [selected]="!query().categoryId">
+        {{
+          (categories.isLoading() ? 'common.loadingCategories' : 'common.allCategories') | translate
+        }}
+      </option>
+      @for (category of categories.value() ?? []; track category.id) {
+        <option [value]="category.id" [selected]="category.id === query().categoryId">
+          {{ category | categoryName }}
+        </option>
+      }
+    </select>
+  </label>
+
+  <p class="border-b border-line pb-3">{{ 'virtualRoom.dragOrClickHint' | translate }}</p>
+
+  @if (loadingProductId()) {
+    <p role="status" class="flex items-center gap-2 border border-line bg-canvas p-2.5">
+      <span class="material-symbols-outlined icon-md animate-spin" aria-hidden="true"
+        >progress_activity</span
+      >
+      <span>{{ 'virtualRoom.loadingModel' | translate }}</span>
+    </p>
+  } @else if (errorMessage(); as message) {
+    <p role="alert" class="border border-line p-2.5 text-error">{{ message | translate }}</p>
+  }
+
+  @if (results.isLoading()) {
+    <p role="status" class="py-4">{{ 'catalog.loading' | translate }}</p>
+  } @else if (results.error()) {
+    <div class="flex flex-wrap items-center gap-3 py-4 text-error" role="alert">
+      <span>{{ 'errors.weCouldNotLoadTheProductsTryAgain' | translate }}</span>
+      <button type="button" class="cursor-pointer font-semibold underline" (click)="results.reload()">
+        {{ 'common.retry' | translate }}
+      </button>
+    </div>
+  } @else if (results.value(); as page) {
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
+      @for (product of page.data; track product.id) {
+        @let status = modelStatus(product.id);
+        @let count = countFor(product.id);
+        @let unavailable = status === 'unavailable';
+        @let busy = loadingProductId() === product.id;
+        <button
+          type="button"
+          class="group flex min-w-0 cursor-pointer flex-col gap-1 border border-line bg-canvas p-2 text-left hover:border-ink disabled:cursor-not-allowed disabled:opacity-55"
+          [disabled]="unavailable || !!loadingProductId()"
+          [draggable]="!unavailable && !loadingProductId()"
+          [attr.aria-busy]="busy || null"
+          (click)="addProduct.emit(product)"
+          (dragstart)="onDragStart($event, product)"
+          (dragend)="onDragEnd()"
+        >
+          <span class="relative mb-1 block aspect-square w-full overflow-hidden bg-paper">
+            @if (product.primaryImage; as image) {
+              <img
+                class="size-full object-cover"
+                [src]="image.url"
+                [alt]="image.alt ?? ''"
+                loading="lazy"
+                draggable="false"
+              />
+            } @else {
+              <span class="grid size-full place-items-center">
+                <span class="material-symbols-outlined icon-lg" aria-hidden="true"
+                  >image_not_supported</span
+                >
+              </span>
+            }
+
+            <span
+              class="absolute top-1.5 left-1.5 flex items-center gap-1 border border-line px-1.5 py-0.5 font-semibold"
+              [class.bg-action]="status === 'available'"
+              [class.text-on-action]="status === 'available'"
+              [class.bg-canvas]="status !== 'available'"
+            >
+              @if (status === 'available') {
+                <span class="material-symbols-outlined icon-xs" aria-hidden="true">view_in_ar</span>
+                <span>{{ 'virtualRoom.model3d' | translate }}</span>
+              } @else if (status === 'unavailable') {
+                <span>{{ 'virtualRoom.noModel3d' | translate }}</span>
+              } @else {
+                <span>{{ 'virtualRoom.model3d' | translate }}…</span>
+              }
+            </span>
+
+            @if (count > 0) {
+              <span
+                class="absolute right-1.5 bottom-1.5 border border-line bg-canvas px-1.5 py-0.5 font-semibold"
+              >
+                ×{{ count }}
+              </span>
+            } @else if (!unavailable) {
+              <span
+                class="absolute top-1.5 right-1.5 grid size-7 place-items-center border border-line bg-canvas"
+              >
+                <span class="material-symbols-outlined icon-sm" aria-hidden="true">add</span>
+              </span>
+            }
+          </span>
+
+          <span class="line-clamp-2 font-medium group-hover:text-link">{{ product.title }}</span>
+          <app-product-price
+            class="type-caption"
+            [amount]="product.price"
+            [currencyCode]="product.currencyCode"
+          />
+        </button>
+      } @empty {
+        <p class="col-span-full py-4" role="status">{{ 'catalog.noDirectMatches' | translate }}</p>
+      }
+    </div>
+
+    @if (page.totalPages > 1) {
+      <app-pagination
+        [compact]="true"
+        [currentPage]="page.page"
+        [totalPages]="page.totalPages"
+        (pageChange)="changePage($event)"
+      />
+    }
+  }
+
+  @if (placed().length) {
+    <section class="border-t border-line pt-4">
+      <h3 class="mb-2 font-semibold type-control">
+        {{ 'virtualRoom.placedItems' | translate }} ({{ placed().length }})
+      </h3>
+      <ul class="divide-y divide-line">
+        @for (item of placed(); track item.instanceId; let i = $index) {
+          <li class="flex items-center justify-between gap-2 py-2 last:pb-0">
+            <div class="flex min-w-0 items-center gap-2.5">
+              @if (item.product.primaryImage; as image) {
+                <img class="size-10 shrink-0 border border-line object-cover" [src]="image.url" alt="" />
+              } @else {
+                <span class="grid size-10 shrink-0 place-items-center border border-line bg-paper">
+                  <span class="material-symbols-outlined icon-sm" aria-hidden="true">chair</span>
+                </span>
+              }
+              <span class="truncate font-medium">{{ item.product.title }}</span>
+            </div>
+            <div class="flex shrink-0">
+              <button
+                type="button"
+                class="grid size-10 cursor-pointer place-items-center hover:bg-paper"
+                [disabled]="!!loadingProductId()"
+                [attr.aria-label]="('virtualRoom.addAnother' | translate) + ' ' + item.product.title"
+                [title]="'virtualRoom.addAnother' | translate"
+                (click)="addExisting.emit(item.product)"
+              >
+                <span class="material-symbols-outlined icon-sm" aria-hidden="true">add</span>
+              </button>
+              <button
+                type="button"
+                class="grid size-10 cursor-pointer place-items-center hover:bg-paper"
+                [attr.aria-label]="('virtualRoom.remove' | translate) + ' ' + item.product.title + ' ' + (i + 1)"
+                [title]="'virtualRoom.remove' | translate"
+                (click)="removeInstance.emit(item.instanceId)"
+              >
+                <span class="material-symbols-outlined icon-sm" aria-hidden="true">delete</span>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

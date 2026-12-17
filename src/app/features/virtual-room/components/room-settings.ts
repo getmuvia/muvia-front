@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  input,
   linkedSignal,
   model,
   output,
@@ -37,6 +38,7 @@ function dimensionsOf(room: RoomDimensions): Record<keyof RoomDimensions, string
 })
 export class RoomSettings {
   readonly room = model.required<Room>();
+  readonly hasFurniture = input(false);
   readonly focusWall = output<Wall>();
   readonly templateApplied = output<void>();
   private readonly openings = viewChild.required(RoomOpenings);
@@ -85,13 +87,14 @@ export class RoomSettings {
   }
 
   protected choose(name: TemplateName): void {
-    if (!this.openings().editing() && !this.error() && this.selected(name)) {
+    if (!this.openings().editing() && !this.error() && !this.hasFurniture() && this.selected(name)) {
       this.pending.set(null);
       return;
     }
     if (
       this.openings().editing() ||
       this.error() ||
+      this.hasFurniture() ||
       !this.templates.some((key) => this.selected(key))
     ) {
       this.pending.set(name);

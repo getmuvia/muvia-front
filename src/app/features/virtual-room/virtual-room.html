@@ -17,7 +17,9 @@
   <div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
     <section
       #stage
-      class="min-w-0 border border-line bg-canvas lg:col-span-2"
+      class="min-w-0 border bg-canvas lg:col-span-2"
+      [class.border-line]="!dropActive()"
+      [class.border-link]="dropActive()"
       [class.lg:sticky]="!isFullscreen()"
       [class.lg:top-4]="!isFullscreen()"
       [class.fixed]="isFullscreen()"
@@ -54,7 +56,12 @@
             </button>
           </div>
         } @else {
-          <div class="absolute inset-0">
+          <div
+            class="absolute inset-0"
+            (dragover)="onViewportDragOver($event)"
+            (dragleave)="onViewportDragLeave()"
+            (drop)="onViewportDrop($event)"
+          >
             <canvas
               #viewport
               role="img"
@@ -63,6 +70,14 @@
               (webglcontextlost)="state.set('error')"
             ></canvas>
           </div>
+          @if (dropActive()) {
+            <p
+              role="status"
+              class="pointer-events-none z-10 border border-link bg-canvas px-4 py-2 font-medium type-caption"
+            >
+              {{ 'virtualRoom.dropHere' | translate }}
+            </p>
+          }
           @if (showDimensions() && state() === 'ready') {
             <app-room-dimension-overlay [measurements]="projectedMeasurements()" />
           }
@@ -73,11 +88,57 @@
       </app-room-viewer-controls>
     </section>
 
-    <app-room-settings
-      [(room)]="room"
-      (focusWall)="focusWall($event)"
-      (templateApplied)="onTemplateApplied()"
-      class="min-w-0"
-    />
+    <aside class="min-w-0">
+      <div role="tablist" class="mb-5 grid grid-cols-2 border-b border-line type-control">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'room'"
+          (click)="activeTab.set('room')"
+          class="min-h-11 cursor-pointer border-b-2 px-3 py-2 text-center"
+          [class.border-ink]="activeTab() === 'room'"
+          [class.font-semibold]="activeTab() === 'room'"
+          [class.border-transparent]="activeTab() !== 'room'"
+        >
+          {{ 'virtualRoom.roomTab' | translate }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="activeTab() === 'catalog'"
+          (click)="activeTab.set('catalog')"
+          class="min-h-11 cursor-pointer border-b-2 px-3 py-2 text-center"
+          [class.border-ink]="activeTab() === 'catalog'"
+          [class.font-semibold]="activeTab() === 'catalog'"
+          [class.border-transparent]="activeTab() !== 'catalog'"
+        >
+          {{ 'virtualRoom.catalogTab' | translate }}
+          @if (placedFurniture().length) {
+            <span>({{ placedFurniture().length }})</span>
+          }
+        </button>
+      </div>
+
+      @if (activeTab() === 'room') {
+        <app-room-settings
+          [(room)]="room"
+          [hasFurniture]="placedFurniture().length > 0"
+          (focusWall)="focusWall($event)"
+          (templateApplied)="onTemplateApplied()"
+          class="block min-w-0"
+        />
+      } @else {
+        <app-room-catalog
+          [placed]="placedFurniture()"
+          [loadingProductId]="loadingProductId()"
+          [errorMessage]="catalogError()"
+          (addProduct)="addCatalogProduct($event)"
+          (addExisting)="addExistingProduct($event)"
+          (removeInstance)="removeFurnitureInstance($event)"
+          (dragProductChange)="setDraggedProduct($event)"
+          class="block min-w-0"
+        />
+      }
+    </aside>
   </div>
 </main>

@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   signal,
@@ -11,21 +12,36 @@ import {
   viewChild,
 } from '@angular/core';
 import { formatDimensionCm } from '@core/models/product/product-dimension-filter';
-import { I18nService } from '@core/services/i18n/i18n';
+import type { ProductSummary } from '@core/models/product/product-summary';
+import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+import { RoomCatalog, VIRTUAL_ROOM_PRODUCT_MIME } from './components/room-catalog';
 import { RoomDimensionOverlay } from './components/room-dimension-overlay';
 import { RoomSettings } from './components/room-settings';
 import { RoomViewerControls, type HoldMoveEvent } from './components/room-viewer-controls';
 import type { MoveDirection } from './engine/room-first-person';
 import { projectRoomMeasurements, type ProjectedMeasurement } from './engine/room-measurements';
-import { attachRoomViewport, type RoomFrameSnapshot } from './engine/room-viewport';
+import {
+  attachRoomViewport,
+  type NormalizedDropPoint,
+  type RoomFrameSnapshot,
+} from './engine/room-viewport';
 import { EMPTY_ROOM, type DragMode, type Room, type ViewMode, type Wall } from './models/room';
+import type { PlacedFurniture, RoomProductItem } from './models/room-furniture';
+import { RoomCatalogModels } from './services/room-catalog-models';
 
 const STEP_DISTANCE = 0.45;
 
 @Component({
   selector: 'app-virtual-room',
-  imports: [RoomDimensionOverlay, RoomSettings, RoomViewerControls, TranslatePipe],
+  imports: [
+    RoomCatalog,
+    RoomDimensionOverlay,
+    RoomSettings,
+    RoomViewerControls,
+    TranslatePipe,
+  ],
+  providers: [RoomCatalogModels],
   templateUrl: './virtual-room.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -35,17 +51,26 @@ const STEP_DISTANCE = 0.45;
 })
 export class VirtualRoom {
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nService);
+  private readonly catalogModels = inject(RoomCatalogModels);
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('viewport');
   private readonly viewport = signal<ReturnType<typeof attachRoomViewport> | null>(null);
   private readonly lastFrame = signal<RoomFrameSnapshot | null>(null);
   private readonly nativeFullscreen = signal(false);
   private readonly fallbackFullscreen = signal(false);
+  private readonly draggedProduct = signal<ProductSummary | null>(null);
   private resetCameraOnNextUpdate = false;
+  private nextInstanceNumber = 0;
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
+  protected readonly activeTab = signal<'room' | 'catalog'>('room');
   protected readonly room = signal<Room>(EMPTY_ROOM);
+  protected readonly placedFurniture = signal<readonly PlacedFurniture[]>([]);
+  protected readonly loadingProductId = signal<string | null>(null);
+  protected readonly catalogError = signal<TranslationKey | null>(null);
+  protected readonly dropActive = signal(false);
   protected readonly viewMode = signal<ViewMode>('perspective');
   protected readonly dragMode = signal<DragMode>('orbit');
   protected readonly showDimensions = signal(false);
@@ -106,6 +131,7 @@ export class VirtualRoom {
         viewport.setMode(untracked(() => this.viewMode()));
         viewport.setDragMode(untracked(() => this.dragMode()));
         this.viewport.set(viewport);
+        void this.restorePlacedFurniture(viewport);
         onCleanup(() => {
           this.viewport.set(null);
           this.lastFrame.set(null);
@@ -117,9 +143,17 @@ export class VirtualRoom {
     });
 
     afterRenderEffect(() => {
+      const activeViewport = this.viewport();
+      const nextRoom = this.room();
+      if (!activeViewport) return;
       const resetCamera = this.resetCameraOnNextUpdate;
       this.resetCameraOnNextUpdate = false;
-      this.viewport()?.update(this.room(), resetCamera);
+      activeViewport.update(nextRoom, resetCamera);
+      const existing = untracked(() => this.placedFurniture());
+      if (existing.length) {
+        const clamped = activeViewport.clampFurniture(nextRoom, existing);
+        this.placedFurniture.set(clamped);
+      }
     });
   }
 
@@ -147,6 +181,9 @@ export class VirtualRoom {
 
   protected onTemplateApplied(): void {
     this.resetCameraOnNextUpdate = true;
+    this.viewport()?.clearFurniture();
+    this.placedFurniture.set([]);
+    this.catalogError.set(null);
   }
 
   protected toggleDimensions(): void {
@@ -165,6 +202,97 @@ export class VirtualRoom {
 
   protected holdMove({ direction, active }: HoldMoveEvent): void {
     this.viewport()?.holdFirstPerson(direction, active);
+  }
+
+  protected setDraggedProduct(product: ProductSummary | null): void {
+    this.draggedProduct.set(product);
+    if (!product) this.dropActive.set(false);
+  }
+
+  protected async addCatalogProduct(
+    summary: ProductSummary,
+    drop?: NormalizedDropPoint,
+  ): Promise<void> {
+    if (this.loadingProductId() || !this.viewport()) return;
+    this.loadingProductId.set(summary.id);
+    this.catalogError.set(null);
+    try {
+      const modelUrl = await this.catalogModels.resolve(summary.id);
+      if (this.destroyRef.destroyed) return;
+      if (!modelUrl) {
+        this.catalogError.set('arSpace.noModel');
+        return;
+      }
+      await this.placeRoomItem(
+        {
+          id: summary.id,
+          title: summary.title,
+          price: summary.price,
+          currencyCode: summary.currencyCode,
+          primaryImage: summary.primaryImage,
+          modelUrl,
+        },
+        drop,
+      );
+    } catch {
+      if (!this.destroyRef.destroyed) this.catalogError.set('virtualRoom.modelLoadError');
+    } finally {
+      if (!this.destroyRef.destroyed) this.loadingProductId.set(null);
+    }
+  }
+
+  protected async addExistingProduct(item: RoomProductItem): Promise<void> {
+    if (this.loadingProductId() || !this.viewport()) return;
+    this.loadingProductId.set(item.id);
+    this.catalogError.set(null);
+    try {
+      await this.placeRoomItem(item);
+    } catch {
+      if (!this.destroyRef.destroyed) this.catalogError.set('virtualRoom.modelLoadError');
+    } finally {
+      if (!this.destroyRef.destroyed) this.loadingProductId.set(null);
+    }
+  }
+
+  protected removeFurnitureInstance(instanceId: string): void {
+    this.catalogError.set(null);
+    this.viewport()?.removeFurniture(instanceId);
+    this.placedFurniture.update((items) =>
+      items.filter((item) => item.instanceId !== instanceId),
+    );
+  }
+
+  protected onViewportDragOver(event: DragEvent): void {
+    const hasProduct =
+      Boolean(this.draggedProduct()) ||
+      Boolean(event.dataTransfer?.types.includes(VIRTUAL_ROOM_PRODUCT_MIME));
+    if (!hasProduct || this.state() !== 'ready') return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    this.dropActive.set(true);
+  }
+
+  protected onViewportDragLeave(): void {
+    this.dropActive.set(false);
+  }
+
+  protected onViewportDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dropActive.set(false);
+    const product = this.extractDroppedProduct(event);
+    this.draggedProduct.set(null);
+    if (!product) return;
+
+    const canvas = this.canvas()?.nativeElement;
+    const rect = canvas?.getBoundingClientRect();
+    const drop =
+      rect && rect.width > 0 && rect.height > 0
+        ? {
+            ndcX: ((event.clientX - rect.left) / rect.width) * 2 - 1,
+            ndcY: -((event.clientY - rect.top) / rect.height) * 2 + 1,
+          }
+        : undefined;
+    void this.addCatalogProduct(product, drop);
   }
 
   protected async toggleFullscreen(): Promise<void> {
@@ -204,5 +332,54 @@ export class VirtualRoom {
 
   protected exitFallbackFullscreen(): void {
     if (this.fallbackFullscreen()) this.fallbackFullscreen.set(false);
+  }
+
+  private async placeRoomItem(item: RoomProductItem, drop?: NormalizedDropPoint): Promise<void> {
+    const activeViewport = this.viewport();
+    if (!activeViewport) return;
+    const instanceId = `${item.id}-${++this.nextInstanceNumber}`;
+    const placed = await activeViewport.placeFurniture(
+      instanceId,
+      item,
+      this.room(),
+      this.placedFurniture(),
+      drop,
+    );
+    if (this.destroyRef.destroyed) return;
+    this.placedFurniture.update((items) => [...items, placed]);
+  }
+
+  private async restorePlacedFurniture(
+    activeViewport: ReturnType<typeof attachRoomViewport>,
+  ): Promise<void> {
+    const existing = untracked(() => this.placedFurniture());
+    if (!existing.length) return;
+    const currentRoom = untracked(() => this.room());
+    const restored: PlacedFurniture[] = [];
+    for (const item of existing) {
+      try {
+        const placed = await activeViewport.placeFurniture(
+          item.instanceId,
+          item.product,
+          currentRoom,
+          restored,
+        );
+        restored.push(placed);
+      } catch {
+        // Skip models that fail on context recovery.
+      }
+    }
+  }
+
+  private extractDroppedProduct(event: DragEvent): ProductSummary | null {
+    const tracked = this.draggedProduct();
+    if (tracked) return tracked;
+    const payload = event.dataTransfer?.getData(VIRTUAL_ROOM_PRODUCT_MIME);
+    if (!payload) return null;
+    try {
+      return JSON.parse(payload) as ProductSummary;
+    } catch {
+      return null;
+    }
   }
 }

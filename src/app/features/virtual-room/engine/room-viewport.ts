@@ -1,7 +1,16 @@
-import { type Camera, Color, WebGLRenderer } from 'three';
-import { EMPTY_ROOM, type DragMode, type Room, type ViewMode, type Wall } from '../models/room';
+import { type Camera, Color, Scene, WebGLRenderer } from 'three';
+import {
+  EMPTY_ROOM,
+  type DragMode,
+  type Room,
+  type RoomDimensions,
+  type ViewMode,
+  type Wall,
+} from '../models/room';
+import type { PlacedFurniture, RoomProductItem } from '../models/room-furniture';
 import { createRoomNavigation } from './room-camera';
 import type { MoveDirection } from './room-first-person';
+import { createFurnitureLayer } from './room-furniture-layer';
 import { createRoomScene } from './room-scene';
 
 export interface RoomFrameSnapshot {
@@ -17,6 +26,11 @@ export interface RoomViewportCallbacks {
   readonly onFrame?: (snapshot: RoomFrameSnapshot) => void;
 }
 
+export interface NormalizedDropPoint {
+  readonly ndcX: number;
+  readonly ndcY: number;
+}
+
 export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomViewportCallbacks) {
   const styles = getComputedStyle(canvas);
   const color = (token: string) => new Color(styles.getPropertyValue(token).trim());
@@ -28,6 +42,10 @@ export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomVie
   };
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const rootScene = new Scene();
+  const furniture = createFurnitureLayer(() => draw());
+  rootScene.add(furniture.group);
 
   let current: ReturnType<typeof createRoomScene> | undefined;
   let visibleWalls: ReadonlySet<Wall> = new Set();
@@ -42,7 +60,7 @@ export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomVie
       const camera = navigation.activeCamera();
       const mode = navigation.mode();
       visibleWalls = current.updateVisibility(camera, mode);
-      renderer.render(current.scene, camera);
+      renderer.render(rootScene, camera);
       callbacks.onState('ready');
       callbacks.onFrame?.({
         camera,
@@ -69,10 +87,35 @@ export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomVie
 
   return {
     update(room: Room, resetCamera = false) {
-      current?.dispose();
+      if (current) {
+        rootScene.remove(current.scene);
+        current.dispose();
+      }
       current = createRoomScene(room, palette);
+      rootScene.add(current.scene);
       navigation.setRoom(room, !resetCamera);
       draw();
+    },
+    placeFurniture(
+      instanceId: string,
+      item: RoomProductItem,
+      room: RoomDimensions,
+      existing: readonly PlacedFurniture[],
+      drop?: NormalizedDropPoint,
+    ): Promise<PlacedFurniture> {
+      const target = drop
+        ? furniture.projectFloorPoint(drop.ndcX, drop.ndcY, navigation.activeCamera())
+        : undefined;
+      return furniture.place(instanceId, item, room, existing, target);
+    },
+    clampFurniture(room: RoomDimensions, items: readonly PlacedFurniture[]): PlacedFurniture[] {
+      return furniture.clampAll(room, items);
+    },
+    removeFurniture(instanceId: string) {
+      furniture.remove(instanceId);
+    },
+    clearFurniture() {
+      furniture.clear();
     },
     setMode(mode: ViewMode) {
       navigation.setMode(mode);
@@ -101,7 +144,11 @@ export function attachRoomViewport(canvas: HTMLCanvasElement, callbacks: RoomVie
     dispose() {
       observer.disconnect();
       navigation.dispose();
-      current?.dispose();
+      furniture.dispose();
+      if (current) {
+        rootScene.remove(current.scene);
+        current.dispose();
+      }
       renderer.dispose();
       if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
     },
