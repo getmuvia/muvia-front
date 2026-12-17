@@ -1,7 +1,8 @@
 import { computed, Injectable, signal } from '@angular/core';
-import { EMPTY_ROOM, type RoomDimensions } from '../models/room';
+import { fitsRoom, freePositions, inspectLayout } from '../models/spatial-layout';
+import { EMPTY_ROOM, type Room, type RoomDimensions } from '../models/room';
 import {
-  findFloorPlacement,
+  clampFurniturePosition,
   fitFurniture,
   transformedSize,
   type FloorPoint,
@@ -24,7 +25,7 @@ export class FurnitureEditor {
   private readonly future = signal<readonly Layout[]>([]);
   private initial: Layout | null = null;
   private wheel?: { layout: Layout; time: number; degrees: number; recorded: boolean };
-  private readonly dimensions = signal<RoomDimensions>(EMPTY_ROOM);
+  private readonly dimensions = signal<Room>(EMPTY_ROOM);
   private sequence = 0;
 
   readonly items = computed(() => this.layout().items);
@@ -37,6 +38,9 @@ export class FurnitureEditor {
     const item = this.focused();
     return item?.locked ? undefined : item;
   });
+  readonly notice = signal<'virtualRoom.tooLarge' | 'virtualRoom.noSpace' | null>(null);
+  readonly spatial = computed(() => inspectLayout(this.dimensions(), this.items(), this.focused()?.instanceId));
+
   readonly canUndo = computed(() => this.past().length > 0);
   readonly canRedo = computed(() => this.future().length > 0);
   readonly maxElevation = computed(() => {
@@ -46,15 +50,21 @@ export class FurnitureEditor {
     return Math.max(0, Math.floor(clearance * 100 + 1e-6));
   });
 
-  resize(room: RoomDimensions): void {
-    const { width, height, depth } = this.dimensions();
-    if (width === room.width && height === room.height && depth === room.depth) return;
+  resize(room: RoomDimensions & Partial<Room>): void {
+    const old = this.dimensions();
+    const next = { ...old, ...room };
+    if (!this.items().every((item) => fitsRoom(next, item))) return;
+    this.dimensions.set(next);
+    if (old.width === next.width && old.height === next.height && old.depth === next.depth) return;
     this.finish();
-    this.dimensions.set(room);
+    const compatible = (layout: Layout) => layout.items.every((item) => fitsRoom(next, item));
+    this.past.update((history) => history.filter(compatible));
+    this.future.update((history) => history.filter(compatible));
     this.restore(this.layout());
   }
 
   clear(): void {
+    this.notice.set(null);
     this.wheel = undefined;
     this.initial = null;
     this.layout.set(EMPTY);
@@ -63,6 +73,7 @@ export class FurnitureEditor {
   }
 
   select(id: string | null): void {
+    this.notice.set(null);
     if (id === this.layout().selection) return;
     if (id && !this.items().some((item) => item.instanceId === id)) return;
     this.finish();
@@ -70,15 +81,35 @@ export class FurnitureEditor {
   }
 
   add(product: RoomProductItem, footprint: PlacedFurniture['footprint'], target?: FloorPoint): void {
-    const position = findFloorPlacement(this.dimensions(), footprint, this.items(), target);
-    this.insert({ product, footprint, position, rotation: 0, scale: 1, locked: false });
+    this.place({ product, footprint, position: [0, 0, 0], rotation: 0, scale: 1, locked: false }, target);
   }
 
   duplicate(): void {
     const item = this.selected();
-    if (!item) return;
-    const [x, , z] = findFloorPlacement(this.dimensions(), transformedSize(item), this.items());
-    this.insert({ ...item, position: [x, item.position[1], z] });
+    if (item) this.place(item);
+  }
+
+  suggestions(): FloorPoint[] {
+    const item = this.selected();
+    if (!item) return [];
+    const others = this.items().filter((entry) => entry !== item);
+    return freePositions(this.dimensions(), item, others, 6)
+      .filter(({ x, z }) => Math.hypot(item.position[0] - x, item.position[2] - z) > 0.01);
+  }
+
+  private place(piece: Omit<PlacedFurniture, 'instanceId'>, target?: FloorPoint): void {
+    const room = this.dimensions();
+    if (!fitsRoom(room, piece)) {
+      this.notice.set('virtualRoom.tooLarge');
+      return;
+    }
+    const point = target ?? freePositions(room, piece, this.items())[0];
+    if (!point) {
+      this.notice.set('virtualRoom.noSpace');
+      return;
+    }
+    const [x, , z] = clampFurniturePosition(room, transformedSize(piece), point.x, point.z, !!target);
+    this.insert({ ...piece, position: [x, piece.position[1], z] });
   }
 
   remove(id: string): void {
@@ -116,9 +147,11 @@ export class FurnitureEditor {
     else this.record(before);
   }
 
-  move(x: number, z: number): void {
+  move(x: number, z: number, snap = true): void {
     const item = this.selected();
-    if (item) this.transform({ ...item, position: [x, item.position[1], z] });
+    if (!item) return;
+    const [left, , front] = clampFurniturePosition(this.dimensions(), transformedSize(item), x, z, snap);
+    this.transform({ ...item, position: [left, item.position[1], front] });
   }
 
   adjust(property: 'rotation' | 'scale' | 'elevation', value: number): void {
@@ -147,7 +180,7 @@ export class FurnitureEditor {
       layout: this.layout(),
       time,
       degrees,
-      recorded: recorded || rotation !== item.rotation,
+      recorded: recorded || this.selected() !== item,
     };
   }
 
@@ -166,6 +199,11 @@ export class FurnitureEditor {
   }
 
   private transform(candidate: PlacedFurniture, grouped = false): void {
+    if (!fitsRoom(this.dimensions(), candidate)) {
+      this.notice.set('virtualRoom.tooLarge');
+      return;
+    }
+    this.notice.set(null);
     const next = fitFurniture(this.dimensions(), candidate);
     const item = this.selected();
     if (!item || item.locked) return;
@@ -181,6 +219,7 @@ export class FurnitureEditor {
   }
 
   private commit(next: Layout, grouped = false): void {
+    this.notice.set(null);
     if (!this.initial && !grouped) this.record(this.layout());
     this.layout.set(next);
   }
@@ -200,6 +239,7 @@ export class FurnitureEditor {
   }
 
   private restore(layout: Layout): void {
+    this.notice.set(null);
     const items = layout.items.map((item) => fitFurniture(this.dimensions(), item));
     this.layout.set({ ...layout, items });
   }

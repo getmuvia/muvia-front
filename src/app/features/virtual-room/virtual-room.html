@@ -77,6 +77,21 @@
             @if (lastFrame(); as frame) {
               <app-furniture-handles [frame]="frame" />
             }
+            @if (suggesting() && editor.selected()) {
+              @for (point of markers(); track $index) {
+                <button type="button"
+                  class="absolute grid size-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-canvas bg-link text-canvas type-control hover:bg-ink"
+                  [style.left.px]="point.left" [style.top.px]="point.top"
+                  [attr.aria-label]="'virtualRoom.placeHere' | translate: { number: $index + 1 }"
+                  (click)="editor.move(point.x, point.z, false); suggesting.set(false)">
+                  {{ $index + 1 }}
+                </button>
+              } @empty {
+                <p role="status" class="pointer-events-none absolute inset-x-2 top-2 bg-canvas p-2 text-center type-caption">
+                  {{ 'virtualRoom.noSpace' | translate }}
+                </p>
+              }
+            }
           </div>
           @if (dropActive()) {
             <p
@@ -96,6 +111,8 @@
       </app-room-viewer-controls>
       @if (editor.items().length || editor.canUndo() || editor.canRedo()) {
         <app-furniture-controls
+          [suggesting]="suggesting()"
+          (toggleSuggestions)="toggleSuggestions()"
           class="block shrink-0"
           [class.landscape:w-72]="isFullscreen()"
           [class.landscape:overflow-y-auto]="isFullscreen()"
@@ -139,7 +156,7 @@
       @if (activeTab() === 'room') {
         <app-room-settings
           [(room)]="room"
-          [hasFurniture]="editor.items().length > 0"
+          [furniture]="editor.items()"
           (focusWall)="focusWall($event)"
           (templateApplied)="onTemplateApplied()"
           class="block min-w-0"
@@ -147,7 +164,7 @@
       } @else {
         <app-room-catalog
           [loadingProductId]="loadingProductId()"
-          [errorMessage]="catalogError()"
+          [errorMessage]="catalogError() ?? editor.notice()"
           (addProduct)="addCatalogProduct($event)"
           (addExisting)="addCatalogProduct($event)"
           (dragProductChange)="setDraggedProduct($event)"

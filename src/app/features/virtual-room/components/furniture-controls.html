@@ -86,15 +86,50 @@
               [id]="control.key" [min]="control.min" [max]="control.max" [value]="control.value"
               [attr.aria-valuetext]="control.value + control.unit"
               [disabled]="control.max === 0"
-              (input)="editor.begin(); editor.adjust(control.key, slider.valueAsNumber)"
+              (input)="editor.begin(); enterValue(slider, control)"
               (change)="editor.finish()" (blur)="editor.finish()" (pointercancel)="editor.finish(true)" />
           </div>
         }
       </div>
-      <button type="button" class="cursor-pointer py-1 underline underline-offset-4"
-        (click)="editor.adjust('scale', 100)">
-        {{ 'virtualRoom.resetScale' | translate }}
-      </button>
+      <div class="flex flex-wrap items-center justify-between gap-x-2">
+        <button type="button" class="cursor-pointer py-1 underline underline-offset-4"
+          (click)="editor.adjust('scale', 100)">
+          {{ 'virtualRoom.resetScale' | translate }}
+        </button>
+        <button type="button" class="cursor-pointer py-1 font-semibold text-link underline underline-offset-4"
+          [attr.aria-pressed]="suggesting()" (click)="toggleSuggestions.emit()">
+          {{ (suggesting() ? 'virtualRoom.hideSpaces' : 'virtualRoom.freeSpaces') | translate }}
+        </button>
+      </div>
     </fieldset>
+    @let conflicts = editor.spatial().conflicts;
+    @if (editor.notice(); as notice) {
+      <p role="alert" class="bg-paper p-2">{{ notice | translate }}</p>
+    }
+    @if (conflicts.length || distances().length) {
+      <details class="relative mt-1 border-t border-line">
+        <summary class="cursor-pointer py-2 font-medium" [class.bg-paper]="conflicts.length">
+          @if (conflicts.length) {
+            {{ 'virtualRoom.conflicts' | translate: { count: conflicts.length } }}
+          } @else {
+            {{ 'virtualRoom.nearest' | translate: { cm: distances()[0].cm } }}
+          }
+        </summary>
+        <ul class="absolute inset-x-0 bottom-full z-10 max-h-48 overflow-auto border border-line bg-canvas p-3">
+          @for (issue of conflicts; track $index) {
+            <li class="py-1 font-semibold">
+              {{ (issue.kind === 'collision' ? 'virtualRoom.collision' : 'virtualRoom.blockedDoor')
+                | translate: { first: issue.first + 1, second: issue.second + 1 } }}
+            </li>
+          }
+          @for (gap of distances(); track gap.index) {
+            <li class="flex justify-between gap-2 py-1">
+              <span class="truncate">{{ gap.index + 1 }} · {{ editor.items()[gap.index].product.title }}</span>
+              <span class="shrink-0 tabular-nums">{{ gap.cm }} cm</span>
+            </li>
+          }
+        </ul>
+      </details>
+    }
   }
 </div>

@@ -3,12 +3,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EMPTY_ROOM } from '../models/room';
 import {
   clampFurniturePosition,
-  findFloorPlacement,
-  type PlacedFurniture,
   type RoomProductItem,
 } from '../models/room-furniture';
 import { FurnitureEditor } from '../services/furniture-editor';
 import { FurnitureModels } from './furniture-models';
+import { createContactShadows } from './contact-shadows';
 import { bindFurniturePointer } from './furniture-pointer';
 import { createFurnitureLayer } from './room-furniture-layer';
 
@@ -28,23 +27,17 @@ describe('Room furniture placement and GLB caching', () => {
 
   it('positions furniture on the floor and spreads multiple clicked instances without overlap', () => {
     const footprint = [0.6, 0.85, 0.6] as const;
-    const firstPos = findFloorPlacement(EMPTY_ROOM, footprint, []);
+    const editor = new FurnitureEditor();
+    editor.add(chairItem, footprint);
+    const firstPos = editor.selected()!.position;
     expect(firstPos).toEqual([0, 0, 0]);
-
-    const firstPlaced: PlacedFurniture = {
-      instanceId: 'chair-1-1',
-      product: chairItem,
-      position: firstPos,
-      rotation: 0,
-      scale: 1,
-      locked: false,
-      footprint,
-    };
-    const secondPos = findFloorPlacement(EMPTY_ROOM, footprint, [firstPlaced]);
+    editor.add(chairItem, footprint);
+    const secondPos = editor.selected()!.position;
     expect(secondPos[1]).toBe(0);
     expect(Math.hypot(secondPos[0] - firstPos[0], secondPos[2] - firstPos[2])).toBeGreaterThan(0.6);
 
-    const clampedDrop = findFloorPlacement(EMPTY_ROOM, footprint, [firstPlaced], { x: 9, z: -9 });
+    editor.add(chairItem, footprint, { x: 9, z: -9 });
+    const clampedDrop = editor.selected()!.position;
     expect(clampedDrop).toEqual([
       EMPTY_ROOM.width / 2 - footprint[0] / 2,
       0,
@@ -235,6 +228,27 @@ describe('Room furniture placement and GLB caching', () => {
     stop();
     layer.dispose();
     models.dispose();
+  });
+
+  it('keeps contact shadows on the floor and fades them with elevation', () => {
+    const shadows = createContactShadows(new Color());
+    const editor = new FurnitureEditor();
+    editor.add(chairItem, [1, 1, 0.5]);
+    shadows.sync(editor.items());
+    const plane = shadows.group.children[0];
+    if (!(plane instanceof Mesh)) throw new Error('Missing shadow');
+    const original = plane.material.opacity;
+    editor.adjust('elevation', 50);
+    editor.adjust('rotation', 90);
+    editor.adjust('scale', 125);
+    shadows.sync(editor.items());
+    expect(plane.position.y).toBeLessThan(0.01);
+    expect(plane.material.opacity).toBeLessThan(original);
+    expect(plane.rotation.y).toBeCloseTo(Math.PI / 2);
+    expect(plane.scale.x).toBeCloseTo(1.37);
+    expect(plane.scale.z).toBeCloseTo(0.745);
+    shadows.dispose();
+    expect(shadows.group.children).toHaveLength(0);
   });
 
   it('evicts a failed GLB request from cache so retrying succeeds', async () => {

@@ -13,6 +13,7 @@ import { bindFurniturePointer } from './furniture-pointer';
 import { createRoomNavigation } from './room-camera';
 import type { MoveDirection } from './room-first-person';
 import { createFurnitureLayer } from './room-furniture-layer';
+import { createContactShadows } from './contact-shadows';
 import { createRoomScene } from './room-scene';
 
 export interface RoomFrameSnapshot {
@@ -52,6 +53,7 @@ export function attachRoomViewport(
 
   const rootScene = new Scene();
   const furniture = createFurnitureLayer(models, color('--color-action'));
+  let shadows: ReturnType<typeof createContactShadows> | undefined;
   rootScene.add(furniture.group);
 
   let current: ReturnType<typeof createRoomScene> | undefined;
@@ -110,6 +112,11 @@ export function attachRoomViewport(
     },
     syncFurniture(items: readonly PlacedFurniture[], selected?: string) {
       furniture.sync(items, selected);
+      if (items.length && !shadows) {
+        shadows = createContactShadows(palette.graphite);
+        rootScene.add(shadows.group);
+      }
+      shadows?.sync(items);
       draw();
     },
     setMode(mode: ViewMode) {
@@ -141,6 +148,7 @@ export function attachRoomViewport(
       stopPointer();
       navigation.dispose();
       furniture.dispose();
+      shadows?.dispose();
       if (current) {
         rootScene.remove(current.scene);
         current.dispose();

@@ -33,6 +33,42 @@ describe('FurnitureEditor', () => {
     expect(editor.selected()?.rotation).toBe(6);
   });
 
+  it('snaps to corners, respects explicit elevation and rejects oversized edits', () => {
+    editor.move(1.47, -1.21);
+    expect(editor.selected()?.position).toEqual([1.5, 0, -1.25]);
+    editor.adjust('elevation', 30);
+    editor.move(0.5, 0.5);
+    expect(editor.selected()?.position).toEqual([0.5, 0.3, 0.5]);
+    editor.adjust('scale', 500);
+    expect(editor.notice()).toBe('virtualRoom.tooLarge');
+    expect(editor.selected()?.scale).toBe(1);
+    editor.adjust('elevation', -1);
+    expect(editor.selected()?.position[1]).toBe(0);
+    expect(editor.notice()).toBeNull();
+  });
+
+  it('checks explicit placements, suggests usable alternatives and rechecks on undo', () => {
+    editor.add(desk, [1, 0.8, 0.5], { x: 0, z: 0 });
+    expect(editor.spatial().conflicts[0].kind).toBe('collision');
+    const point = editor.suggestions()[0];
+    editor.move(point.x, point.z, false);
+    expect(editor.spatial().conflicts).toEqual([]);
+    expect(editor.spatial().distances[0].metres).toBeGreaterThan(0);
+    editor.undo();
+    expect(editor.spatial().conflicts[0].kind).toBe('collision');
+    editor.redo();
+    expect(editor.spatial().conflicts).toEqual([]);
+  });
+
+  it('refuses an impossible insertion without resetting the previous selection', () => {
+    editor.add(desk, [5, 1, 1]);
+    expect(editor.notice()).toBe('virtualRoom.tooLarge');
+    editor.add(desk, [4, 1, 3]);
+    expect(editor.notice()).toBe('virtualRoom.noSpace');
+    expect(editor.items()).toHaveLength(1);
+    expect(editor.selected()?.instanceId).toBe(editor.items()[0].instanceId);
+  });
+
   it('duplicates the edited piece with independent transforms and a unique identity', () => {
     editor.adjust('rotation', 90);
     editor.adjust('elevation', 20);

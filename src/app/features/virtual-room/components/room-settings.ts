@@ -19,6 +19,8 @@ import {
 } from '../models/room';
 import { centimetres, dimensionError, metres } from '../models/room-validation';
 import { RoomOpenings } from './room-openings';
+import type { PlacedFurniture } from '../models/room-furniture';
+import { fitsRoom } from '../models/spatial-layout';
 
 type TemplateName = keyof typeof TEMPLATES;
 
@@ -38,7 +40,7 @@ function dimensionsOf(room: RoomDimensions): Record<keyof RoomDimensions, string
 })
 export class RoomSettings {
   readonly room = model.required<Room>();
-  readonly hasFurniture = input(false);
+  readonly furniture = input.required<readonly PlacedFurniture[]>();
   readonly focusWall = output<Wall>();
   readonly templateApplied = output<void>();
   private readonly openings = viewChild.required(RoomOpenings);
@@ -87,14 +89,14 @@ export class RoomSettings {
   }
 
   protected choose(name: TemplateName): void {
-    if (!this.openings().editing() && !this.error() && !this.hasFurniture() && this.selected(name)) {
+    if (!this.openings().editing() && !this.error() && !this.furniture().length && this.selected(name)) {
       this.pending.set(null);
       return;
     }
     if (
       this.openings().editing() ||
       this.error() ||
-      this.hasFurniture() ||
+      this.furniture().length ||
       !this.templates.some((key) => this.selected(key))
     ) {
       this.pending.set(name);
@@ -117,6 +119,9 @@ export class RoomSettings {
     const { width, depth, height } = this.values();
     const dimensions = { width: metres(width), depth: metres(depth), height: metres(height) };
     this.error.set(dimensionError(dimensions, this.room().openings));
+    if (!this.error() && this.furniture().some((piece) => !fitsRoom(dimensions, piece))) {
+      this.error.set('virtualRoom.resizeFurniture');
+    }
     if (!this.error()) this.room.update((room) => ({ ...room, ...dimensions }));
   }
 

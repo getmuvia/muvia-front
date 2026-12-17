@@ -441,6 +441,33 @@ describe('VirtualRoom', () => {
     expect(page.querySelector('app-furniture-handles [title="Elevación"]')).toBeTruthy();
   });
 
+  it('offers valid placements for intersecting pieces and refreshes warnings on undo', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 600);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    clickButtonWithText(page, 'Catálogo');
+    await fixture.whenStable();
+    clickButtonWithText(page, 'Silla Escandinava');
+    await fixture.whenStable();
+    const editor = fixture.debugElement.injector.get(FurnitureEditor);
+    editor.duplicate();
+    editor.move(0, 0);
+    await fixture.whenStable();
+    const toolbar = page.querySelector('app-furniture-controls')!;
+    expect(toolbar.textContent).toContain('se superponen');
+    clickButtonWithText(toolbar, 'Ver espacios libres');
+    await fixture.whenStable();
+    page.querySelector<HTMLButtonElement>('button[aria-label="Mover a la posición 1"]')!.click();
+    await fixture.whenStable();
+    expect(toolbar.textContent).toContain('Mueble más cercano');
+    expect(editor.spatial().conflicts).toHaveLength(0);
+    editor.undo();
+    await fixture.whenStable();
+    expect(toolbar.textContent).toContain('se superponen');
+  });
+
   it('groups slider edits and handles shortcuts outside text fields', async () => {
     const fixture = TestBed.createComponent(VirtualRoom);
     await fixture.whenStable();

@@ -7,10 +7,12 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { Vector3 } from 'three';
 import { formatDimensionCm } from '@core/models/product/product-dimension-filter';
 import type { ProductSummary } from '@core/models/product/product-summary';
 import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
@@ -75,6 +77,19 @@ export class VirtualRoom {
   protected readonly activeTab = signal<'room' | 'catalog'>('room');
   protected readonly room = signal<Room>(EMPTY_ROOM);
   protected readonly editor = inject(FurnitureEditor);
+  protected readonly suggesting = linkedSignal({
+    source: () => this.editor.selected()?.instanceId,
+    computation: () => false,
+  });
+  private readonly candidates = computed(() => this.suggesting() ? this.editor.suggestions() : []);
+  protected readonly markers = computed(() => {
+    const frame = this.lastFrame();
+    if (!frame || frame.mode !== 'top') return [];
+    return this.candidates().map(({ x, z }) => {
+      const point = new Vector3(x, 0, z).project(frame.camera);
+      return { x, z, left: (point.x + 1) * frame.width / 2, top: (1 - point.y) * frame.height / 2 };
+    });
+  });
   protected readonly loadingProductId = signal<string | null>(null);
   protected readonly catalogError = signal<TranslationKey | null>(null);
   protected readonly dropActive = signal(false);
@@ -165,8 +180,18 @@ export class VirtualRoom {
   }
 
   protected setViewMode(mode: ViewMode): void {
+    this.suggesting.set(false);
     this.viewMode.set(mode);
     this.viewport()?.setMode(mode);
+  }
+
+  protected toggleSuggestions(): void {
+    const active = !this.suggesting();
+    if (active) {
+      this.setViewMode('top');
+      this.resetView();
+    }
+    this.suggesting.set(active);
   }
 
   protected setDragMode(mode: DragMode): void {
