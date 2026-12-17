@@ -13,6 +13,7 @@ import { ProductService } from '@core/services/product/product';
 import { VIRTUAL_ROOM_PRODUCT_MIME } from './components/room-catalog';
 import { FurnitureEditor } from './services/furniture-editor';
 import { VirtualRoom } from './virtual-room';
+import exampleScan from './models/example-scan.json';
 
 const renderer = vi.hoisted(() => ({
   render: vi.fn(),
@@ -251,6 +252,30 @@ describe('VirtualRoom', () => {
     await fixture.whenStable();
     expect(widthInput.value).toBe('500');
     expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('previews an iPhone return and removes the scan from browser history', async () => {
+    const encoded = btoa(JSON.stringify(exampleScan))
+      .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    history.replaceState(null, '', '#muvia-scan=' + encoded);
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(location.hash).toBe('');
+    expect(page.textContent).toContain('5 × 4 × 2.6 m');
+    clickButtonWithText(page, 'Reemplazar');
+    await fixture.whenStable();
+    expect(page.textContent).toContain('sofa');
+  });
+
+  it('rejects invalid iPhone returns without replacing the current design', async () => {
+    history.replaceState(null, '', '#muvia-scan=!!');
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(location.hash).toBe('');
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('JSON');
+    expect(page.querySelectorAll('li')).toHaveLength(0);
   });
 
   it('previews a scan and toggles its objects independently of the openings', async () => {

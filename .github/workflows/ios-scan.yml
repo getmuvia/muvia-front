@@ -55,3 +55,37 @@ jobs:
           path: MuviaScan.ipa
           if-no-files-found: error
           retention-days: 7
+      - name: Compile and validate embedded App Clip
+        run: |
+          set -euo pipefail
+          app=Payload/MuviaScan.app
+          clip="$app/AppClips/MuviaScanClip.app"
+          mkdir -p "$clip"
+          xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O -D APPCLIP \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios16.0 \
+            ios/MuviaScan.swift -o "$clip/MuviaScanClip"
+          info="$clip/Info.plist"
+          cp "$app/Info.plist" "$info"
+          plutil -replace CFBundleIdentifier -string app.muvia.scan.Clip "$info"
+          plutil -replace CFBundleExecutable -string MuviaScanClip "$info"
+          plutil -replace CFBundleName -string MuviaScanClip "$info"
+          plutil -insert NSAppClip -xml '<dict/>' "$info"
+          plutil -insert NSAppClip.NSAppClipRequestEphemeralUserNotification -bool NO "$info"
+          plutil -insert NSAppClip.NSAppClipRequestLocationConfirmation -bool NO "$info"
+          plutil -lint "$info"
+          test "$(plutil -extract CFBundleIdentifier raw "$info")" = "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist").Clip"
+          test -x "$clip/$(plutil -extract CFBundleExecutable raw "$info")"
+          xcrun lipo -verify_arch arm64 "$clip/MuviaScanClip"
+          test "$(du -sk "$clip" | cut -f1)" -lt 15000
+          zip -qr MuviaScan-with-Clip.ipa Payload
+          unzip -t MuviaScan-with-Clip.ipa
+          unzip -Z1 MuviaScan-with-Clip.ipa | grep -Fx "$clip/MuviaScanClip"
+          if unzip -Z1 MuviaScan.ipa | grep -F '/AppClips/'; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuviaScan-with-Clip-unsigned
+          path: MuviaScan-with-Clip.ipa
+          if-no-files-found: error
+          retention-days: 7
+      - name: Validate signing templates for future distribution
+        run: plutil -lint ios/MuviaScan.entitlements ios/MuviaScanClip.entitlements

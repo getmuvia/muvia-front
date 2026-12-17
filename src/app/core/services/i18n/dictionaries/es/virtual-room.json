@@ -1,4 +1,5 @@
 {
+  "virtualRoom.launchClip": "Escanear con iPhone LiDAR",
   "virtualRoom.scanHelp": "Abre una habitación rectangular de Muvia Scan para iPhone. El JSON se procesa en este navegador.",
   "virtualRoom.scanImport": "Importar JSON",
   "virtualRoom.scanDemo": "Ejemplo sintético",

@@ -1,4 +1,7 @@
 import {
+  afterNextRender,
+  afterRenderEffect,
+  ElementRef,
   ChangeDetectionStrategy,
   Component,
   input,
@@ -26,6 +29,10 @@ import example from '../models/example-scan.json';
 
 type TemplateName = keyof typeof TEMPLATES;
 
+// Enable only after App Store Connect activates the default invocation link.
+const CLIP_PUBLISHED = false;
+const CLIP_LINK = 'https://appclip.apple.com/id?p=app.muvia.scan.Clip';
+
 function dimensionsOf(room: RoomDimensions): Record<keyof RoomDimensions, string> {
   return {
     width: centimetres(room.width),
@@ -52,7 +59,30 @@ export class RoomSettings {
   protected readonly pending = signal<TemplateName | null>(null);
   protected readonly candidate = signal<Room | null>(null);
   protected readonly invalidScan = signal(false);
+  protected readonly clipLink = signal<string | null>(null);
   private request = 0;
+  private readonly scanMessage = viewChild<ElementRef<HTMLElement>>('scanMessage');
+
+  constructor() {
+    afterRenderEffect(() => this.scanMessage()?.nativeElement.focus());
+    afterNextRender(() => {
+      if (CLIP_PUBLISHED && /iPhone/.test(navigator.userAgent)) {
+        this.clipLink.set(CLIP_LINK);
+      }
+      const prefix = '#muvia-scan=';
+      if (!location.hash.startsWith(prefix)) return;
+      const payload = location.hash.slice(prefix.length);
+      try {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        if (!payload || payload.length > 64000) throw new Error('Invalid scan length');
+        const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')),
+          char => char.charCodeAt(0));
+        this.candidate.set(parseScan(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+      } catch {
+        this.invalidScan.set(true);
+      }
+    });
+  }
 
   protected async readScan(input?: HTMLInputElement): Promise<void> {
     const file = input?.files?.[0];

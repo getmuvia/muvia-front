@@ -154,9 +154,37 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
         let room = processedResult
         ready("\(room.walls.count) paredes · \(room.windows.count) ventanas · " +
               "\(room.doors.count + room.openings.count) pasos · \(room.objects.count) objetos\n" +
-              "Guarda el JSON en Archivos para importarlo en Muvia.")
+              "Abre el plano en Muvia o guarda una copia en Archivos.")
+        #if APPCLIP
+        button("Abrir Muvia", #selector(openRoom))
+        #else
+        button("Muvia", #selector(openRoom))
+        #endif
         button("JSON", #selector(exportJSON))
         button("USDZ", #selector(exportUSDZ))
+    }
+
+    @objc private func openRoom() {
+        guard let room = result else { return }
+        do {
+            let payload = try JSONEncoder().encode(Scan(room)).base64EncodedString()
+                .replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_")
+                .replacingOccurrences(of: "=", with: "")
+            guard payload.count <= 64000,
+                  let url = URL(string: "https://app.getmuvia.com/virtual-room#muvia-scan=" + payload)
+            else {
+                status.text = "Plano demasiado grande. Usa JSON para importarlo en Muvia."
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+                if !opened {
+                    self?.status.text = "No se pudo abrir Muvia. Guarda el JSON e impórtalo en la web."
+                }
+            }
+        } catch {
+            status.text = error.localizedDescription
+        }
     }
 
     @objc private func exportJSON() { share("json") }

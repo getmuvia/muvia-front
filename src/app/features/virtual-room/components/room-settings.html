@@ -29,6 +29,11 @@
 
   <section class="grid min-w-0 gap-3 pb-5">
     <h2 class="font-semibold type-control">Apple RoomPlan</h2>
+    @if (clipLink(); as link) {
+      <a [href]="link" rel="noreferrer" class="grid min-h-11 place-items-center bg-action px-3 text-on-action type-control">
+        {{ 'virtualRoom.launchClip' | translate }}
+      </a>
+    }
     <p>{{ 'virtualRoom.scanHelp' | translate }}</p>
     <div class="grid grid-cols-2 gap-2">
       <input #scanFile type="file" hidden accept=".json,application/json" class="!hidden"
@@ -41,10 +46,10 @@
       </button>
     </div>
     @if (invalidScan()) {
-      <p role="alert">{{ 'virtualRoom.scanError' | translate }}</p>
+      <p #scanMessage tabindex="-1" role="alert">{{ 'virtualRoom.scanError' | translate }}</p>
     }
     @if (candidate(); as scan) {
-      <div role="alert" class="grid gap-2 border border-line p-3">
+      <div #scanMessage tabindex="-1" role="alert" class="grid gap-2 border border-line p-3">
         <strong>{{ scan.width }} × {{ scan.depth }} × {{ scan.height }} m</strong>
         {{ 'virtualRoom.scanReplace' | translate }}
         <div class="grid grid-cols-2 gap-2">
