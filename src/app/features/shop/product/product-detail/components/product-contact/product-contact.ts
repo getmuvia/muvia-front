@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import type { Product } from '@core/models/product/product';
+import { productInquiry } from '@core/models/product/product-inquiry';
 import { I18nService } from '@core/services/i18n/i18n';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
 import { UserService } from '@core/services/user/user';
@@ -32,10 +33,5 @@ export class ProductContact {
       ),
     ),
   );
-  readonly inquiryHref = computed(() => {
-    const { id, title } = this.product();
-    const subject = encodeURIComponent(this.i18n.t('catalog.contactSubject', { title }));
-    const body = encodeURIComponent(this.i18n.t('catalog.contactBody', { title, id }));
-    return `mailto:paul@getmuvia.com?subject=${subject}&body=${body}`;
-  });
+  readonly inquiryHref = computed(() => productInquiry(this.i18n, this.product()));
 }

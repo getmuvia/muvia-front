@@ -17,6 +17,9 @@ import { formatDimensionCm } from '@core/models/product/product-dimension-filter
 import type { ProductSummary } from '@core/models/product/product-summary';
 import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
 import { TranslatePipe } from '@core/services/i18n/translation-pipes';
+import { RoomDesigner } from './components/room-designer';
+import { RoomBudget } from './components/room-budget';
+import type { PlacedFurniture } from './models/room-furniture';
 import { FurnitureControls } from './components/furniture-controls';
 import { FurnitureHandles } from './components/furniture-handles';
 import { RoomCatalog, VIRTUAL_ROOM_PRODUCT_MIME } from './components/room-catalog';
@@ -41,6 +44,8 @@ const STEP_DISTANCE = 0.45;
 @Component({
   selector: 'app-virtual-room',
   imports: [
+    RoomBudget,
+    RoomDesigner,
     FurnitureControls,
     FurnitureHandles,
     RoomCatalog,
@@ -70,11 +75,12 @@ export class VirtualRoom {
   private readonly fallbackFullscreen = signal(false);
   private readonly draggedProduct = signal<ProductSummary | null>(null);
   private resetCameraOnNextUpdate = false;
-  private readonly models = new FurnitureModels();
+  protected readonly models = new FurnitureModels();
+  protected readonly preview = signal<readonly PlacedFurniture[] | null>(null);
   private roomRevision = 0;
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
-  protected readonly activeTab = signal<'room' | 'catalog'>('room');
+  protected readonly activeTab = signal<'room' | 'catalog' | 'design'>('room');
   protected readonly room = signal<Room>(EMPTY_ROOM);
   protected readonly editor = inject(FurnitureEditor);
   protected readonly suggesting = linkedSignal({
@@ -175,7 +181,8 @@ export class VirtualRoom {
     });
 
     afterRenderEffect(() => {
-      this.viewport()?.syncFurniture(this.editor.items(), this.editor.selected()?.instanceId);
+      const preview = this.preview();
+      this.viewport()?.syncFurniture(preview ?? this.editor.items(), preview ? undefined : this.editor.selected()?.instanceId);
     });
   }
 
@@ -340,6 +347,7 @@ export class VirtualRoom {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
+    if (this.preview()) return;
     if (event.defaultPrevented || event.altKey || event.isComposing) return;
     const target = event.target;
     if (

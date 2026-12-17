@@ -20,6 +20,7 @@ const HISTORY_LIMIT = 80;
 
 @Injectable()
 export class FurnitureEditor {
+  readonly budget = signal<number | null>(null);
   private readonly layout = signal(EMPTY);
   private readonly past = signal<readonly Layout[]>([]);
   private readonly future = signal<readonly Layout[]>([]);
@@ -216,6 +217,10 @@ export class FurnitureEditor {
       items: this.items().map((entry) => entry === item ? next : entry),
       selection: item.instanceId,
     }, grouped);
+  }
+
+  applyDesign(items: readonly PlacedFurniture[]): void {
+    this.commit({ items, selection: null });
   }
 
   private commit(next: Layout, grouped = false): void {

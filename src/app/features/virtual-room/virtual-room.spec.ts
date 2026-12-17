@@ -1,4 +1,6 @@
 import { signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { AuthStateService } from '@core/auth/services/auth-state';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { BoxGeometry, BufferGeometry, Group, Material, Mesh, WebGLRenderer } from 'three';
@@ -441,6 +443,40 @@ describe('VirtualRoom', () => {
     expect(page.querySelector('app-furniture-handles [title="Elevación"]')).toBeTruthy();
   });
 
+  it('previews without committing and applies a design as one undoable edit', async () => {
+    const product = sampleProduct('chair-3d', 'Silla Escandinava', 420);
+    const post = vi.fn().mockReturnValue(of({
+      explanation: 'Near the window', budget: 500, total: 420, remaining: 9, currencyCode: 'BOB',
+      placements: [{ product, instanceId: null, x: 0, z: 0, rotation: 0 }],
+    }));
+    TestBed.overrideProvider(HttpClient, { useValue: { post } });
+    TestBed.overrideProvider(AuthStateService, { useValue: { isAuthenticated: signal(true) } });
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 600);
+    const page: HTMLElement = fixture.nativeElement;
+    const editor = fixture.debugElement.injector.get(FurnitureEditor);
+    clickButtonWithText(page, 'Diseñar con IA');
+    await fixture.whenStable();
+    const panel = page.querySelector('app-room-designer')!;
+    for (const action of ['Descartar', 'Aplicar']) {
+      panel.querySelector('textarea')!.value = 'Add a chair';
+      clickButtonWithText(panel, 'Generar propuesta');
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(panel.textContent).toContain('420');
+        expect(page.querySelector('app-room-budget')?.textContent).toContain('Silla Escandinava');
+      });
+      expect(editor.items()).toHaveLength(0);
+      clickButtonWithText(panel, action);
+      await fixture.whenStable();
+      if (action === 'Descartar') expect(page.querySelector('app-room-budget tbody')).toBeNull();
+    }
+    expect(editor.items()).toHaveLength(1);
+    editor.undo();
+    expect(editor.items()).toHaveLength(0);
+  });
+
   it('offers valid placements for intersecting pieces and refreshes warnings on undo', async () => {
     const fixture = TestBed.createComponent(VirtualRoom);
     await fixture.whenStable();
@@ -455,6 +491,8 @@ describe('VirtualRoom', () => {
     editor.duplicate();
     editor.move(0, 0);
     await fixture.whenStable();
+    expect(page.querySelector('app-room-budget tbody tr td:nth-child(2)')?.textContent).toContain('2');
+    expect(page.querySelector('app-room-budget tbody tr td:last-child')?.textContent).toContain('840');
     const toolbar = page.querySelector('app-furniture-controls')!;
     expect(toolbar.textContent).toContain('se superponen');
     clickButtonWithText(toolbar, 'Ver espacios libres');

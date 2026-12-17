@@ -1,0 +1,58 @@
+<section class="mt-8 border-t border-line pt-5" aria-labelledby="room-budget-title">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="room-budget-title" class="type-control font-semibold">{{ 'virtualRoom.shopping' | translate }}</h2>
+    <label class="flex flex-wrap items-center gap-2 type-caption">
+      {{ 'virtualRoom.aiBudget' | translate }} ({{ currency() }})
+      <input #cap type="number" min="0" max="999999999" step="0.01" class="w-36 border border-line bg-canvas p-2"
+        [value]="limit() ?? ''" (change)="updateLimit(cap)" />
+    </label>
+  </div>
+  @if (!items().length) {
+    <p class="mt-3 type-caption">{{ 'virtualRoom.emptyBudget' | translate }}</p>
+  } @else if (summary(); as bill) {
+    @if (bill.currency === currency()) {
+      @for (store of bill.stores; track store.id) {
+        <div class="mt-5 flex justify-between gap-2 bg-line p-3 type-control">
+          @if (store.id) { <app-room-store [id]="store.id" /> }
+          @else { <span>{{ 'virtualRoom.noStore' | translate }}</span> }
+          <app-product-price [amount]="store.subtotal" [currencyCode]="currency()" />
+        </div>
+        <table class="w-full text-start type-caption">
+          <thead>
+            <tr class="border-b border-line">
+              <th class="py-3 text-start">{{ 'virtualRoom.product' | translate }}</th>
+              <th class="px-2 text-center">{{ 'virtualRoom.qty' | translate }}</th>
+              <th class="text-end">{{ 'virtualRoom.subtotal' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (line of store.lines; track line.product.id) {
+              <tr class="border-b border-line">
+                <td class="py-3">
+                  <a class="block font-semibold underline-offset-4 hover:underline wrap-anywhere" target="_blank" rel="noopener"
+                    [href]="'/products/' + line.product.id">{{ line.product.title }} ↗</a>
+                  <app-product-price [amount]="line.product.price" [currencyCode]="currency()" />
+                  <a class="mt-1 block underline underline-offset-4" [href]="inquiry(i18n, line.product)">
+                    {{ 'catalog.requestInformation' | translate }}
+                  </a>
+                </td>
+                <td class="text-center">{{ line.quantity }}</td>
+                <td class="text-end font-medium"><app-product-price [amount]="line.cents / 100" [currencyCode]="currency()" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      <div aria-live="polite" class="flex justify-between gap-2 py-4 type-control font-semibold">
+        <span>Total ({{ bill.count }})</span>
+        <app-product-price [amount]="bill.total" [currencyCode]="currency()" />
+      </div>
+      @if (limit() !== null) {
+        <p class="text-end type-caption" role="status">
+          {{ (bill.total > limit()! ? 'virtualRoom.over' : 'virtualRoom.remaining') | translate }}
+          <app-product-price [amount]="bill.total > limit()! ? bill.total - limit()! : limit()! - bill.total" [currencyCode]="currency()" />
+        </p>
+      }
+    } @else { <p>{{ 'catalog.priceUnavailable' | translate }}</p> }
+  } @else { <p>{{ 'catalog.priceUnavailable' | translate }}</p> }
+</section>

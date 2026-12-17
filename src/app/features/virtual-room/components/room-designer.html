@@ -1,0 +1,41 @@
+<section class="grid gap-4 type-body">
+  <h2 class="font-semibold">{{ 'virtualRoom.aiTitle' | translate }}</h2>
+  @if (!signedIn()) {
+    <a routerLink="/auth/login" class="text-link underline">{{ 'virtualRoom.aiLogin' | translate }}</a>
+  } @else {
+    @if (result(); as plan) {
+      <p aria-live="polite">{{ plan.explanation }}</p>
+      @if (plan.adjusted) { <p class="type-caption">{{ 'virtualRoom.adjusted' | translate }}</p> }
+      <a class="underline underline-offset-4" href="#room-budget-title"
+        (click)="$event.preventDefault(); document.getElementById('room-budget-title')?.scrollIntoView()">
+        {{ 'virtualRoom.shopping' | translate }} · <app-product-price [amount]="plan.total" [currencyCode]="plan.currencyCode" />
+      </a>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="min-h-11 cursor-pointer bg-action text-on-action disabled:bg-line disabled:text-ink"
+          [disabled]="busy() || (limit() !== null && plan.total > limit()!)" (click)="finish(true)">
+          {{ 'virtualRoom.aiApply' | translate }}
+        </button>
+        <button type="button" class="min-h-11 cursor-pointer border border-line" [disabled]="busy()" (click)="finish(false)">
+          {{ 'virtualRoom.aiDiscard' | translate }}
+        </button>
+      </div>
+      <p class="type-caption">{{ 'virtualRoom.aiLeft' | translate: { count: plan.remaining } }}</p>
+    }
+    <label class="grid gap-2">
+      {{ (result() ? 'virtualRoom.aiAdjust' : 'virtualRoom.aiPrompt') | translate }}
+      <textarea #prompt rows="4" maxlength="1500" [disabled]="busy()" class="border border-line bg-canvas p-3"
+        [placeholder]="'virtualRoom.aiExample' | translate"></textarea>
+    </label>
+    <label class="grid gap-2">
+      {{ 'virtualRoom.aiBudget' | translate }} ({{ market().currencyCode }})
+      <input #amount type="number" min="0" max="999999999" step="0.01" [disabled]="busy()" [value]="limit() ?? ''"
+        (change)="amount.reportValidity() && limit.set(amount.value ? amount.valueAsNumber : null)" class="border border-line bg-canvas p-3" />
+    </label>
+    <p class="type-caption">{{ 'virtualRoom.aiInfo' | translate }}</p>
+    <button type="button" class="min-h-11 cursor-pointer bg-action text-on-action disabled:bg-line disabled:text-ink"
+      [disabled]="busy()" (click)="generate(prompt, amount)">
+      {{ (busy() ? 'virtualRoom.aiBusy' : 'virtualRoom.aiGenerate') | translate }}
+    </button>
+    @if (error(); as key) { <p role="alert">{{ key | translate }}</p> }
+  }
+</section>

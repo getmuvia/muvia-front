@@ -11,6 +11,11 @@ export class RoomCatalogModels {
   private readonly products = inject(ProductService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly resolved = new Map<string, string | null>();
+  private readonly sellers = new Map<string, string>();
+
+  sellerId(productId: string): string | undefined {
+    return this.sellers.get(productId);
+  }
   private readonly inFlight = new Map<string, Promise<string | null>>();
   private readonly statusMap = signal<Readonly<Record<string, CatalogModelStatus>>>({});
 
@@ -48,6 +53,7 @@ export class RoomCatalogModels {
         const rawUrl = findProductModel(detail.assets, 'gltf')?.url;
         const glbUrl = rawUrl && /^https?:\/\//.test(rawUrl) ? rawUrl : null;
         this.resolved.set(productId, glbUrl);
+        this.sellers.set(productId, detail.sellerId);
         this.inFlight.delete(productId);
         this.setStatus(productId, glbUrl ? 'available' : 'unavailable');
         return glbUrl;

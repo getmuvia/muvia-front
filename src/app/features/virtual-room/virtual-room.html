@@ -62,6 +62,7 @@
         } @else {
           <div
             class="absolute inset-0"
+            [inert]="!!preview()"
             (dragover)="onViewportDragOver($event)"
             (dragleave)="onViewportDragLeave()"
             (drop)="onViewportDrop($event)"
@@ -74,10 +75,10 @@
               [attr.aria-label]="'virtualRoom.description' | translate"
               (webglcontextlost)="state.set('error')"
             ></canvas>
-            @if (lastFrame(); as frame) {
+            @if (!preview() && lastFrame(); as frame) {
               <app-furniture-handles [frame]="frame" />
             }
-            @if (suggesting() && editor.selected()) {
+            @if (!preview() && suggesting() && editor.selected()) {
               @for (point of markers(); track $index) {
                 <button type="button"
                   class="absolute grid size-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-canvas bg-link text-canvas type-control hover:bg-ink"
@@ -109,7 +110,9 @@
           }
         }
       </app-room-viewer-controls>
-      @if (editor.items().length || editor.canUndo() || editor.canRedo()) {
+      @if (preview()) {
+        <p class="bg-line p-3 text-center type-control">{{ 'virtualRoom.preview' | translate }}</p>
+      } @else if (editor.items().length || editor.canUndo() || editor.canRedo()) {
         <app-furniture-controls
           [suggesting]="suggesting()"
           (toggleSuggestions)="toggleSuggestions()"
@@ -123,7 +126,7 @@
     </section>
 
     <aside class="min-w-0">
-      <div role="tablist" class="mb-5 grid grid-cols-2 border-b border-line type-control">
+      <div role="tablist" [inert]="!!preview()" class="mb-5 grid grid-cols-3 border-b border-line type-control">
         <button
           type="button"
           role="tab"
@@ -151,9 +154,18 @@
             <span>({{ editor.items().length }})</span>
           }
         </button>
+        <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'design'"
+          (click)="activeTab.set('design')" class="min-h-11 cursor-pointer border-b-2 py-2"
+          [class.border-transparent]="activeTab() !== 'design'"
+          [class.font-semibold]="activeTab() === 'design'"
+          [class.border-ink]="activeTab() === 'design'">
+          {{ 'virtualRoom.aiTab' | translate }}
+        </button>
       </div>
 
-      @if (activeTab() === 'room') {
+      @if (activeTab() === 'design') {
+        <app-room-designer [room]="room()" [models]="models" [(preview)]="preview" />
+      } @else if (activeTab() === 'room') {
         <app-room-settings
           [(room)]="room"
           [furniture]="editor.items()"
@@ -173,4 +185,5 @@
       }
     </aside>
   </div>
+  <app-room-budget [items]="preview() ?? editor.items()" />
 </main>
