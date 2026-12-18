@@ -75,7 +75,7 @@ jobs:
           plutil -lint "$info"
           test "$(plutil -extract CFBundleIdentifier raw "$info")" = "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist").Clip"
           test -x "$clip/$(plutil -extract CFBundleExecutable raw "$info")"
-          xcrun lipo -verify_arch arm64 "$clip/MuviaScanClip"
+          xcrun lipo "$clip/MuviaScanClip" -verify_arch arm64
           test "$(du -sk "$clip" | cut -f1)" -lt 15000
           zip -qr MuviaScan-with-Clip.ipa Payload
           unzip -t MuviaScan-with-Clip.ipa
