@@ -15,6 +15,53 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         self.window = window
         return true
     }
+
+    func application(_ app: UIApplication, open url: URL,
+                     options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        guard url.scheme == "muviascan", url.host == "scan" else { return false }
+        return receive(url)
+    }
+
+    func application(_ application: UIApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+        guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
+              let url = userActivity.webpageURL, url.host == "appclip.apple.com" else { return false }
+        return receive(url)
+    }
+
+    private func receive(_ url: URL) -> Bool {
+        guard let scanner = window?.rootViewController as? Scanner,
+              let request = ScanRequest(url) else { return false }
+        scanner.prepare(request)
+        return true
+    }
+}
+
+struct ScanRequest {
+    let origin: String
+    let token: String
+    let local: Bool
+
+    init?(_ url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        guard let token = items?.first(where: { $0.name == "session" })?.value,
+              token.range(of: "^[a-f0-9]{32}$", options: .regularExpression) != nil,
+              let origin = items?.first(where: { $0.name == "origin" })?.value else { return nil }
+        let sites = ["https://app.getmuvia.com", "https://getmuvia-app.web.app",
+                     "https://getmuvia-app.firebaseapp.com", "https://getmuvia-dev.web.app"]
+        let isLocal = !sites.contains(origin)
+        if isLocal {
+            #if APPCLIP
+            return nil
+            #else
+            guard origin.range(of: #"\Ahttps?://192\.168\.[0-9]{1,3}\.[0-9]{1,3}:[0-9]{2,5}\z"#,
+                               options: .regularExpression) != nil else { return nil }
+            #endif
+        }
+        self.origin = origin
+        self.local = isLocal
+        self.token = token
+    }
 }
 
 private struct Element: Encodable {
@@ -55,6 +102,18 @@ private struct Scan: Encodable {
 }
 
 final class Scanner: UIViewController, RoomCaptureViewDelegate {
+    private var request: ScanRequest?
+
+    func prepare(_ next: ScanRequest) {
+        loadViewIfNeeded()
+        guard RoomCaptureSession.isSupported else { return }
+        guard capture == nil || result != nil else { return }
+        request = next
+        result = nil
+        capture?.removeFromSuperview()
+        capture = nil
+        ready("Muvia Scan\nEscanea una habitación para guardarla en " + next.origin)
+    }
     private let status = UILabel()
     private let buttons = UIStackView()
     private let stage = UIView()
@@ -69,6 +128,7 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
         status.font = .preferredFont(forTextStyle: .body)
         status.adjustsFontForContentSizeCategory = true
         buttons.distribution = .fillEqually
+        buttons.axis = .vertical
         let stack = UIStackView(arrangedSubviews: [status, stage, buttons])
         stack.axis = .vertical
         stack.spacing = UIStackView.spacingUseSystem
@@ -92,6 +152,8 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
     private func button(_ title: String, _ action: Selector) {
         let control = UIButton(type: .system)
         control.setTitle(title, for: .normal)
+        control.titleLabel?.numberOfLines = 2
+        control.titleLabel?.textAlignment = .center
         control.addTarget(self, action: action, for: .touchUpInside)
         buttons.addArrangedSubview(control)
     }
@@ -99,7 +161,7 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
     private func ready(_ message: String) {
         buttons.arrangedSubviews.forEach { $0.removeFromSuperview() }
         status.text = message
-        button("Escanear", #selector(authorize))
+        button("Escanear habitación", #selector(authorize))
     }
 
     @objc private func authorize() {
@@ -152,27 +214,41 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
         }
         result = processedResult
         let room = processedResult
-        ready("\(room.walls.count) paredes · \(room.windows.count) ventanas · " +
+        buttons.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        status.text = "\(room.walls.count) paredes · \(room.windows.count) ventanas · " +
               "\(room.doors.count + room.openings.count) pasos · \(room.objects.count) objetos\n" +
-              "Abre el plano en Muvia o guarda una copia en Archivos.")
-        #if APPCLIP
-        button("Abrir Muvia", #selector(openRoom))
-        #else
-        button("Muvia", #selector(openRoom))
-        #endif
+              "Guarda el plano en el navegador o exporta una copia."
+        button("Guardar en Muvia", #selector(openRoom))
+        button("Volver a escanear", #selector(authorize))
         button("JSON", #selector(exportJSON))
         button("USDZ", #selector(exportUSDZ))
     }
 
     @objc private func openRoom() {
+        if let request = request, request.local {
+            let alert = UIAlertController(title: "¿Compartir el plano con este sitio local?",
+                                          message: request.origin, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
+            alert.addAction(UIAlertAction(title: "Guardar", style: .default) { [weak self] _ in
+                self?.sendRoom(request)
+            })
+            present(alert, animated: true)
+            return
+        }
+        sendRoom(request)
+    }
+
+    private func sendRoom(_ request: ScanRequest?) {
         guard let room = result else { return }
         do {
             let payload = try JSONEncoder().encode(Scan(room)).base64EncodedString()
                 .replacingOccurrences(of: "+", with: "-")
                 .replacingOccurrences(of: "/", with: "_")
                 .replacingOccurrences(of: "=", with: "")
+            let origin = request?.origin ?? "https://app.getmuvia.com"
+            let session = request.map { "&session=" + $0.token } ?? ""
             guard payload.count <= 64000,
-                  let url = URL(string: "https://app.getmuvia.com/virtual-room#muvia-scan=" + payload)
+                  let url = URL(string: origin + "/virtual-room#muvia-scan=" + payload + session)
             else {
                 status.text = "Plano demasiado grande. Usa JSON para importarlo en Muvia."
                 return

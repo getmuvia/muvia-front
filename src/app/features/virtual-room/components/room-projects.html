@@ -1,0 +1,51 @@
+<div class="mb-5 grid min-w-0 gap-2 type-caption">
+  <button type="button" class="min-h-11 cursor-pointer bg-action px-4 font-semibold text-on-action type-control sm:justify-self-start"
+    [disabled]="busy()" (click)="launchScanner()">
+    {{ 'virtualRoom.launchClip' | translate }}
+  </button>
+  @if (resume()) {
+    <button type="button" class="min-h-11 cursor-pointer border border-line px-4 text-link type-control"
+      [disabled]="busy()" (click)="open()">{{ 'virtualRoom.projectResume' | translate }}</button>
+  }
+  <details class="min-w-0 border border-line bg-canvas">
+    <summary class="cursor-pointer px-4 py-3 font-semibold type-control">
+      {{ 'virtualRoom.projects' | translate }}
+    </summary>
+    <fieldset [disabled]="busy()" class="grid min-w-0 gap-3 border-t border-line p-4
+      [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:border [&_button]:border-line
+      [&_button]:px-3 [&_button:hover]:border-ink">
+      <p>{{ 'virtualRoom.projectHelp' | translate }}</p>
+      <div class="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
+        <input type="text" class="col-span-2 min-h-11 min-w-0 border border-line px-3" maxlength="80"
+          [placeholder]="'virtualRoom.projectName' | translate"
+          [attr.aria-label]="'virtualRoom.projectName' | translate"
+          [value]="name()" (input)="name.set($event.target.value); message.set(null)" />
+        <button type="button" class="bg-action font-semibold text-on-action" (click)="save()">
+          {{ 'virtualRoom.projectSave' | translate }}
+        </button>
+        <button type="button" (click)="save(true)">{{ 'virtualRoom.projectCopy' | translate }}</button>
+        <button type="button" (click)="exportFile(false)">{{ 'virtualRoom.projectExport' | translate }}</button>
+        <input #file hidden type="file" accept=".json,application/json" (change)="open(undefined, file)" />
+        <button type="button" (click)="file.click()">{{ 'virtualRoom.projectImport' | translate }}</button>
+        <button type="button" (click)="exportFile(true)">{{ 'virtualRoom.projectImage' | translate }}</button>
+        <button type="button" (click)="reset()">{{ 'virtualRoom.projectReset' | translate }}</button>
+      </div>
+      @for (entry of names(); track entry) {
+        <div class="flex min-w-0 items-center gap-2">
+          <button type="button" class="min-w-0 flex-1 break-all text-left text-link" (click)="open(entry)">
+            {{ 'virtualRoom.projectOpen' | translate }} · {{ entry }}
+          </button>
+          <button type="button" (click)="remove(entry)">{{ 'virtualRoom.projectDelete' | translate }}</button>
+        </div>
+      }
+    </fieldset>
+  </details>
+  @if (busy()) {
+    <p role="status">{{ 'virtualRoom.projectLoading' | translate }}</p>
+  } @else if (message(); as text) {
+    <p role="status">{{ text | translate }}</p>
+  }
+  @if (storageError()) {
+    <p role="alert">{{ 'virtualRoom.projectStorage' | translate }}</p>
+  }
+</div>

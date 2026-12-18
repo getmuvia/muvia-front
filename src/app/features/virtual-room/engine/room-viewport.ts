@@ -97,6 +97,15 @@ export function attachRoomViewport(
   observer.observe(canvas);
 
   return {
+    capture(): string {
+      if (!current || !viewportWidth || !viewportHeight || renderer.getContext().isContextLost()) {
+        throw new Error('Viewport unavailable');
+      }
+      renderer.render(rootScene, navigation.activeCamera());
+      const png = canvas.toDataURL('image/png');
+      if (!png.startsWith('data:image/png;base64,')) throw new Error('PNG unavailable');
+      return png;
+    },
     update(room: Room, resetCamera = false) {
       if (current) {
         rootScene.remove(current.scene);

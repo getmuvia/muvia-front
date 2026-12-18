@@ -219,6 +219,16 @@ export class FurnitureEditor {
     }, grouped);
   }
 
+  openProject(room: Room, items: readonly PlacedFurniture[], budget: number | null): void {
+    this.clear();
+    this.dimensions.set(room);
+    this.budget.set(budget);
+    this.layout.set({
+      items: items.map(item => ({ ...item, instanceId: `${item.product.id}-${++this.sequence}` })),
+      selection: null,
+    });
+  }
+
   applyDesign(items: readonly PlacedFurniture[]): void {
     this.commit({ items, selection: null });
   }

@@ -14,6 +14,9 @@
     </dl>
   </header>
 
+  <app-room-projects [room]="room()" [models]="models" [capture]="captureRoom"
+    [inert]="!!preview()" (loaded)="loadProject($event)" />
+
   <div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
     <section
       #stage
@@ -171,6 +174,7 @@
           [furniture]="editor.items()"
           (focusWall)="focusWall($event)"
           (templateApplied)="onTemplateApplied()"
+          (scanReceived)="projects().saveScan($event)"
           class="block min-w-0"
         />
       } @else {

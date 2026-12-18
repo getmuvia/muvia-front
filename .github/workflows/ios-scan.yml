@@ -30,6 +30,11 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>CFBundleIdentifier</key><string>app.muvia.scan</string>
+            <key>CFBundleURLTypes</key>
+            <array><dict>
+              <key>CFBundleURLName</key><string>app.muvia.scan</string>
+              <key>CFBundleURLSchemes</key><array><string>muviascan</string></array>
+            </dict></array>
             <key>CFBundleExecutable</key><string>MuviaScan</string>
             <key>CFBundleName</key><string>MuviaScan</string>
             <key>CFBundleDisplayName</key><string>Muvia Scan</string>
@@ -45,6 +50,7 @@ jobs:
             <key>NSCameraUsageDescription</key><string>Muvia Scan usa la cámara para medir la habitación y detectar muebles.</string>
           </dict></plist>
           PLIST
+          test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Info.plist")" = muviascan
           plutil -lint "$app/Info.plist"
           test -x "$app/MuviaScan"
           zip -qr MuviaScan.ipa Payload
@@ -66,6 +72,7 @@ jobs:
             ios/MuviaScan.swift -o "$clip/MuviaScanClip"
           info="$clip/Info.plist"
           cp "$app/Info.plist" "$info"
+          plutil -remove CFBundleURLTypes "$info"
           plutil -replace CFBundleIdentifier -string app.muvia.scan.Clip "$info"
           plutil -replace CFBundleExecutable -string MuviaScanClip "$info"
           plutil -replace CFBundleName -string MuviaScanClip "$info"

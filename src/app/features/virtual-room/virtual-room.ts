@@ -25,6 +25,7 @@ import { FurnitureHandles } from './components/furniture-handles';
 import { RoomCatalog, VIRTUAL_ROOM_PRODUCT_MIME } from './components/room-catalog';
 import { RoomDimensionOverlay } from './components/room-dimension-overlay';
 import { RoomSettings } from './components/room-settings';
+import { RoomProjects, type LoadedProject } from './components/room-projects';
 import { RoomViewerControls, type HoldMoveEvent } from './components/room-viewer-controls';
 import { FurnitureModels } from './engine/furniture-models';
 import type { MoveDirection } from './engine/room-first-person';
@@ -51,6 +52,7 @@ const STEP_DISTANCE = 0.45;
     RoomCatalog,
     RoomDimensionOverlay,
     RoomSettings,
+    RoomProjects,
     RoomViewerControls,
     TranslatePipe,
   ],
@@ -68,6 +70,13 @@ export class VirtualRoom {
   private readonly i18n = inject(I18nService);
   private readonly catalogModels = inject(RoomCatalogModels);
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
+  protected readonly projects = viewChild.required(RoomProjects);
+  private readonly roomSettings = viewChild(RoomSettings);
+  protected readonly captureRoom = (): string => {
+    const viewport = this.viewport();
+    if (!viewport || this.state() !== 'ready') throw new Error('Room unavailable');
+    return viewport.capture();
+  };
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('viewport');
   private readonly viewport = signal<ReturnType<typeof attachRoomViewport> | null>(null);
   protected readonly lastFrame = signal<RoomFrameSnapshot | null>(null);
@@ -219,9 +228,24 @@ export class VirtualRoom {
   }
 
   protected onTemplateApplied(): void {
+    this.projects().startRoom(this.room());
+    this.prepareRoomChange();
+    this.editor.clear();
+  }
+
+  protected loadProject(project: LoadedProject): void {
+    this.prepareRoomChange();
+    this.room.set(project.room);
+    this.editor.openProject(project.room, project.items, project.budget);
+    this.roomSettings()?.resetDraft(project.room);
+    this.activeTab.set('room');
+  }
+
+  private prepareRoomChange(): void {
+    this.preview.set(null);
+    this.suggesting.set(false);
     this.resetCameraOnNextUpdate = true;
     this.roomRevision++;
-    this.editor.clear();
     this.loadingProductId.set(null);
     this.catalogError.set(null);
   }

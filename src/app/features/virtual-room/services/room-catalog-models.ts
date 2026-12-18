@@ -2,6 +2,10 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { findProductModel } from '@core/models/product/product-model';
+import { resolveProductPrice } from '@core/models/product/product-price';
+import { productPreviewImage } from '@core/models/product/product-summary';
+import { MarketService } from '@core/services/market/market';
+import type { RoomProductItem } from '../models/room-furniture';
 import type { ProductSummary } from '@core/models/product/product-summary';
 import { ProductService } from '@core/services/product/product';
 import type { CatalogModelStatus } from '../models/room-furniture';
@@ -12,6 +16,15 @@ export class RoomCatalogModels {
   private readonly destroyRef = inject(DestroyRef);
   private readonly resolved = new Map<string, string | null>();
   private readonly sellers = new Map<string, string>();
+  private readonly market = inject(MarketService);
+  private readonly productsById = new Map<string, RoomProductItem>();
+
+  async projectProduct(id: string): Promise<RoomProductItem> {
+    await this.resolve(id);
+    const product = this.productsById.get(id);
+    if (!product) throw new Error('Product model unavailable');
+    return product;
+  }
 
   sellerId(productId: string): string | undefined {
     return this.sellers.get(productId);
@@ -52,6 +65,13 @@ export class RoomCatalogModels {
       .then((detail) => {
         const rawUrl = findProductModel(detail.assets, 'gltf')?.url;
         const glbUrl = rawUrl && /^https?:\/\//.test(rawUrl) ? rawUrl : null;
+        if (glbUrl) {
+          const price = resolveProductPrice(detail, this.market.selectedMarket().code);
+          this.productsById.set(productId, {
+            id: productId, title: detail.title, price: price.amount, currencyCode: price.currencyCode,
+            primaryImage: productPreviewImage(detail), modelUrl: glbUrl,
+          });
+        }
         this.resolved.set(productId, glbUrl);
         this.sellers.set(productId, detail.sellerId);
         this.inFlight.delete(productId);

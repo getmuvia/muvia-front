@@ -26,12 +26,9 @@ import type { PlacedFurniture } from '../models/room-furniture';
 import { fitsRoom } from '../models/spatial-layout';
 import { insideRoom, parseScan } from '../models/room-scan';
 import example from '../models/example-scan.json';
+import { consumeScanSession } from '../models/scan-session';
 
 type TemplateName = keyof typeof TEMPLATES;
-
-// Enable only after App Store Connect activates the default invocation link.
-const CLIP_PUBLISHED = false;
-const CLIP_LINK = 'https://appclip.apple.com/id?p=app.muvia.scan.Clip';
 
 function dimensionsOf(room: RoomDimensions): Record<keyof RoomDimensions, string> {
   return {
@@ -43,6 +40,7 @@ function dimensionsOf(room: RoomDimensions): Record<keyof RoomDimensions, string
 
 @Component({
   selector: 'app-room-settings',
+  host: { '(window:hashchange)': 'receiveScan()' },
   imports: [RoomOpenings, TranslatePipe],
   templateUrl: './room-settings.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,29 +57,36 @@ export class RoomSettings {
   protected readonly pending = signal<TemplateName | null>(null);
   protected readonly candidate = signal<Room | null>(null);
   protected readonly invalidScan = signal(false);
-  protected readonly clipLink = signal<string | null>(null);
+  readonly scanReceived = output<Room>();
   private request = 0;
   private readonly scanMessage = viewChild<ElementRef<HTMLElement>>('scanMessage');
 
   constructor() {
     afterRenderEffect(() => this.scanMessage()?.nativeElement.focus());
-    afterNextRender(() => {
-      if (CLIP_PUBLISHED && /iPhone/.test(navigator.userAgent)) {
-        this.clipLink.set(CLIP_LINK);
-      }
-      const prefix = '#muvia-scan=';
-      if (!location.hash.startsWith(prefix)) return;
-      const payload = location.hash.slice(prefix.length);
-      try {
-        history.replaceState(history.state, '', location.pathname + location.search);
-        if (!payload || payload.length > 64000) throw new Error('Invalid scan length');
-        const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')),
-          char => char.charCodeAt(0));
-        this.candidate.set(parseScan(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
-      } catch {
-        this.invalidScan.set(true);
-      }
-    });
+    afterNextRender(() => this.receiveScan());
+  }
+
+  protected receiveScan(): void {
+    if (!location.hash.startsWith('#muvia-scan=')) return;
+    const fragment = location.hash.slice(1);
+    this.request++;
+    this.invalidScan.set(false);
+    this.pending.set(null);
+    this.candidate.set(null);
+    try {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      if (fragment.length > 64100) throw new Error('Invalid scan length');
+      const params = new URLSearchParams(fragment);
+      const payload = params.get('muvia-scan');
+      if (!payload || payload.length > 64000) throw new Error('Invalid scan length');
+      const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')),
+        char => char.charCodeAt(0));
+      const room = parseScan(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      if (consumeScanSession(params.get('session'))) this.scanReceived.emit(room);
+      else this.candidate.set(room);
+    } catch {
+      this.invalidScan.set(true);
+    }
   }
 
   protected async readScan(input?: HTMLInputElement): Promise<void> {
@@ -173,13 +178,19 @@ export class RoomSettings {
   }
 
   protected replaceRoom(room: Room): void {
+    this.resetDraft(room);
+    this.room.set(room);
+    this.templateApplied.emit();
+  }
+
+  resetDraft(room: Room): void {
+    this.request++;
+    this.invalidScan.set(false);
     this.candidate.set(null);
     this.openings().cancel();
-    this.room.set(room);
     this.values.set(dimensionsOf(room));
     this.error.set(null);
     this.pending.set(null);
-    this.templateApplied.emit();
   }
 
   protected resize(key: keyof RoomDimensions, value: string): void {

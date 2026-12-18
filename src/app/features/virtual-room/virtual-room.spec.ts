@@ -14,6 +14,7 @@ import { VIRTUAL_ROOM_PRODUCT_MIME } from './components/room-catalog';
 import { FurnitureEditor } from './services/furniture-editor';
 import { VirtualRoom } from './virtual-room';
 import exampleScan from './models/example-scan.json';
+import { scannerLink, consumeScanSession } from './models/scan-session';
 
 const renderer = vi.hoisted(() => ({
   render: vi.fn(),
@@ -88,6 +89,9 @@ describe('VirtualRoom', () => {
   const getCategories = vi.fn();
 
   beforeEach(() => {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('muvia.room.v1.')) localStorage.removeItem(key);
+    }
     vi.clearAllMocks();
     localStorage.removeItem('muvia.language');
     searchProducts.mockReturnValue(
@@ -105,6 +109,8 @@ describe('VirtualRoom', () => {
     getProductById.mockImplementation((id: string) =>
       of({
         id,
+        title: 'Silla Escandinava',
+        price: '420',
         assets:
           id === 'chair-3d'
             ? [
@@ -252,6 +258,31 @@ describe('VirtualRoom', () => {
     await fixture.whenStable();
     expect(widthInput.value).toBe('500');
     expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('opens and saves a paired scan once and keeps the previous draft', async () => {
+    const first = TestBed.createComponent(VirtualRoom);
+    await first.whenStable();
+    clickButtonWithText(first.nativeElement, 'Dormitorio');
+    await first.whenStable();
+    first.destroy();
+    const link = new URL(scannerLink('http://192.168.0.2:4200'));
+    expect(link.protocol).toBe('muviascan:');
+    expect(link.searchParams.get('origin')).toBe('http://192.168.0.2:4200');
+    const token = link.searchParams.get('session');
+    expect(consumeScanSession('a'.repeat(32))).toBe(false);
+    const encoded = btoa(JSON.stringify(exampleScan)).replaceAll('+', '-').replaceAll('/', '_');
+    history.replaceState(null, '', '#muvia-scan=' + encoded + '&session=' + token);
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.textContent).toContain('Escanear habitación');
+    expect(page.textContent).toContain('500 cm');
+    expect(page.textContent).toContain('Habitación guardada');
+    expect(page.textContent).toContain('Diseño anterior');
+    expect(page.textContent).toContain('Abrir · Habitación escaneada');
+    expect(location.hash).toBe('');
+    expect(consumeScanSession(token)).toBe(false);
   });
 
   it('previews an iPhone return and removes the scan from browser history', async () => {
@@ -521,6 +552,70 @@ describe('VirtualRoom', () => {
     expect(editor.items()).toHaveLength(1);
     editor.undo();
     expect(editor.items()).toHaveLength(0);
+  });
+
+  it('renders the active view immediately before downloading a PNG', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 600);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+      .mockReturnValue('data:image/png;base64,AAAA');
+    const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    renderer.render.mockClear();
+    clickButtonWithText(page, 'Descargar captura PNG');
+    await fixture.whenStable();
+    expect(renderer.render).toHaveBeenCalled();
+    expect(encode).toHaveBeenCalledWith('image/png');
+    expect(download.mock.instances[0]).toMatchObject({ download: 'Muvia.png' });
+  });
+
+  it('keeps an independent copy and restores the original scanned room', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    const click = async (text: string) => {
+      clickButtonWithText(page, text);
+      await fixture.whenStable();
+    };
+    await click('Ejemplo sintético');
+    await click('Reemplazar');
+    await click('Vaciar habitación escaneada');
+    await click('Guardar proyecto');
+    await click('Duplicar distribución');
+    expect(page.textContent).toContain('Mi habitación (2)');
+    await click('Restablecer habitación');
+    expect(page.textContent).toContain('Ocultar');
+    await click('Abrir · Mi habitación (2)');
+    expect(page.textContent).toContain('Mostrar');
+    expect(page.textContent).toContain('500 cm');
+  });
+
+  it('loads the last session with catalog models, transforms and budget after navigation', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 600);
+    await fixture.whenStable();
+    clickButtonWithText(fixture.nativeElement, 'Catálogo');
+    await fixture.whenStable();
+    clickButtonWithText(fixture.nativeElement, 'Silla Escandinava');
+    await fixture.whenStable();
+    const editor = fixture.debugElement.injector.get(FurnitureEditor);
+    editor.adjust('rotation', 90);
+    editor.budget.set(550);
+    await fixture.whenStable();
+    fixture.destroy();
+    const next = TestBed.createComponent(VirtualRoom);
+    await next.whenStable();
+    clickButtonWithText(next.nativeElement, 'Recuperar última sesión');
+    await next.whenStable();
+    const restored = next.debugElement.injector.get(FurnitureEditor);
+    expect(restored.items()[0]).toMatchObject({ rotation: 90, product: { price: 420 } });
+    expect(restored.budget()).toBe(550);
+    expect(restored.canUndo()).toBe(false);
   });
 
   it('offers valid placements for intersecting pieces and refreshes warnings on undo', async () => {
