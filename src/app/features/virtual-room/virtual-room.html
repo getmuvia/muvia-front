@@ -2,7 +2,9 @@
   <header class="mb-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
     <div>
       <h1 class="type-page-title font-bold tracking-tight">{{ 'virtualRoom.title' | translate }}</h1>
-      <p class="mt-2 type-body">{{ 'virtualRoom.area' | translate: { area: area() } }}</p>
+      @if (room().outline || !room().measuredWalls) {
+        <p class="mt-2 type-body">{{ 'virtualRoom.area' | translate: { area: area() } }}</p>
+      }
     </div>
     <dl class="flex divide-x divide-line">
       @for (measurement of measurements(); track measurement.label) {
@@ -174,7 +176,6 @@
           [furniture]="editor.items()"
           (focusWall)="focusWall($event)"
           (templateApplied)="onTemplateApplied()"
-          (scanReceived)="projects().saveScan($event)"
           class="block min-w-0"
         />
       } @else {

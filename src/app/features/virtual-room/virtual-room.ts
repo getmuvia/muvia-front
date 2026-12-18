@@ -25,6 +25,7 @@ import { FurnitureHandles } from './components/furniture-handles';
 import { RoomCatalog, VIRTUAL_ROOM_PRODUCT_MIME } from './components/room-catalog';
 import { RoomDimensionOverlay } from './components/room-dimension-overlay';
 import { RoomSettings } from './components/room-settings';
+import { outlineArea } from './models/room-outline';
 import { RoomProjects, type LoadedProject } from './components/room-projects';
 import { RoomViewerControls, type HoldMoveEvent } from './components/room-viewer-controls';
 import { FurnitureModels } from './engine/furniture-models';
@@ -70,7 +71,7 @@ export class VirtualRoom {
   private readonly i18n = inject(I18nService);
   private readonly catalogModels = inject(RoomCatalogModels);
   private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
-  protected readonly projects = viewChild.required(RoomProjects);
+  private readonly projects = viewChild.required(RoomProjects);
   private readonly roomSettings = viewChild(RoomSettings);
   protected readonly captureRoom = (): string => {
     const viewport = this.viewport();
@@ -116,9 +117,9 @@ export class VirtualRoom {
   );
 
   protected readonly area = computed(() => {
-    const { width, depth } = this.room();
+    const { width, depth, outline } = this.room();
     return new Intl.NumberFormat(this.i18n.language(), { maximumFractionDigits: 2 }).format(
-      width * depth,
+      outline ? outlineArea(outline) : width * depth,
     );
   });
 

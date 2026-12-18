@@ -29,7 +29,6 @@
 
   <section class="grid min-w-0 gap-3 pb-5">
     <h2 class="font-semibold type-control">Apple RoomPlan</h2>
-    <p>{{ 'virtualRoom.scanHelp' | translate }}</p>
     <div class="grid grid-cols-2 gap-2">
       <input #scanFile type="file" hidden accept=".json,application/json" class="!hidden"
         (change)="readScan(scanFile)" />
@@ -59,7 +58,6 @@
     }
     @if (room().scanned; as objects) {
       @if (objects.length) {
-        <p>{{ 'virtualRoom.scanObjects' | translate }}</p>
         @for (item of objects; track $index) {
           <button type="button" class="flex items-center justify-between gap-2 border-b border-line text-left"
             [attr.aria-pressed]="!item.hidden" (click)="toggleScan($index)">
@@ -74,7 +72,10 @@
     }
   </section>
 
-  <fieldset class="min-w-0 pb-5">
+  @if (room().omittedScanItems; as count) {
+    <p role="status" class="pb-5">{{ 'virtualRoom.scanOmitted' | translate: { count: count } }}</p>
+  }
+  <fieldset class="min-w-0 pb-5" [hidden]="!!room().outline || !!room().measuredWalls">
     <legend class="mb-3 font-semibold type-control">{{ 'virtualRoom.size' | translate }} (cm)</legend>
     <div class="grid grid-cols-3 gap-2">
       @for (dimension of dimensions; track dimension.key) {
@@ -94,14 +95,14 @@
     }
   </fieldset>
 
-  <fieldset class="min-w-0 pb-5 disabled:opacity-50" [disabled]="!!error()">
+  <fieldset class="min-w-0 pb-5 disabled:opacity-50" [hidden]="!!room().outline || !!room().measuredWalls" [disabled]="!!error()">
     <legend class="mb-3 font-semibold type-control">{{ 'virtualRoom.openings' | translate }}</legend>
     <app-room-openings [(room)]="room" (focusWall)="focusWall.emit($event)" />
   </fieldset>
 
   <section>
     <h2 class="mb-3 font-semibold type-control">{{ 'virtualRoom.finishes' | translate }}</h2>
-    <div role="group" [attr.aria-label]="'virtualRoom.floorMaterial' | translate" class="mb-3 grid grid-cols-3 gap-2">
+    <div role="group" [class.hidden]="!!room().outline || !!room().measuredWalls" [attr.aria-label]="'virtualRoom.floorMaterial' | translate" class="mb-3 grid grid-cols-3 gap-2">
       @for (floor of floors; track floor) {
         <button type="button" [attr.aria-pressed]="room().floorType === floor" (click)="layFloor(floor)"
           class="border border-line px-2 py-2 hover:border-ink aria-pressed:border-link aria-pressed:bg-action/15">

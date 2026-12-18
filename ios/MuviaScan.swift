@@ -85,11 +85,35 @@ private struct Element: Encodable {
     }
 }
 
+private struct FloorVertex: Encodable {
+    let x, y, z: Float
+
+    init(_ point: SIMD4<Float>) {
+        x = point.x
+        y = point.y
+        z = point.z
+    }
+}
+
 private struct Scan: Encodable {
     let format = "muvia.roomplan.v1"
     let walls, openings, objects: [Element]
+    let floors: [[FloorVertex]]
 
     init(_ room: CapturedRoom) {
+        if #available(iOS 17.0, *) {
+            floors = room.floors.map { floor in
+                var corners = floor.polygonCorners
+                if corners.isEmpty {
+                    let half = floor.dimensions / 2
+                    corners = [SIMD3(-half.x, -half.y, 0), SIMD3(half.x, -half.y, 0),
+                               SIMD3(half.x, half.y, 0), SIMD3(-half.x, half.y, 0)]
+                }
+                return corners.map { FloorVertex(floor.transform * SIMD4<Float>($0, 1)) }
+            }
+        } else {
+            floors = []
+        }
         walls = room.walls.map { Element($0.transform, $0.dimensions) }
         let doors = (room.doors + room.openings).map {
             Element($0.transform, $0.dimensions, kind: "door")
@@ -112,7 +136,7 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
         result = nil
         capture?.removeFromSuperview()
         capture = nil
-        ready("Muvia Scan\nEscanea una habitación para guardarla en " + next.origin)
+        ready("Muvia Scan")
     }
     private let status = UILabel()
     private let buttons = UIStackView()
@@ -146,7 +170,7 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
             status.text = "Muvia Scan requiere un iPhone con LiDAR compatible con RoomPlan."
             return
         }
-        ready("Muvia Scan\nEscanea una habitación rectangular. Incluye todas las paredes y esquinas.")
+        ready("Muvia Scan")
     }
 
     private func button(_ title: String, _ action: Selector) {
@@ -187,7 +211,7 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
         stage.addSubview(next)
         capture = next
         next.delegate = self
-        status.text = "Recorre la habitación despacio y apunta hacia cada pared."
+        status.text = "Mueve el iPhone despacio."
         buttons.arrangedSubviews.forEach { $0.removeFromSuperview() }
         button("Finalizar", #selector(stop))
         next.captureSession.run(configuration: RoomCaptureSession.Configuration())
@@ -216,8 +240,7 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
         let room = processedResult
         buttons.arrangedSubviews.forEach { $0.removeFromSuperview() }
         status.text = "\(room.walls.count) paredes · \(room.windows.count) ventanas · " +
-              "\(room.doors.count + room.openings.count) pasos · \(room.objects.count) objetos\n" +
-              "Guarda el plano en el navegador o exporta una copia."
+              "\(room.doors.count + room.openings.count) pasos · \(room.objects.count) objetos"
         button("Guardar en Muvia", #selector(openRoom))
         button("Volver a escanear", #selector(authorize))
         button("JSON", #selector(exportJSON))
@@ -226,7 +249,7 @@ final class Scanner: UIViewController, RoomCaptureViewDelegate {
 
     @objc private func openRoom() {
         if let request = request, request.local {
-            let alert = UIAlertController(title: "¿Compartir el plano con este sitio local?",
+            let alert = UIAlertController(title: "¿Compartir el plano?",
                                           message: request.origin, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
             alert.addAction(UIAlertAction(title: "Guardar", style: .default) { [weak self] _ in

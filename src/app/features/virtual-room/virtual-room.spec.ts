@@ -285,6 +285,30 @@ describe('VirtualRoom', () => {
     expect(consumeScanSession(token)).toBe(false);
   });
 
+  it('saves a concave scan on a hash change while the catalog is open', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    clickButtonWithText(page, 'Catálogo');
+    await fixture.whenStable();
+    const link = new URL(scannerLink(location.origin));
+    const points = [[0,0], [6,0], [6,2], [2,2], [2,4], [0,4]];
+    const walls = points.map(([x,z], index) => {
+      const [u,v] = points[(index + 1) % points.length];
+      return { x: (x+u)/2, z: (z+v)/2, y: 1.3, height: 2.6,
+        yaw: Math.atan2(z-v, u-x), width: Math.hypot(u-x,v-z) };
+    });
+    const json = JSON.stringify({ ...exampleScan, walls, objects: [], openings: [] });
+    const encoded = btoa(json).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    history.replaceState(null, '', '#muvia-scan=' + encoded + '&session=' + link.searchParams.get('session'));
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await fixture.whenStable();
+    expect(page.textContent).toContain('16 m²');
+    expect(page.textContent).toContain('Habitación guardada');
+    expect(page.querySelector('app-room-projects details')?.hasAttribute('open')).toBe(true);
+    expect(JSON.parse(localStorage.getItem('muvia.room.v1.BO.draft')!).room.outline).toHaveLength(6);
+  });
+
   it('previews an iPhone return and removes the scan from browser history', async () => {
     const encoded = btoa(JSON.stringify(exampleScan))
       .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
@@ -294,8 +318,10 @@ describe('VirtualRoom', () => {
     const page: HTMLElement = fixture.nativeElement;
     expect(location.hash).toBe('');
     expect(page.textContent).toContain('5 × 4 × 2.6 m');
-    clickButtonWithText(page, 'Reemplazar');
+    clickButtonWithText(page, 'Guardar y abrir');
     await fixture.whenStable();
+    expect(page.querySelector('app-room-projects details')?.hasAttribute('open')).toBe(true);
+    expect(page.textContent).toContain('Abrir · Habitación escaneada');
     expect(page.textContent).toContain('sofa');
   });
 

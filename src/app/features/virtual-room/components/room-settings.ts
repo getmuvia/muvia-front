@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   afterRenderEffect,
   ElementRef,
   ChangeDetectionStrategy,
@@ -26,7 +25,6 @@ import type { PlacedFurniture } from '../models/room-furniture';
 import { fitsRoom } from '../models/spatial-layout';
 import { insideRoom, parseScan } from '../models/room-scan';
 import example from '../models/example-scan.json';
-import { consumeScanSession } from '../models/scan-session';
 
 type TemplateName = keyof typeof TEMPLATES;
 
@@ -40,7 +38,6 @@ function dimensionsOf(room: RoomDimensions): Record<keyof RoomDimensions, string
 
 @Component({
   selector: 'app-room-settings',
-  host: { '(window:hashchange)': 'receiveScan()' },
   imports: [RoomOpenings, TranslatePipe],
   templateUrl: './room-settings.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,36 +54,11 @@ export class RoomSettings {
   protected readonly pending = signal<TemplateName | null>(null);
   protected readonly candidate = signal<Room | null>(null);
   protected readonly invalidScan = signal(false);
-  readonly scanReceived = output<Room>();
   private request = 0;
   private readonly scanMessage = viewChild<ElementRef<HTMLElement>>('scanMessage');
 
   constructor() {
     afterRenderEffect(() => this.scanMessage()?.nativeElement.focus());
-    afterNextRender(() => this.receiveScan());
-  }
-
-  protected receiveScan(): void {
-    if (!location.hash.startsWith('#muvia-scan=')) return;
-    const fragment = location.hash.slice(1);
-    this.request++;
-    this.invalidScan.set(false);
-    this.pending.set(null);
-    this.candidate.set(null);
-    try {
-      history.replaceState(history.state, '', location.pathname + location.search);
-      if (fragment.length > 64100) throw new Error('Invalid scan length');
-      const params = new URLSearchParams(fragment);
-      const payload = params.get('muvia-scan');
-      if (!payload || payload.length > 64000) throw new Error('Invalid scan length');
-      const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')),
-        char => char.charCodeAt(0));
-      const room = parseScan(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-      if (consumeScanSession(params.get('session'))) this.scanReceived.emit(room);
-      else this.candidate.set(room);
-    } catch {
-      this.invalidScan.set(true);
-    }
   }
 
   protected async readScan(input?: HTMLInputElement): Promise<void> {

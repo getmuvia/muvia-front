@@ -83,7 +83,8 @@ export class RoomDesigner {
     while (conversation.join('\n').length > 1500) conversation.shift();
     const body = {
       marketCode, instruction: conversation.join('\n'), budget: requestedLimit,
-      room: { width, height, depth, openings }, existing: existing.map(describePiece),
+      room: { width, height, depth, openings: room.outline || room.measuredWalls ? [] : openings },
+      existing: existing.map(describePiece),
     };
     this.busy.set(true);
     this.error.set(null);

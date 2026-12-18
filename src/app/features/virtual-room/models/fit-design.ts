@@ -1,6 +1,6 @@
 import type { Room } from './room';
 import { fitFurniture, type PlacedFurniture } from './room-furniture';
-import { fitsRoom, freePositions, inspectLayout } from './spatial-layout';
+import { fitsOutline, fitsRoom, freePositions, inspectLayout } from './spatial-layout';
 
 // Reconcile catalog dimensions with measured GLB bounds without rescaling any model.
 export function fitDesign(room: Room, items: PlacedFurniture[]): PlacedFurniture[] | null {
@@ -24,7 +24,7 @@ function locate(room: Room, piece: PlacedFurniture, placed: PlacedFurniture[]) {
     if (!fitsRoom(room, candidate)) continue;
     const fitted = fitFurniture(room, candidate);
     if (piece.locked && fitted !== piece) return null;
-    if (!inspectLayout(room, [...placed, fitted]).conflicts.length) return fitted;
+    if (fitsOutline(room, fitted) && !inspectLayout(room, [...placed, fitted]).conflicts.length) return fitted;
     if (piece.locked) return null;
     const [x,y,z] = fitted.position;
     const distance = (point: {x:number; z:number}) => Math.hypot(point.x - x, point.z - z);

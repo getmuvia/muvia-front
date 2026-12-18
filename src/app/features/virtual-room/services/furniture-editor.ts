@@ -1,5 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
-import { fitsRoom, freePositions, inspectLayout } from '../models/spatial-layout';
+import { fitsOutline, fitsRoom, freePositions, inspectLayout } from '../models/spatial-layout';
 import { EMPTY_ROOM, type Room, type RoomDimensions } from '../models/room';
 import {
   clampFurniturePosition,
@@ -53,7 +53,7 @@ export class FurnitureEditor {
 
   resize(room: RoomDimensions & Partial<Room>): void {
     const old = this.dimensions();
-    const next = { ...old, ...room };
+    const next = { ...old, ...room, outline: room.outline, measuredWalls: room.measuredWalls };
     if (!this.items().every((item) => fitsRoom(next, item))) return;
     this.dimensions.set(next);
     if (old.width === next.width && old.height === next.height && old.depth === next.depth) return;
@@ -110,7 +110,12 @@ export class FurnitureEditor {
       return;
     }
     const [x, , z] = clampFurniturePosition(room, transformedSize(piece), point.x, point.z, !!target);
-    this.insert({ ...piece, position: [x, piece.position[1], z] });
+    const position = [x, piece.position[1], z] as const;
+    if (!fitsOutline(room, { ...piece, position })) {
+      this.notice.set('virtualRoom.noSpace');
+      return;
+    }
+    this.insert({ ...piece, position });
   }
 
   remove(id: string): void {
@@ -206,6 +211,7 @@ export class FurnitureEditor {
     }
     this.notice.set(null);
     const next = fitFurniture(this.dimensions(), candidate);
+    if (!fitsOutline(this.dimensions(), next)) return;
     const item = this.selected();
     if (!item || item.locked) return;
     if (

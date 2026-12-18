@@ -3,18 +3,33 @@
     [disabled]="busy()" (click)="launchScanner()">
     {{ 'virtualRoom.launchClip' | translate }}
   </button>
+  @if (scanError()) {
+    <p role="alert" class="border border-line p-3">{{ 'virtualRoom.scanError' | translate }}</p>
+  }
+  @if (pendingScan(); as scan) {
+    <div role="alert" class="grid gap-2 border border-line p-3">
+      <strong>{{ 'virtualRoom.scanTitle' | translate }} · {{ scan.width }} × {{ scan.depth }} × {{ scan.height }} m</strong>
+      {{ 'virtualRoom.scanConfirm' | translate }}
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="min-h-11 cursor-pointer border border-line"
+          (click)="pendingScan.set(null)">{{ 'common.cancel' | translate }}</button>
+        <button type="button" class="min-h-11 cursor-pointer bg-action text-on-action" [disabled]="busy()"
+          (click)="saveScan(scan)">{{ 'virtualRoom.scanAccept' | translate }}</button>
+      </div>
+    </div>
+  }
   @if (resume()) {
     <button type="button" class="min-h-11 cursor-pointer border border-line px-4 text-link type-control"
       [disabled]="busy()" (click)="open()">{{ 'virtualRoom.projectResume' | translate }}</button>
   }
-  <details class="min-w-0 border border-line bg-canvas">
+  <details #panel class="min-w-0 border border-line bg-canvas" [open]="showProjects()"
+    (toggle)="showProjects.set(panel.open)">
     <summary class="cursor-pointer px-4 py-3 font-semibold type-control">
       {{ 'virtualRoom.projects' | translate }}
     </summary>
     <fieldset [disabled]="busy()" class="grid min-w-0 gap-3 border-t border-line p-4
       [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:border [&_button]:border-line
       [&_button]:px-3 [&_button:hover]:border-ink">
-      <p>{{ 'virtualRoom.projectHelp' | translate }}</p>
       <div class="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
         <input type="text" class="col-span-2 min-h-11 min-w-0 border border-line px-3" maxlength="80"
           [placeholder]="'virtualRoom.projectName' | translate"

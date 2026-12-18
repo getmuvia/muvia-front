@@ -1,5 +1,6 @@
 import { wallPoint, type Opening, type Room, type RoomDimensions } from './room';
 import { transformedSize, type FloorPoint, type PlacedFurniture } from './room-furniture';
+import { containsFootprint, segment, wallSegment } from './room-outline';
 
 type Piece = Pick<PlacedFurniture, 'position' | 'footprint' | 'scale' | 'rotation'>;
 type Volume = ReturnType<typeof volume>;
@@ -24,12 +25,37 @@ function volume(item: Piece) {
 }
 
 // The opening has no hinge information. Reserve a square one door width inside the room.
-function doorway(room: RoomDimensions, door: Opening): Volume {
+function doorway(room: Room, door: Opening): Volume {
   const half = door.width / 2;
+  if ((room.outline || room.measuredWalls) && door.edge !== undefined) {
+    const wall = room.measuredWalls?.[door.edge];
+    const { a, ux, uz } = wall ? wallSegment(wall.a, wall.b) : segment(room.outline!, door.edge);
+    const mid = door.offset + half;
+    return volume({
+      position: [a.x + ux * mid - uz * half, door.sill, a.z + uz * mid + ux * half],
+      footprint: [door.width, door.height, door.width], scale: 1,
+      rotation: -Math.atan2(uz, ux) * 180 / Math.PI,
+    });
+  }
   return volume({
     position: wallPoint(room, door.wall, door.offset + half, door.sill, half),
     footprint: [door.width, door.height, door.width], scale: 1, rotation: 0,
   });
+}
+
+function withinWalls(room: Room, box: Volume): boolean {
+  if (!room.outline) return true;
+  const w = Math.max(0, box.a - EPSILON);
+  const h = Math.max(0, box.b - EPSILON);
+  const corners = [[-w,-h], [w,-h], [w,h], [-w,h]].map(([u,v]) => ({
+    x: box.x + u * box.c + v * box.s,
+    z: box.z - u * box.s + v * box.c,
+  }));
+  return containsFootprint(room.outline, corners);
+}
+
+export function fitsOutline(room: Room, piece: Piece): boolean {
+  return !room.outline || withinWalls(room, volume(piece));
 }
 
 function verticalGap(a: Volume, b: Volume): number {
@@ -110,6 +136,7 @@ export function freePositions(room: Room, piece: Piece, others: readonly PlacedF
   const test = (x: number, z: number) => {
     box.x = x;
     box.z = z;
+    if (!withinWalls(room, box)) return;
     if (obstacles.some((other) => intersects(box, other))) return;
     if (positions.some((p) => Math.hypot(x - p.x, z - p.z) < Math.max(0.25, Math.min(width, depth)))) return;
     positions.push({ x, z });

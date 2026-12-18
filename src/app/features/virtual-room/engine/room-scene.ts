@@ -1,5 +1,8 @@
 import {
   BoxGeometry,
+  ExtrudeGeometry,
+  Shape,
+  Vector2,
   BufferGeometry,
   type Camera,
   Color,
@@ -26,6 +29,7 @@ import {
   type Wall,
 } from '../models/room';
 import { buildWall, WALL_THICKNESS } from './wall';
+import { segment, wallSegment } from '../models/room-outline';
 
 export type RoomPalette = Record<(typeof FINISHES)[number], Color>;
 
@@ -66,7 +70,8 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
   const z = depth / 2;
   const t = WALL_THICKNESS;
 
-  block(scene, materials.floor, [width + 2 * t, SLAB_DEPTH, depth + 2 * t], [0, -SLAB_DEPTH / 2, 0]);
+  const outline = room.outline;
+  const floor = block(scene, materials.floor, [width + 2 * t, SLAB_DEPTH, depth + 2 * t], [0, -SLAB_DEPTH / 2, 0]);
   const ceiling = block(
     scene,
     materials.ceiling,
@@ -74,6 +79,17 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
     [0, height + SLAB_DEPTH / 2, 0],
   );
   ceiling.visible = false;
+  floor.visible = !!outline || !room.measuredWalls;
+  if (outline) {
+    const shape = new Shape(outline.map(p => new Vector2(p.x, -p.z)));
+    const slab = new ExtrudeGeometry(shape, { depth: SLAB_DEPTH, bevelEnabled: false });
+    slab.rotateX(-Math.PI / 2);
+    for (const mesh of [floor, ceiling]) {
+      mesh.geometry = slab;
+      mesh.scale.setScalar(1);
+      mesh.position.y = mesh === floor ? -SLAB_DEPTH : height;
+    }
+  }
 
   let scanMaterial: MeshLambertMaterial | undefined;
   for (const item of room.scanned ?? []) {
@@ -97,17 +113,36 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
   for (const wall of WALLS) {
     const group = new Group();
     group.name = `wall-${wall}`;
+    walls[wall] = group;
+    scene.add(group);
+    if (outline || room.measuredWalls) continue;
     const openings = room.openings.filter((opening) => opening.wall === wall);
     const alongX = wall === 'back' || wall === 'front';
     buildWall(wallLength(room, wall), height, openings, (surface, u, y, v, w, h, d) => {
       const size: Vector3Tuple = alongX ? [w, h, d] : [d, h, w];
       block(group, materials[surface], size, wallPoint(room, wall, u, y, v));
     });
-    walls[wall] = group;
-    scene.add(group);
   }
 
-  const corners: readonly CornerPost[] = [
+  const edges = room.measuredWalls?.map(w => wallSegment(w.a, w.b)) ??
+    outline?.map((_, i) => segment(outline, i));
+  const sections = edges?.map((edge, i) => {
+    const group = new Group();
+    group.name = 'edge-' + i;
+    group.position.set(edge.a.x, 0, edge.a.z);
+    group.rotation.y = -Math.atan2(edge.uz, edge.ux);
+    const wall = room.measuredWalls?.[i];
+    buildWall(edge.length, wall?.height ?? height, room.openings.filter(o => o.edge === i),
+      (surface, u, y, v, w, h, d) => {
+        if (!wall?.frameOnly || surface === 'trim') {
+          block(group, materials[surface], [w, h, d], [u, y, v]);
+        }
+      });
+    walls[edge.wall].add(group);
+    return { group, edge };
+  });
+
+  const corners: readonly CornerPost[] = sections ? [] : [
     {
       walls: ['back', 'left'],
       mesh: block(scene, materials.wall, [t, height, t], [-x - t / 2, height / 2, -z - t / 2]),
@@ -127,11 +162,20 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
   ];
 
   const darkFloor = room.floorColor === 'graphite' || room.floorColor === 'link';
-  const seams = floorJoints(room, darkFloor ? palette.canvas : palette.graphite);
+  const seams = sections ? null : floorJoints(room, darkFloor ? palette.canvas : palette.graphite);
   if (seams) scene.add(seams);
   lightRoom(scene, room, palette);
 
   function updateVisibility(camera: Camera, mode: ViewMode): ReadonlySet<Wall> {
+    if (sections) {
+      ceiling.visible = !room.measuredWalls && mode === 'first-person';
+      for (const { group, edge } of sections) {
+        const { a, ux, uz } = edge;
+        group.visible = !!room.measuredWalls || mode !== 'perspective' ||
+          (camera.position.z - a.z) * ux - (camera.position.x - a.x) * uz > t;
+      }
+      return new Set<Wall>();
+    }
     if (mode === 'top' || mode === 'first-person') {
       for (const wall of WALLS) walls[wall].visible = true;
       for (const corner of corners) corner.mesh.visible = true;
@@ -167,6 +211,7 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
       seams?.geometry.dispose();
       seams?.material.dispose();
       box.dispose();
+      if (outline) floor.geometry.dispose();
       scanMaterial?.dispose();
       for (const material of Object.values(materials)) material.dispose();
     },

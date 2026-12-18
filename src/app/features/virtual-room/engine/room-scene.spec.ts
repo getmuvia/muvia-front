@@ -5,6 +5,7 @@ import {
   Mesh,
   MeshLambertMaterial,
   PerspectiveCamera,
+  Raycaster,
   Vector3,
 } from 'three';
 import { EMPTY_ROOM, TEMPLATES, WALLS, type Room } from '../models/room';
@@ -25,6 +26,35 @@ function palette(): RoomPalette {
 function sampleScene(room: Room = EMPTY_ROOM) {
   return createRoomScene(room, palette());
 }
+
+it('renders a floor without inventing perimeter walls and keeps isolated walls visible', () => {
+  const floor = sampleScene(parseScan(JSON.stringify({
+    format: example.format, floors: [[{x:0,z:0}, {x:4,z:0}, {x:3,z:3}, {x:0,z:2}]],
+  })));
+  expect(floor.scene.getObjectByName('edge-0')).toBeUndefined();
+  expect(floor.walls.back.children).toHaveLength(0);
+  floor.dispose();
+  const wall = sampleScene(parseScan(JSON.stringify({
+    format: example.format, walls: [example.walls[0]],
+  })));
+  expect(wall.scene.getObjectByName('edge-0')).toBeDefined();
+  expect(wall.scene.getObjectByName('edge-1')).toBeUndefined();
+  wall.dispose();
+});
+
+it('leaves the missing corner of a concave floor empty', () => {
+  const view = sampleScene({
+    ...EMPTY_ROOM, width: 6, depth: 4,
+    outline: [{x:-3,z:-2},{x:3,z:-2},{x:3,z:0},{x:-1,z:0},{x:-1,z:2},{x:-3,z:2}],
+  });
+  view.scene.updateMatrixWorld(true);
+  const hit = (x: number) => new Raycaster(new Vector3(x,1,1), new Vector3(0,-1,0))
+    .intersectObject(view.scene, true);
+  expect(hit(-2).length).toBeGreaterThan(0);
+  expect(hit(2)).toHaveLength(0);
+  expect(view.scene.getObjectByName('edge-5')).toBeDefined();
+  view.dispose();
+});
 
 it('draws only visible scan objects and releases their shared material', () => {
   const room = parseScan(JSON.stringify(example));

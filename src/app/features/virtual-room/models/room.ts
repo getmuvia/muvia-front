@@ -17,6 +17,7 @@ export type ViewMode = (typeof VIEW_MODES)[number];
 export type DragMode = 'orbit' | 'pan';
 
 export interface Opening {
+  readonly edge?: number;
   readonly kind: 'door' | 'window';
   readonly wall: Wall;
   /** Distance from the left edge when facing the wall from inside the room. */
@@ -27,6 +28,9 @@ export interface Opening {
 }
 
 export interface Room extends RoomDimensions {
+  readonly measuredWalls?: readonly import('./room-outline').MeasuredWall[];
+  readonly outline?: import('./room-outline').Outline;
+  readonly omittedScanItems?: number;
   readonly scanned?: readonly import('./room-scan').ScanObject[];
   readonly openings: readonly Opening[];
   readonly wallColor: (typeof FINISHES)[number];

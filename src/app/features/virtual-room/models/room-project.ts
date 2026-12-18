@@ -2,6 +2,7 @@ import { FINISHES, FLOOR_TYPES, WALLS, type Opening, type Room } from './room';
 import type { PlacedFurniture, RoomProductItem } from './room-furniture';
 import { insideRoom, type ScanObject } from './room-scan';
 import { dimensionError, openingError } from './room-validation';
+import { segment, validOutline, wallSegment } from './room-outline';
 
 interface StoredPiece {
   product: Pick<RoomProductItem, 'id' | 'title' | 'price' | 'currencyCode'>;
@@ -78,9 +79,38 @@ function readRoom(value: unknown): Room {
     openings,
   };
   requireValid(!dimensionError(room, []));
+  function readPoint(value: unknown) {
+    const point = object(value);
+    return {
+      x: numeric(point['x'], -room.width / 2 - 0.002, room.width / 2 + 0.002),
+      z: numeric(point['z'], -room.depth / 2 - 0.002, room.depth / 2 + 0.002),
+    };
+  }
+  const outline = data['outline'] === undefined ? undefined : list(data['outline'], 256).map(readPoint);
+  if (outline) requireValid(validOutline(outline));
+  const measuredWalls = data['measuredWalls'] === undefined ? undefined :
+    list(data['measuredWalls'], 192).map(raw => {
+      const wall = object(raw);
+      const a = readPoint(wall['a']);
+      const b = readPoint(wall['b']);
+      requireValid(wallSegment(a,b).length > 0.001);
+      return { a, b, height: numeric(wall['height'], 0.001, 100),
+        ...(wall['frameOnly'] === true ? { frameOnly: true } : {}) };
+    });
+  const omittedScanItems = numeric(data['omittedScanItems'] ?? 0, 0, 320);
+  const restored = { ...room, ...(outline ? { outline } : {}),
+    ...(measuredWalls ? { measuredWalls } : {}),
+    ...(omittedScanItems ? { omittedScanItems } : {}) };
   for (const raw of list(data['openings'], 100)) {
     const entry = object(raw);
+    const edges = measuredWalls ?? outline;
+    const edge = edges ? numeric(entry['edge'], 0, edges.length - 1) : undefined;
+    requireValid(edge === undefined || Number.isInteger(edge));
+    const wall = edge === undefined ? undefined : measuredWalls?.[edge];
+    const section = wall ? wallSegment(wall.a, wall.b) :
+      outline && edge !== undefined ? segment(outline, edge) : undefined;
     const opening: Opening = {
+      ...(edge === undefined ? {} : { edge }),
       wall: choice(entry['wall'], WALLS),
       kind: choice(entry['kind'], ['window', 'door'] as const),
       offset: numeric(entry['offset'], 0),
@@ -88,10 +118,12 @@ function readRoom(value: unknown): Room {
       height: numeric(entry['height'], 0.1),
       sill: numeric(entry['sill'], 0),
     };
-    requireValid(!openingError(room, opening, openings));
+    const bounds = section ? { width: section.length, depth: section.length, height: room.height } : room;
+    requireValid(!section || section.wall === opening.wall);
+    requireValid(!openingError(bounds, opening, openings.filter(o => o.edge === edge)));
     openings.push(opening);
   }
-  if (data['scanned'] === undefined) return room;
+  if (data['scanned'] === undefined) return restored;
   const scanned = list(data['scanned'], 256).map(raw => {
     const entry = object(raw);
     const item: ScanObject = {
@@ -108,7 +140,7 @@ function readRoom(value: unknown): Room {
     requireValid(/^[a-zA-Z]+$/.test(item.category) && insideRoom(item, room));
     return item;
   });
-  return { ...room, scanned };
+  return { ...restored, scanned };
 }
 
 function readPiece(raw: unknown): StoredPiece {

@@ -9,8 +9,9 @@ import type { FurnitureModels } from '../engine/furniture-models';
 import { EMPTY_ROOM, type Room } from '../models/room';
 import { fitFurniture, type PlacedFurniture } from '../models/room-furniture';
 import { parseProject, projectSnapshot, type RoomProject } from '../models/room-project';
-import { fitsRoom } from '../models/spatial-layout';
-import { scannerLink } from '../models/scan-session';
+import { fitsOutline, fitsRoom } from '../models/spatial-layout';
+import { consumeScanSession, scannerLink } from '../models/scan-session';
+import { parseScan } from '../models/room-scan';
 import { FurnitureEditor } from '../services/furniture-editor';
 import { RoomCatalogModels } from '../services/room-catalog-models';
 
@@ -32,6 +33,11 @@ function download(source: Blob | string, name: string): void {
 
 @Component({
   selector: 'app-room-projects',
+  host: {
+    '(window:hashchange)': 'receiveScan()',
+    '(window:pageshow)': 'receiveScan()',
+    '(window:storage)': 'refreshProjects($event)',
+  },
   imports: [TranslatePipe],
   templateUrl: './room-projects.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,19 +60,17 @@ export class RoomProjects {
   protected readonly busy = signal(false);
   protected readonly message = signal<TranslationKey | null>(null);
   protected readonly storageError = signal(false);
+  protected readonly pendingScan = signal<Room | null>(null);
+  protected readonly scanError = signal(false);
+  protected readonly showProjects = signal(false);
   private readonly snapshot = computed(() => projectSnapshot(
     this.name().trim(), this.room(), this.original(), this.editor.items(), this.editor.budget(),
   ));
 
   constructor() {
     afterNextRender(() => {
-      try {
-        const key = this.prefix() + 'saved.';
-        this.names.set(Object.keys(localStorage).filter(k => k.startsWith(key)).map(k => k.slice(key.length)));
-        this.resume.set(!!localStorage.getItem(this.prefix() + 'draft'));
-      } catch {
-        this.storageError.set(true);
-      }
+      this.refreshProjects();
+      this.receiveScan();
     });
     let previous: RoomProject | undefined;
     let previousItems: readonly PlacedFurniture[] | undefined;
@@ -87,9 +91,46 @@ export class RoomProjects {
     });
   }
 
+  protected refreshProjects(event?: StorageEvent): void {
+    const key = this.prefix() + 'saved.';
+    if (event?.key && !event.key.startsWith(key)) return;
+    try {
+      this.names.set(Object.keys(localStorage).filter(k => k.startsWith(key)).map(k => k.slice(key.length)));
+      if (!event) this.resume.set(!!localStorage.getItem(this.prefix() + 'draft'));
+      if (event?.newValue) this.showProjects.set(true);
+    } catch {
+      this.storageError.set(true);
+    }
+  }
+
+  protected receiveScan(): void {
+    if (!location.hash.startsWith('#muvia-scan=')) return;
+    const fragment = location.hash.slice(1);
+    this.pendingScan.set(null);
+    this.scanError.set(false);
+    this.message.set(null);
+    try {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      if (fragment.length > 64100) throw new Error('Invalid scan length');
+      const params = new URLSearchParams(fragment);
+      const payload = params.get('muvia-scan');
+      if (!payload || payload.length > 64000) throw new Error('Invalid scan length');
+      const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')),
+        char => char.charCodeAt(0));
+      const room = parseScan(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      this.pendingScan.set(room);
+      if (!this.busy() && consumeScanSession(params.get('session'))) this.saveScan(room);
+    } catch {
+      this.scanError.set(true);
+    }
+  }
+
   protected launchScanner(): void {
-    this.message.set('virtualRoom.scanLaunchHelp');
-    if (!/iPhone/.test(navigator.userAgent)) return;
+    if (!/iPhone/.test(navigator.userAgent)) {
+      this.message.set('virtualRoom.scanLaunchHelp');
+      return;
+    }
+    this.message.set(null);
     try {
       location.assign(scannerLink(location.origin));
     } catch {
@@ -97,7 +138,7 @@ export class RoomProjects {
     }
   }
 
-  saveScan(room: Room): void {
+  protected saveScan(room: Room): void {
     const base = this.i18n.t('virtualRoom.scanTitle') + ' · ' + new Date().toLocaleString();
     const key = this.prefix() + 'saved.';
     let name = base;
@@ -120,6 +161,8 @@ export class RoomProjects {
       this.original.set(room);
       this.loaded.emit({ room, items: [], budget: null });
       this.saveDraft(project);
+      this.pendingScan.set(null);
+      this.showProjects.set(true);
       this.message.set('virtualRoom.scanSaved');
     } catch {
       this.storageError.set(true);
@@ -200,6 +243,7 @@ export class RoomProjects {
         const item = { ...piece, product, footprint, instanceId: String(items.length) };
         if (!fitsRoom(project.room, item)) throw new Error('Model no longer fits');
         const fitted = fitFurniture(project.room, item);
+        if (!fitsOutline(project.room, fitted)) throw new Error('Outside floor plan');
         if (item.position.some((value, i) => Math.abs(value - fitted.position[i]) > 0.001)) {
           throw new Error('Invalid furniture position');
         }

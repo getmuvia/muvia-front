@@ -1,5 +1,8 @@
 import { MathUtils, PerspectiveCamera } from 'three';
 import type { RoomDimensions, Wall } from '../models/room';
+import { insideOutline, segment, type Outline } from '../models/room-outline';
+
+type WalkableRoom = RoomDimensions & { readonly outline?: Outline };
 
 export type MoveDirection = 'forward' | 'backward' | 'left' | 'right';
 
@@ -36,7 +39,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export function createFirstPersonNavigation(
-  roomInput: RoomDimensions,
+  roomInput: WalkableRoom,
   canvas: HTMLElement | null,
   onChange: () => void,
 ) {
@@ -73,13 +76,25 @@ export function createFirstPersonNavigation(
     camera.fov = DEFAULT_FOV;
     const maxZ = Math.max(0, room.depth / 2 - wallMargin(room));
     camera.position.set(0, eyeHeight(room), Math.min(room.depth * 0.25, maxZ));
+    if (room.outline && !insideOutline(room.outline, camera.position)) {
+      for (let i = 0; i < room.outline.length; i++) {
+        const { a, b, ux, uz } = segment(room.outline, i);
+        camera.position.x = (a.x + b.x) / 2 - uz * wallMargin(room);
+        camera.position.z = (a.z + b.z) / 2 + ux * wallMargin(room);
+        if (insideOutline(room.outline, camera.position)) break;
+      }
+    }
     syncCamera();
   }
 
   function move(forward: number, strafe: number): void {
+    const { x, z } = camera.position;
     camera.position.x += -Math.sin(yaw) * forward + Math.cos(yaw) * strafe;
     camera.position.z += -Math.cos(yaw) * forward - Math.sin(yaw) * strafe;
     clampPosition();
+    if (room.outline && !insideOutline(room.outline, camera.position)) {
+      camera.position.set(x, camera.position.y, z);
+    }
     syncCamera();
     onChange();
   }
@@ -199,7 +214,7 @@ export function createFirstPersonNavigation(
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
     },
-    setRoom(next: RoomDimensions, preservePose: boolean) {
+    setRoom(next: WalkableRoom, preservePose: boolean) {
       room = next;
       camera.far = Math.max(200, Math.hypot(next.width, next.depth, next.height) * 4);
       if (preservePose) {
