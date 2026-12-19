@@ -1,5 +1,5 @@
 import {
-  afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed,
+  afterRenderEffect, ChangeDetectionStrategy, Component, computed,
   DestroyRef, ElementRef, inject, input, output, signal, untracked, viewChild,
 } from '@angular/core';
 import { MarketService } from '@core/services/market/market';
@@ -14,6 +14,7 @@ import { consumeScanSession, scannerLink } from '../models/scan-session';
 import { parseScan } from '../models/room-scan';
 import { FurnitureEditor } from '../services/furniture-editor';
 import { RoomCatalogModels } from '../services/room-catalog-models';
+import { RoomCloud } from '../services/room-cloud';
 
 export interface LoadedProject {
   room: Room;
@@ -33,7 +34,9 @@ function download(source: Blob | string, name: string): void {
 
 @Component({
   selector: 'app-room-projects',
+  providers: [RoomCloud],
   host: {
+    '(window:online)': 'sync()',
     '(window:hashchange)': 'receiveScan()',
     '(window:pageshow)': 'receiveScan()',
     '(window:storage)': 'refreshProjects($event)',
@@ -55,7 +58,19 @@ export class RoomProjects {
   private readonly prefix = computed(() => 'muvia.room.v1.' + this.market.selectedMarket().code + '.');
   private readonly original = signal(EMPTY_ROOM);
   protected readonly name = signal('');
-  protected readonly names = signal<string[]>([]);
+  protected readonly cloud = inject(RoomCloud);
+  protected readonly cloudLabel = computed(() => ({
+    idle: 'virtualRoom.accountProjects',
+    saving: 'virtualRoom.syncSaving',
+    saved: 'virtualRoom.syncSaved',
+    pending: 'virtualRoom.syncPending',
+    error: 'virtualRoom.syncError',
+  } as const)[this.cloud.status()]);
+  private readonly localNames = signal<string[]>([]);
+  protected readonly names = computed(() => this.cloud.owner() ? this.cloud.names() : this.localNames());
+  private activeName: string | null = null;
+  private edited = false;
+  private applying: Room | null = null;
   protected readonly resume = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal<TranslationKey | null>(null);
@@ -75,9 +90,37 @@ export class RoomProjects {
   ));
 
   constructor() {
-    afterNextRender(() => {
-      this.refreshProjects();
-      this.receiveScan();
+    let scope: string | undefined;
+    afterRenderEffect(() => {
+      const next = this.cloud.scope();
+      const verified = this.cloud.verified();
+      untracked(() => {
+        if (scope !== next) {
+          this.cloud.reset();
+          if (scope !== undefined) {
+            this.startRoom(EMPTY_ROOM);
+            this.loaded.emit({ room: EMPTY_ROOM, items: [], budget: null });
+            this.showProjects.set(false);
+            this.pendingScan.set(null);
+            this.applying = EMPTY_ROOM;
+          }
+          this.edited = false;
+          this.resume.set(false);
+          this.localNames.set([]);
+          scope = next;
+          if (!this.cloud.owner()) this.refreshProjects();
+          else this.resume.set(this.cloud.latest() !== undefined);
+          this.receiveScan();
+        }
+        if (verified) void this.sync();
+      });
+    });
+    afterRenderEffect(() => {
+      const conflict = this.cloud.conflict();
+      if (conflict && this.activeName === conflict.name) {
+        this.activeName = conflict.copy;
+        this.name.set(conflict.copy);
+      }
     });
     let previous: RoomProject | undefined;
     let previousItems: readonly PlacedFurniture[] | undefined;
@@ -88,9 +131,25 @@ export class RoomProjects {
       const sameItems = previousItems === items;
       previousItems = items;
       previous = snapshot;
+      // A load updates furniture immediately, then the parent binds the new room.
+      // Neither intermediate state is a user edit.
+      if (this.applying) {
+        if (this.applying === snapshot.room) this.applying = null;
+        return;
+      }
       if (!before || (before.room === snapshot.room && before.original === snapshot.original &&
         before.budget === snapshot.budget && before.name === snapshot.name && sameItems)) return;
       untracked(() => {
+        if (this.cloud.owner()) {
+          if (before.room === snapshot.room &&
+            before.budget === snapshot.budget && sameItems) return;
+          this.edited = true;
+          this.resume.set(false);
+          const newDraft = this.activeName === null;
+          this.activeName ??= '';
+          this.cloud.save({ ...snapshot, name: this.activeName }, false, newDraft);
+          return;
+        }
         if (this.resume() && before.room === snapshot.room && !snapshot.items.length &&
             snapshot.budget === before.budget) return;
         this.saveDraft(snapshot);
@@ -98,11 +157,21 @@ export class RoomProjects {
     });
   }
 
+  protected async sync(): Promise<void> {
+    if (!this.cloud.owner()) return;
+    const scope = this.cloud.scope();
+    await this.cloud.refresh();
+    if (scope === this.cloud.scope() && !this.edited && !this.destroyRef.destroyed) {
+      this.resume.set(this.cloud.latest() !== undefined);
+    }
+  }
+
   protected refreshProjects(event?: StorageEvent): void {
+    if (this.cloud.owner()) return;
     const key = this.prefix() + 'saved.';
     if (event?.key && !event.key.startsWith(key)) return;
     try {
-      this.names.set(Object.keys(localStorage).filter(k => k.startsWith(key)).map(k => k.slice(key.length)));
+      this.localNames.set(Object.keys(localStorage).filter(k => k.startsWith(key)).map(k => k.slice(key.length)));
       if (!event) this.resume.set(!!localStorage.getItem(this.prefix() + 'draft'));
       if (event?.newValue) this.showProjects.set(true);
     } catch {
@@ -149,6 +218,21 @@ export class RoomProjects {
     const base = this.i18n.t('virtualRoom.scanTitle') + ' · ' + new Date().toLocaleString();
     const key = this.prefix() + 'saved.';
     let name = base;
+    if (this.cloud.owner()) {
+      let suffix = 2;
+      while (this.names().includes(name)) name = base + ' (' + suffix++ + ')';
+      this.activeName = name;
+      this.applying = room;
+      this.edited = true;
+      this.name.set(name);
+      this.original.set(room);
+      this.loaded.emit({ room, items: [], budget: null });
+      this.pendingScan.set(null);
+      this.showProjects.set(true);
+      this.resume.set(false);
+      this.cloud.save(projectSnapshot(name, room, room, [], null), true, true);
+      return;
+    }
     try {
       let suffix = 2;
       while (localStorage.getItem(key + name) !== null) name = base + ' (' + suffix++ + ')';
@@ -158,12 +242,12 @@ export class RoomProjects {
         if (!previous.name || localStorage.getItem(key + previous.name) !== draft) {
           const backup = this.i18n.t('virtualRoom.scanBackup') + ' · ' + Date.now();
           localStorage.setItem(key + backup, JSON.stringify({ ...previous, name: backup }));
-          this.names.update(names => [backup, ...names]);
+          this.localNames.update(names => [backup, ...names]);
         }
       }
       const project = projectSnapshot(name, room, room, [], null);
       localStorage.setItem(key + name, JSON.stringify(project));
-      this.names.update(names => [name, ...names]);
+      this.localNames.update(names => [name, ...names]);
       this.name.set(name);
       this.original.set(room);
       this.loaded.emit({ room, items: [], budget: null });
@@ -178,6 +262,7 @@ export class RoomProjects {
   }
 
   startRoom(room: Room): void {
+    this.activeName = null;
     this.original.set(room);
     this.name.set('');
     this.message.set(null);
@@ -196,6 +281,22 @@ export class RoomProjects {
   protected save(copy = false): void {
     const base = this.name().trim() || this.i18n.t('virtualRoom.projectDefault');
     let name = base;
+    if (this.cloud.owner()) {
+      if (copy) {
+        let suffix = 2;
+        do {
+          name = base.slice(0, 68) + ' (' + suffix++ + ')';
+        } while (this.names().includes(name));
+      } else if (this.names().includes(name) && this.activeName !== name &&
+          !confirm(this.i18n.t('virtualRoom.projectOverwrite'))) return;
+      this.activeName = name;
+      this.edited = true;
+      this.name.set(name);
+      this.message.set(null);
+      this.resume.set(false);
+      this.cloud.save({ ...this.snapshot(), name }, true, copy);
+      return;
+    }
     try {
       const key = this.prefix() + 'saved.';
       if (copy) {
@@ -208,7 +309,7 @@ export class RoomProjects {
       const project = { ...this.snapshot(), name };
       localStorage.setItem(key + name, JSON.stringify(project));
       this.name.set(name);
-      this.names.update(names => [...new Set([name, ...names])]);
+      this.localNames.update(names => [...new Set([name, ...names])]);
       this.saveDraft(project);
       this.message.set('virtualRoom.projectSaved');
     } catch {
@@ -217,11 +318,28 @@ export class RoomProjects {
     }
   }
 
-  protected remove(name: string): void {
+  protected async remove(name: string): Promise<void> {
     if (!confirm(this.i18n.t('virtualRoom.projectDeleteConfirm'))) return;
+    if (this.cloud.owner()) {
+      this.busy.set(true);
+      const scope = this.cloud.scope();
+      try {
+        await this.cloud.remove(name);
+        if (scope !== this.cloud.scope()) return;
+        if (this.activeName === name) this.activeName = null;
+        this.message.set(null);
+        if (this.cloud.latest() === undefined) this.resume.set(false);
+      } catch {
+        this.message.set('virtualRoom.deleteFailed');
+        void this.sync();
+      } finally {
+        this.busy.set(false);
+      }
+      return;
+    }
     try {
       localStorage.removeItem(this.prefix() + 'saved.' + name);
-      this.names.update(names => names.filter(entry => entry !== name));
+      this.localNames.update(names => names.filter(entry => entry !== name));
       this.message.set(null);
     } catch {
       this.storageError.set(true);
@@ -234,14 +352,17 @@ export class RoomProjects {
     if (input) input.value = '';
     if (this.busy()) return;
     const before = this.snapshot();
+    const scope = this.cloud.scope();
     this.busy.set(true);
     this.message.set(null);
     try {
       if (file && file.size > 1_000_000) throw new Error('File too large');
-      const json = file ? await file.text() :
-        localStorage.getItem(this.prefix() + (name ? 'saved.' + name : 'draft'));
-      const project = parseProject(json ?? '');
-      if (this.destroyRef.destroyed || !confirm(this.i18n.t('virtualRoom.projectReplace'))) return;
+      const remote = !file && this.cloud.owner()
+        ? await this.cloud.read(name ?? this.cloud.latest() ?? '') : null;
+      const project = remote?.project ?? parseProject(file ? await file.text() :
+        localStorage.getItem(this.prefix() + (name ? 'saved.' + name : 'draft')) ?? '');
+      if (this.destroyRef.destroyed || scope !== this.cloud.scope() ||
+          !confirm(this.i18n.t('virtualRoom.projectReplace'))) return;
       const items: PlacedFurniture[] = [];
       for (const piece of project.items) {
         const product = await this.catalog.projectProduct(piece.product.id);
@@ -257,10 +378,14 @@ export class RoomProjects {
         items.push(fitted);
       }
       if (this.destroyRef.destroyed) return;
-      if (before !== this.snapshot()) {
+      if (before !== this.snapshot() || scope !== this.cloud.scope()) {
         this.message.set('virtualRoom.projectChanged');
         return;
       }
+      if (remote) this.cloud.activate(remote);
+      this.activeName = file ? null : project.name;
+      this.applying = remote ? project.room : null;
+      this.edited = true;
       this.original.set(project.original);
       this.name.set(project.name);
       this.loaded.emit({ room: project.room, items, budget: project.budget });

@@ -22,6 +22,7 @@ export const API_ENDPOINTS = {
         PUBLICATION_MARKET: `${BASE}/products/publication-market`,
         UPDATE_PRODUCT: `${BASE}/products`,
     },
+    ROOM_PROJECTS: `${BASE}/room-projects`,
     QUOTATIONS: {
         BASE: `${BASE}/quotations`,
     },

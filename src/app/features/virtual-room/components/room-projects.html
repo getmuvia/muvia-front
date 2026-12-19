@@ -16,7 +16,8 @@
     </button>
   </div>
   <div class="grid w-full min-w-0 gap-2"
-    [hidden]="!scanError() && !pendingScan() && !showProjects() && !busy() && !message() && !storageError()">
+    [hidden]="!scanError() && !pendingScan() && !showProjects() && !busy() && !message() && !storageError() &&
+      cloud.status() !== 'pending' && cloud.status() !== 'error' && !cloud.conflict() && !cloud.storageError()">
     @if (scanError()) {
       <p role="alert" class="border border-line p-3">{{ 'virtualRoom.scanError' | translate }}</p>
     }
@@ -31,6 +32,18 @@
             (click)="saveScan(scan)">{{ 'virtualRoom.scanAccept' | translate }}</button>
         </div>
       </div>
+    }
+    @if (cloud.owner()) {
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span role="status">{{ cloudLabel() | translate }}</span>
+        <button type="button" class="min-h-11 cursor-pointer px-3 text-link hover:underline"
+          [disabled]="busy() || cloud.status() === 'saving'" (click)="sync()">
+          {{ 'virtualRoom.sync' | translate }}
+        </button>
+      </div>
+      @if (cloud.conflict(); as conflict) {
+        <p role="alert">{{ 'virtualRoom.conflict' | translate: { name: conflict.copy } }}</p>
+      }
     }
     <fieldset id="room-project-list" [hidden]="!showProjects()" [disabled]="busy()" class="grid min-w-0 gap-3 border border-line p-4
       [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:border [&_button]:border-line
@@ -67,7 +80,7 @@
     } @else if (message(); as text) {
       <p role="status">{{ text | translate }}</p>
     }
-    @if (storageError()) {
+    @if (storageError() || cloud.storageError()) {
       <p role="alert">{{ 'virtualRoom.projectStorage' | translate }}</p>
     }
   </div>

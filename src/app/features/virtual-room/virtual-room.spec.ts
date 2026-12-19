@@ -15,6 +15,9 @@ import { FurnitureEditor } from './services/furniture-editor';
 import { VirtualRoom } from './virtual-room';
 import exampleScan from './models/example-scan.json';
 import { scannerLink, consumeScanSession } from './models/scan-session';
+import { API_ENDPOINTS } from '@core/constants/api-endpoints';
+import { EMPTY_ROOM } from './models/room';
+import { projectSnapshot, type RoomProject } from './models/room-project';
 
 const renderer = vi.hoisted(() => ({
   render: vi.fn(),
@@ -90,7 +93,7 @@ describe('VirtualRoom', () => {
 
   beforeEach(() => {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith('muvia.room.v1.')) localStorage.removeItem(key);
+      if (key.startsWith('muvia.room.v1.') || key.startsWith('muvia.room.cloud.v1.')) localStorage.removeItem(key);
     }
     vi.clearAllMocks();
     localStorage.removeItem('muvia.language');
@@ -343,6 +346,50 @@ describe('VirtualRoom', () => {
     await fixture.whenStable();
     const saved = JSON.parse(localStorage.getItem('muvia.room.v1.BO.draft')!);
     expect(saved.room.openings[0]).toMatchObject({ edge: 0, height: 2.05, sill: 0, width: 0.9 });
+  });
+
+  it('sends an iPhone scan and opens it from a second browser without migrating guest data', async () => {
+    const url = API_ENDPOINTS.ROOM_PROJECTS;
+    const user = signal({ id: 'customer' });
+    TestBed.overrideProvider(AuthStateService, { useValue: {
+      currentUser: user, isSessionVerified: signal(true), hasVerifiedSession: () => true,
+      sessionStatus: signal('verified'),
+    } });
+    const records = new Map<string, RoomProject>();
+    const get = vi.fn((path: string) => of(path === url ?
+      Array.from(records, ([revision, project]) => ({ revision, name: project.name })) :
+      records.get(path.slice(url.length + 1))));
+    const put = vi.fn((_: string, data: { revision: string; project: RoomProject }) => {
+      records.set(data.revision, data.project);
+      return of(null);
+    });
+    TestBed.overrideProvider(HttpClient, { useValue: { get, put } });
+    localStorage.setItem('muvia.room.v1.BO.saved.Private',
+      JSON.stringify(projectSnapshot('Private', EMPTY_ROOM, EMPTY_ROOM, [], null)));
+    const link = new URL(scannerLink(location.origin));
+    const encoded = btoa(JSON.stringify(exampleScan))
+      .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    history.replaceState(null, '', '#muvia-scan=' + encoded + '&session=' + link.searchParams.get('session'));
+    const phone = TestBed.createComponent(VirtualRoom);
+    await phone.whenStable();
+    expect(put).toHaveBeenCalledOnce();
+    expect(put).toHaveBeenCalledWith(url, expect.objectContaining({ base: null }),
+      expect.objectContaining({ params: { market: 'BO' } }));
+    expect(phone.nativeElement.textContent).toContain('Guardado en tu cuenta');
+    phone.destroy();
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('muvia.room.cloud.v1.')) localStorage.removeItem(key);
+    }
+    const desktop = TestBed.createComponent(VirtualRoom);
+    await desktop.whenStable();
+    const page: HTMLElement = desktop.nativeElement;
+    expect(page.textContent).not.toContain('Private');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    clickButtonWithText(page, 'Abrir · Habitación escaneada');
+    await desktop.whenStable();
+    expect(page.textContent).toContain('sofa');
+    expect(put).toHaveBeenCalledOnce();
+    expect(localStorage.getItem('muvia.room.v1.BO.saved.Private')).not.toBeNull();
   });
 
   it('previews an iPhone return and removes the scan from browser history', async () => {
@@ -614,7 +661,8 @@ describe('VirtualRoom', () => {
       placements: [{ product, instanceId: null, x: 0, z: 0, rotation: 0 }],
     }));
     TestBed.overrideProvider(HttpClient, { useValue: { post } });
-    TestBed.overrideProvider(AuthStateService, { useValue: { isAuthenticated: signal(true) } });
+    TestBed.overrideProvider(AuthStateService, { useValue: { isAuthenticated: signal(true),
+      currentUser: signal({ id: 'account' }), isSessionVerified: signal(false) } });
     const fixture = TestBed.createComponent(VirtualRoom);
     await fixture.whenStable();
     resize(800, 600);
