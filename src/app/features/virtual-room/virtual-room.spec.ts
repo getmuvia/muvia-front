@@ -183,8 +183,11 @@ describe('VirtualRoom', () => {
     expect(renderer.render).toHaveBeenCalledTimes(2);
     fixture.destroy();
     expect(disconnect).toHaveBeenCalledOnce();
-    expect(geometry).toHaveBeenCalledTimes(2);
-    expect(material).toHaveBeenCalledTimes(5);
+    // Five outlines, three flat finishes and shared ink are released with the solid room.
+    expect(geometry).toHaveBeenCalledTimes(7);
+    expect(new Set(geometry.mock.contexts).size).toBe(7);
+    expect(material).toHaveBeenCalledTimes(9);
+    expect(new Set(material.mock.contexts).size).toBe(9);
     expect(renderer.dispose).toHaveBeenCalledOnce();
     expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
   });
@@ -307,6 +310,39 @@ describe('VirtualRoom', () => {
     expect(page.textContent).toContain('Habitación guardada');
     expect(page.querySelector('app-room-projects details')?.hasAttribute('open')).toBe(true);
     expect(JSON.parse(localStorage.getItem('muvia.room.v1.BO.draft')!).room.outline).toHaveLength(6);
+  });
+
+  it('adjusts a tall scanned door on its measured wall and saves it at floor level', async () => {
+    const scan = {
+      ...exampleScan,
+      walls: [exampleScan.walls[0], { ...exampleScan.walls[1], height: 3, y: 1.5 }],
+      openings: [{ ...exampleScan.openings[0], kind: 'door', height: 2.85, width: 0.9 }],
+      objects: [],
+    };
+    history.replaceState(null, '', '#muvia-scan=' + btoa(JSON.stringify(scan))
+      .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''));
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    clickButtonWithText(page, 'Guardar y abrir');
+    await fixture.whenStable();
+    const panel = page.querySelector<HTMLElement>('app-room-openings')!;
+    expect(panel.closest('fieldset')?.hidden).toBe(false);
+    panel.querySelector<HTMLButtonElement>('button[aria-label="Editar Puerta 1"]')!.click();
+    await fixture.whenStable();
+    const slider = panel.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(slider.max).toBe('260');
+    expect(slider.value).toBe('260');
+    clickButtonWithText(panel, 'Ajustar a 210 cm');
+    await fixture.whenStable();
+    expect(slider.value).toBe('210');
+    setInput(slider, '205');
+    await fixture.whenStable();
+    expect(panel.querySelector('svg rect:last-child')?.getAttribute('height')).toBe('2.05');
+    panel.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await fixture.whenStable();
+    const saved = JSON.parse(localStorage.getItem('muvia.room.v1.BO.draft')!);
+    expect(saved.room.openings[0]).toMatchObject({ edge: 0, height: 2.05, sill: 0, width: 0.9 });
   });
 
   it('previews an iPhone return and removes the scan from browser history', async () => {
@@ -463,6 +499,31 @@ describe('VirtualRoom', () => {
 
     clickButtonWithText(page, 'Restablecer vista');
     expect(renderer.render.mock.calls.length).toBe(beforeWalk + 2);
+    expect(WebGLRenderer).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the room and canvas mounted when folding the panel and reopens it from a tab', async () => {
+    const fixture = TestBed.createComponent(VirtualRoom);
+    await fixture.whenStable();
+    resize(800, 520);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    const canvas = page.querySelector('canvas');
+    const width = page.querySelector<HTMLInputElement>('input[name="width"]')!;
+    setInput(width, '475');
+    await fixture.whenStable();
+    expect(page.querySelector('app-room-dimension-overlay')?.textContent).toContain('475 cm');
+    const toggle = page.querySelector<HTMLButtonElement>('button[aria-controls="room-panel"]')!;
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelector('input[name="width"]')).toBe(width);
+    expect(page.querySelector('canvas')).toBe(canvas);
+    clickButtonWithText(page, 'Catálogo');
+    await fixture.whenStable();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(page.querySelector('app-room-catalog')).not.toBeNull();
+    expect(page.querySelector('app-room-budget')?.textContent).toContain('0 muebles en escena');
     expect(WebGLRenderer).toHaveBeenCalledOnce();
   });
 

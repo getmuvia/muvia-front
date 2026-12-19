@@ -1,35 +1,43 @@
-<div class="mb-5 grid min-w-0 gap-2 type-caption">
-  <button type="button" class="min-h-11 cursor-pointer bg-action px-4 font-semibold text-on-action type-control sm:justify-self-start"
-    [disabled]="busy()" (click)="launchScanner()">
-    {{ 'virtualRoom.launchClip' | translate }}
-  </button>
-  @if (scanError()) {
-    <p role="alert" class="border border-line p-3">{{ 'virtualRoom.scanError' | translate }}</p>
-  }
-  @if (pendingScan(); as scan) {
-    <div role="alert" class="grid gap-2 border border-line p-3">
-      <strong>{{ 'virtualRoom.scanTitle' | translate }} · {{ scan.width }} × {{ scan.depth }} × {{ scan.height }} m</strong>
-      {{ 'virtualRoom.scanConfirm' | translate }}
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" class="min-h-11 cursor-pointer border border-line"
-          (click)="pendingScan.set(null)">{{ 'common.cancel' | translate }}</button>
-        <button type="button" class="min-h-11 cursor-pointer bg-action text-on-action" [disabled]="busy()"
-          (click)="saveScan(scan)">{{ 'virtualRoom.scanAccept' | translate }}</button>
+<div class="contents type-caption">
+  <div class="ms-auto flex w-full items-center justify-end gap-2 sm:w-auto">
+    <details #panel class="group" [open]="showProjects()" (toggle)="showProjects.set(panel.open)">
+      <summary aria-controls="room-project-list" class="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 bg-action/5 px-2 font-medium hover:bg-action/15 sm:px-4 lg:min-h-9 [&::-webkit-details-marker]:hidden">
+        <svg class="size-4 shrink-0 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 19V5h7l2 2h9v3M3 19h16l3-8H6z" stroke-linejoin="round"/>
+        </svg>
+        {{ 'virtualRoom.projects' | translate }}
+        <span class="material-symbols-outlined icon-sm group-open:rotate-180" aria-hidden="true">expand_more</span>
+      </summary>
+    </details>
+    <button type="button" class="flex min-h-11 cursor-pointer items-center justify-center gap-1 bg-action px-2 font-medium text-on-action hover:bg-action/80 sm:px-4 lg:min-h-9"
+      [disabled]="busy()" (click)="launchScanner()">
+      <span class="material-symbols-outlined icon-sm" aria-hidden="true">view_in_ar</span>
+      {{ 'virtualRoom.launchClip' | translate }}
+    </button>
+  </div>
+  <div class="grid w-full min-w-0 gap-2"
+    [hidden]="!scanError() && !pendingScan() && !showProjects() && !busy() && !message() && !storageError()">
+    @if (scanError()) {
+      <p role="alert" class="border border-line p-3">{{ 'virtualRoom.scanError' | translate }}</p>
+    }
+    @if (pendingScan(); as scan) {
+      <div role="alert" class="grid gap-2 border border-line p-3">
+        <strong>{{ 'virtualRoom.scanTitle' | translate }} · {{ scan.width }} × {{ scan.depth }} × {{ scan.height }} m</strong>
+        {{ 'virtualRoom.scanConfirm' | translate }}
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" class="min-h-11 cursor-pointer border border-line"
+            (click)="pendingScan.set(null)">{{ 'common.cancel' | translate }}</button>
+          <button type="button" class="min-h-11 cursor-pointer bg-action text-on-action" [disabled]="busy()"
+            (click)="saveScan(scan)">{{ 'virtualRoom.scanAccept' | translate }}</button>
+        </div>
       </div>
-    </div>
-  }
-  @if (resume()) {
-    <button type="button" class="min-h-11 cursor-pointer border border-line px-4 text-link type-control"
-      [disabled]="busy()" (click)="open()">{{ 'virtualRoom.projectResume' | translate }}</button>
-  }
-  <details #panel class="min-w-0 border border-line bg-canvas" [open]="showProjects()"
-    (toggle)="showProjects.set(panel.open)">
-    <summary class="cursor-pointer px-4 py-3 font-semibold type-control">
-      {{ 'virtualRoom.projects' | translate }}
-    </summary>
-    <fieldset [disabled]="busy()" class="grid min-w-0 gap-3 border-t border-line p-4
+    }
+    <fieldset id="room-project-list" [hidden]="!showProjects()" [disabled]="busy()" class="grid min-w-0 gap-3 border border-line p-4
       [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:border [&_button]:border-line
       [&_button]:px-3 [&_button:hover]:border-ink">
+      @if (resume()) {
+        <button type="button" class="text-link" (click)="open()">{{ 'virtualRoom.projectResume' | translate }}</button>
+      }
       <div class="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
         <input type="text" class="col-span-2 min-h-11 min-w-0 border border-line px-3" maxlength="80"
           [placeholder]="'virtualRoom.projectName' | translate"
@@ -54,13 +62,13 @@
         </div>
       }
     </fieldset>
-  </details>
-  @if (busy()) {
-    <p role="status">{{ 'virtualRoom.projectLoading' | translate }}</p>
-  } @else if (message(); as text) {
-    <p role="status">{{ text | translate }}</p>
-  }
-  @if (storageError()) {
-    <p role="alert">{{ 'virtualRoom.projectStorage' | translate }}</p>
-  }
+    @if (busy()) {
+      <p role="status">{{ 'virtualRoom.projectLoading' | translate }}</p>
+    } @else if (message(); as text) {
+      <p role="status">{{ text | translate }}</p>
+    }
+    @if (storageError()) {
+      <p role="alert">{{ 'virtualRoom.projectStorage' | translate }}</p>
+    }
+  </div>
 </div>

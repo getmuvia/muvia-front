@@ -11,8 +11,10 @@ import {
   Group,
   HemisphereLight,
   LineBasicMaterial,
+  LineLoop,
   LineSegments,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   type Object3D,
   PointLight,
@@ -165,8 +167,13 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
   const seams = sections ? null : floorJoints(room, darkFloor ? palette.canvas : palette.graphite);
   if (seams) scene.add(seams);
   lightRoom(scene, room, palette);
+  const drafting = !sections && !room.openings.length && !room.scanned
+    ? createDraftingView(room, palette, walls, floor)
+    : null;
 
-  function updateVisibility(camera: Camera, mode: ViewMode): ReadonlySet<Wall> {
+  function updateVisibility(camera: Camera, mode: ViewMode, furnished = false): ReadonlySet<Wall> {
+    const drawing = !!drafting && !furnished && mode === 'perspective';
+    drafting?.setEnabled(drawing);
     if (sections) {
       ceiling.visible = !room.measuredWalls && mode === 'first-person';
       for (const { group, edge } of sections) {
@@ -197,7 +204,7 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
       if (visibility[wall]) visibleWalls.add(wall);
     }
     for (const corner of corners) {
-      corner.mesh.visible = visibility[corner.walls[0]] && visibility[corner.walls[1]];
+      corner.mesh.visible = !drawing && visibility[corner.walls[0]] && visibility[corner.walls[1]];
     }
     return visibleWalls;
   }
@@ -208,6 +215,7 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
     ceiling,
     updateVisibility,
     dispose() {
+      drafting?.dispose();
       seams?.geometry.dispose();
       seams?.material.dispose();
       box.dispose();
@@ -218,11 +226,77 @@ export function createRoomScene(room: Room, palette: RoomPalette) {
   };
 }
 
+// Reuse the solid room meshes so orbit, zoom, hit testing and PNG export share one camera.
+function createDraftingView(room: Room, palette: RoomPalette, walls: Record<Wall, Group>, floor: Mesh) {
+  const { width, height, depth } = room;
+  const surface = (color: Color) => new MeshBasicMaterial({
+    color, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  });
+  const wall = surface(palette[room.wallColor]);
+  const shade = surface(wall.color.clone().lerp(palette.link, 0.14));
+  const tile = surface(palette[room.floorColor]);
+  const ink = new LineBasicMaterial({ color: palette.graphite });
+  const outlines: LineLoop[] = [];
+  const changes: ((enabled: boolean) => void)[] = [];
+  function plane(mesh: Mesh, material: MeshBasicMaterial, size: Vector3Tuple, position: Vector3Tuple) {
+    const original = { material: mesh.material, size: mesh.scale.clone(), position: mesh.position.clone() };
+    changes.push(enabled => {
+      mesh.material = enabled ? material : original.material;
+      if (enabled) {
+        mesh.scale.set(...size);
+        mesh.position.set(...position);
+      } else {
+        mesh.scale.copy(original.size);
+        mesh.position.copy(original.position);
+      }
+    });
+  }
+  function border(parent: Object3D, points: Vector3Tuple[]) {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(points.flat(), 3));
+    const line = new LineLoop(geometry, ink);
+    line.visible = false;
+    parent.add(line);
+    outlines.push(line);
+  }
+  const thin = 0.001;
+  plane(floor, tile, [width, thin, depth], [0, -thin / 2, 0]);
+  border(floor, [[-0.5,0.5,-0.5], [0.5,0.5,-0.5], [0.5,0.5,0.5], [-0.5,0.5,0.5]]);
+  for (const side of WALLS) {
+    const group = walls[side];
+    const span = wallLength(room, side);
+    const alongX = side === 'front' || side === 'back';
+    for (const mesh of group.children) {
+      if (mesh.scale.y < height) {
+        changes.push(enabled => { mesh.visible = !enabled; });
+      } else if (mesh instanceof Mesh) {
+        plane(mesh, alongX ? shade : wall, alongX ? [span, height, thin] : [thin, height, span],
+          wallPoint(room, side, span / 2, height / 2, -thin / 2));
+      }
+    }
+    border(group, [wallPoint(room, side, 0, 0, 0), wallPoint(room, side, span, 0, 0),
+      wallPoint(room, side, span, height, 0), wallPoint(room, side, 0, height, 0)]);
+  }
+  let active = false;
+  return {
+    setEnabled(enabled: boolean) {
+      if (enabled === active) return;
+      active = enabled;
+      for (const change of changes) change(enabled);
+      for (const line of outlines) line.visible = enabled;
+    },
+    dispose() {
+      for (const line of outlines) line.geometry.dispose();
+      for (const material of [wall, shade, tile, ink]) material.dispose();
+    },
+  };
+}
+
 // Tile joints share one draw call, even on a large floor.
 function floorJoints({ width, depth, floorType }: Room, color: Color) {
   if (floorType === 'smooth') return null;
-  const length = floorType === 'tile' ? 0.5 : 1.2;
-  const breadth = floorType === 'tile' ? 0.5 : 0.18;
+  const length = floorType === 'tile' ? 1 : 1.2;
+  const breadth = floorType === 'tile' ? 1 : 0.18;
   const vertices: number[] = [];
   for (let row = 0; row * breadth < depth; row++) {
     const z = row * breadth - depth / 2;

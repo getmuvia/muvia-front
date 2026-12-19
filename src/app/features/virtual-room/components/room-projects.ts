@@ -1,6 +1,6 @@
 import {
   afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed,
-  DestroyRef, inject, input, output, signal, untracked,
+  DestroyRef, ElementRef, inject, input, output, signal, untracked, viewChild,
 } from '@angular/core';
 import { MarketService } from '@core/services/market/market';
 import { I18nService, type TranslationKey } from '@core/services/i18n/i18n';
@@ -63,6 +63,13 @@ export class RoomProjects {
   protected readonly pendingScan = signal<Room | null>(null);
   protected readonly scanError = signal(false);
   protected readonly showProjects = signal(false);
+  private readonly file = viewChild.required<ElementRef<HTMLInputElement>>('file');
+
+  importProject(): void {
+    if (this.busy()) return;
+    this.showProjects.set(true);
+    this.file().nativeElement.click();
+  }
   private readonly snapshot = computed(() => projectSnapshot(
     this.name().trim(), this.room(), this.original(), this.editor.items(), this.editor.budget(),
   ));

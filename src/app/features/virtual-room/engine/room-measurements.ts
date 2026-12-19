@@ -137,14 +137,8 @@ function buildRoomSegments(
 
   const zEdge = !visibleWalls.has('front') ? z : !visibleWalls.has('back') ? -z : z - 0.06;
   const xEdge = !visibleWalls.has('right') ? x : !visibleWalls.has('left') ? -x : x - 0.06;
-  const heightZ = visibleWalls.has('back') ? -z : z;
-  const heightX = visibleWalls.has('back')
-    ? !visibleWalls.has('right')
-      ? x
-      : -x
-    : !visibleWalls.has('left')
-      ? -x
-      : x;
+  const heightZ = camera.position.x >= 0 ? z : -z;
+  const heightX = camera.position.z >= 0 ? -x : x;
 
   return [
     {

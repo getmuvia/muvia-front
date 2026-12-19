@@ -153,13 +153,14 @@ export function parseScan(json: string): Room {
       continue;
     }
     const offset = Math.max(0, match.offset);
+    const wallHeight = partial ? Math.min(height, measuredWalls[match.edge].height) : height;
     const opening: Opening = {
       kind, wall: match.wall, offset, sill,
       width: round(Math.min(p.width, match.length - offset)),
-      height: round(Math.min(p.height, height - sill)),
+      height: round(Math.min(p.height, wallHeight - sill)),
       ...(standard ? {} : { edge: match.edge }),
     };
-    const bounds = { width: match.length, depth: match.length, height };
+    const bounds = { width: match.length, depth: match.length, height: wallHeight };
     if (openingError(bounds, opening, openings.filter(o => o.edge === opening.edge))) {
       omitted++;
       continue;

@@ -13,10 +13,12 @@ import { createFirstPersonNavigation, type MoveDirection } from './room-first-pe
 import { SLAB_DEPTH } from './room-scene';
 import { WALL_THICKNESS } from './wall';
 
-const PERSPECTIVE_FOV = 45;
+// A longer lens keeps opposite edges close to parallel in the cutaway.
+const PERSPECTIVE_FOV = 12;
+const MAX_DISTANCE_FACTOR = 20;
 const TOP_PADDING = 1.28;
 const ZOOM_STEP = 1.2;
-const DEFAULT_DIRECTION = new Vector3(3, 2.4, 4).normalize();
+const DEFAULT_DIRECTION = new Vector3(4, 1.75, 3).normalize();
 
 const WALL_FOCUS_DIRECTIONS: Readonly<Record<Wall, Vector3>> = {
   back: new Vector3(3, 2.4, 4).normalize(),
@@ -38,7 +40,7 @@ function perspectiveDistance(diagonal: number, aspect: number): number {
   const halfVertical = MathUtils.degToRad(PERSPECTIVE_FOV / 2);
   const halfHorizontal = Math.atan(Math.tan(halfVertical) * Math.max(aspect, 0.35));
   const limitingAngle = Math.min(halfVertical, halfHorizontal);
-  return (diagonal * 0.54) / Math.sin(limitingAngle);
+  return (diagonal * 0.51) / Math.sin(limitingAngle);
 }
 
 export function createRoomNavigation(
@@ -126,7 +128,7 @@ export function createRoomNavigation(
     suppressControlEvents = true;
     perspectiveTarget.copy(center);
     perspectiveCamera.near = Math.max(0.05, diagonal * 0.01);
-    perspectiveCamera.far = Math.max(200, diagonal * 8);
+    perspectiveCamera.far = Math.max(200, diagonal * (MAX_DISTANCE_FACTOR + 2));
     perspectiveCamera.aspect = aspect;
     perspectiveCamera.position.copy(direction).multiplyScalar(distance).add(center);
     perspectiveCamera.lookAt(center);
@@ -134,7 +136,7 @@ export function createRoomNavigation(
     perspectiveCamera.updateMatrixWorld();
     if (perspectiveControls) {
       perspectiveControls.minDistance = Math.max(0.5, diagonal * 0.22);
-      perspectiveControls.maxDistance = diagonal * 5;
+      perspectiveControls.maxDistance = diagonal * MAX_DISTANCE_FACTOR;
       perspectiveControls.cursor.copy(center);
       perspectiveControls.maxTargetRadius = diagonal * 0.9;
       perspectiveControls.target.copy(center);
@@ -208,7 +210,7 @@ export function createRoomNavigation(
       const scale = diagonal / Math.max(previousDiagonal, 0.001);
       suppressControlEvents = true;
       perspectiveCamera.near = Math.max(0.05, diagonal * 0.01);
-      perspectiveCamera.far = Math.max(200, diagonal * 8);
+      perspectiveCamera.far = Math.max(200, diagonal * (MAX_DISTANCE_FACTOR + 2));
       const offset = perspectiveCamera.position.clone().sub(perspectiveTarget).multiplyScalar(scale);
       perspectiveTarget.y = center.y;
       perspectiveCamera.position.copy(perspectiveTarget).add(offset);
@@ -217,7 +219,7 @@ export function createRoomNavigation(
       perspectiveCamera.updateMatrixWorld();
       if (perspectiveControls) {
         perspectiveControls.minDistance = Math.max(0.5, diagonal * 0.22);
-        perspectiveControls.maxDistance = diagonal * 5;
+        perspectiveControls.maxDistance = diagonal * MAX_DISTANCE_FACTOR;
         perspectiveControls.cursor.copy(center);
         perspectiveControls.maxTargetRadius = diagonal * 0.9;
         perspectiveControls.target.copy(perspectiveTarget);
@@ -246,7 +248,7 @@ export function createRoomNavigation(
       }
       const { diagonal } = roomSpan(room);
       const minDistance = Math.max(0.5, diagonal * 0.22);
-      const maxDistance = diagonal * 5;
+      const maxDistance = diagonal * MAX_DISTANCE_FACTOR;
       const offset = perspectiveCamera.position.clone().sub(perspectiveTarget);
       const nextLength = MathUtils.clamp(
         offset.length() * (direction > 0 ? 1 / ZOOM_STEP : ZOOM_STEP),

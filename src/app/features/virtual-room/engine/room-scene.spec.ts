@@ -27,6 +27,21 @@ function sampleScene(room: Room = EMPTY_ROOM) {
   return createRoomScene(room, palette());
 }
 
+it('restores solid wall geometry when leaving the empty perspective drawing', () => {
+  const view = sampleScene();
+  const camera = new PerspectiveCamera();
+  camera.position.set(4, 3, 5);
+  const depth = () => new Box3().setFromObject(view.walls.back).getSize(new Vector3()).z;
+  const solid = depth();
+  view.updateVisibility(camera, 'perspective');
+  expect(depth()).toBeLessThan(solid);
+  view.updateVisibility(camera, 'perspective', true);
+  expect(depth()).toBeCloseTo(solid);
+  view.updateVisibility(camera, 'first-person');
+  expect(view.ceiling.visible).toBe(true);
+  view.dispose();
+});
+
 it('renders a floor without inventing perimeter walls and keeps isolated walls visible', () => {
   const floor = sampleScene(parseScan(JSON.stringify({
     format: example.format, floors: [[{x:0,z:0}, {x:4,z:0}, {x:3,z:3}, {x:0,z:2}]],

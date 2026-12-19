@@ -60,6 +60,7 @@ export function attachRoomViewport(
   let visibleWalls: ReadonlySet<Wall> = new Set();
   let viewportWidth = 0;
   let viewportHeight = 0;
+  let furnished = false;
 
   const navigation = createRoomNavigation(EMPTY_ROOM, canvas, () => draw());
 
@@ -70,7 +71,7 @@ export function attachRoomViewport(
     try {
       const camera = navigation.activeCamera();
       const mode = navigation.mode();
-      visibleWalls = current.updateVisibility(camera, mode);
+      visibleWalls = current.updateVisibility(camera, mode, furnished);
       renderer.render(rootScene, camera);
       callbacks.onState('ready');
       callbacks.onFrame?.({
@@ -120,6 +121,7 @@ export function attachRoomViewport(
       return furniture.projectFloorPoint(drop.ndcX, drop.ndcY, navigation.activeCamera());
     },
     syncFurniture(items: readonly PlacedFurniture[], selected?: string) {
+      furnished = items.length > 0;
       furniture.sync(items, selected);
       if (items.length && !shadows) {
         shadows = createContactShadows(palette.graphite);

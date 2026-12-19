@@ -44,7 +44,7 @@ export const EMPTY_ROOM: Room = {
   height: 2.6,
   openings: [],
   wallColor: 'canvas',
-  floorColor: 'line',
+  floorColor: 'canvas',
   floorType: 'tile',
 };
 

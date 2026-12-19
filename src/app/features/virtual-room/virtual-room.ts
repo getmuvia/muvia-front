@@ -91,6 +91,12 @@ export class VirtualRoom {
 
   protected readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly activeTab = signal<'room' | 'catalog' | 'design'>('room');
+  protected readonly collapsed = signal(false);
+  protected readonly tabs = [
+    { id: 'room', icon: 'view_in_ar', label: 'virtualRoom.roomTab', short: 'virtualRoom.shortRoom' },
+    { id: 'catalog', icon: 'chair', label: 'virtualRoom.catalogTab', short: 'virtualRoom.catalogTab' },
+    { id: 'design', icon: 'auto_awesome', label: 'virtualRoom.aiTab', short: 'virtualRoom.shortAI' },
+  ] as const;
   protected readonly room = signal<Room>(EMPTY_ROOM);
   protected readonly editor = inject(FurnitureEditor);
   protected readonly suggesting = linkedSignal({
@@ -112,6 +118,13 @@ export class VirtualRoom {
   protected readonly viewMode = signal<ViewMode>('perspective');
   protected readonly dragMode = signal<DragMode>('orbit');
   protected readonly showDimensions = signal(false);
+  private readonly initialGuides = signal(true);
+  protected readonly showGuides = computed(() => {
+    const room = this.room();
+    return this.initialGuides() && this.viewMode() === 'perspective' && !room.scanned &&
+      !room.measuredWalls && !room.outline && !room.openings.length &&
+      !this.editor.items().length && !this.preview();
+  });
   protected readonly isFullscreen = computed(
     () => this.nativeFullscreen() || this.fallbackFullscreen(),
   );
@@ -134,7 +147,7 @@ export class VirtualRoom {
   });
 
   protected readonly projectedMeasurements = computed((): readonly ProjectedMeasurement[] => {
-    if (!this.showDimensions() || this.state() !== 'ready') return [];
+    if ((!this.showDimensions() && !this.showGuides()) || this.state() !== 'ready') return [];
     const snapshot = this.lastFrame();
     if (!snapshot) return [];
     const language = this.i18n.language();
@@ -147,7 +160,7 @@ export class VirtualRoom {
       snapshot.height,
       {
         width: this.i18n.t('common.width'),
-        depth: this.i18n.t('catalog.depth'),
+        depth: this.i18n.t(this.showGuides() ? 'virtualRoom.shortDepth' : 'catalog.depth'),
         height: this.i18n.t('common.height'),
         door: this.i18n.t('virtualRoom.door'),
         window: this.i18n.t('virtualRoom.window'),
@@ -240,6 +253,7 @@ export class VirtualRoom {
     this.editor.openProject(project.room, project.items, project.budget);
     this.roomSettings()?.resetDraft(project.room);
     this.activeTab.set('room');
+    this.collapsed.set(false);
   }
 
   private prepareRoomChange(): void {
@@ -252,6 +266,7 @@ export class VirtualRoom {
   }
 
   protected toggleDimensions(): void {
+    this.initialGuides.set(false);
     const next = !this.showDimensions();
     this.showDimensions.set(next);
     if (next) this.viewport()?.refreshFrame();

@@ -6,12 +6,45 @@
     </h3>
     <label>
       {{ 'virtualRoom.wall' | translate }}
-      <select #side (change)="changeWall(walls[side.selectedIndex])">
-        @for (wall of walls; track wall) {
-          <option [value]="wall" [selected]="item.wall === wall">{{ wallLabel(wall) | translate }} · {{ length(wall) }} cm</option>
+      <select #side (change)="changeWall(available()[side.selectedIndex])">
+        @for (option of available(); track option) {
+          <option [selected]="item.side === option">
+            {{ wallLabel(option.wall) | translate }} {{ option.edge === undefined ? '' : '· ' + (option.edge + 1) }}
+            · {{ cm(option.length) }} × {{ cm(option.height) }} cm
+          </option>
         }
       </select>
     </label>
+    @if (candidate(); as opening) {
+      @if (!error()) {
+        <svg class="w-full max-h-40 bg-paper" aria-hidden="true"
+          [attr.viewBox]="'0 0 ' + item.side.length + ' ' + item.side.height">
+          <rect width="100%" height="100%" class="fill-line" />
+          @for (other of room().openings; track $index) {
+            @if ($index !== item.index && other.wall === opening.wall && other.edge === opening.edge) {
+              <rect [attr.x]="other.offset" [attr.y]="item.side.height - other.height - other.sill"
+                [attr.width]="other.width" [attr.height]="other.height" class="fill-canvas" />
+            }
+          }
+          <rect [attr.x]="opening.offset" [attr.y]="item.side.height - opening.height - opening.sill"
+            [attr.width]="opening.width" [attr.height]="opening.height" class="fill-action stroke-link"
+            vector-effect="non-scaling-stroke" />
+        </svg>
+      }
+      @if (item.kind === 'door') {
+        <label class="font-semibold">
+          {{ 'virtualRoom.doorHeight' | translate }} · {{ item.height }} cm
+          <input #slider type="range" min="10" [max]="cm(item.side.height)" step="0.1"
+            class="cursor-pointer accent-link" [value]="item.height"
+            (input)="change('height', slider.value)" />
+        </label>
+        @if (item.index >= 0 && item.side.height >= 2.1 && room().scanned) {
+          <button type="button" class="border border-line hover:bg-paper" (click)="change('height', '210')">
+            {{ 'virtualRoom.setDoorHeight' | translate }}
+          </button>
+        }
+      }
+    }
     <div class="grid grid-cols-2 gap-3">
       @for (field of fields; track field.name) {
         @if (field.name !== 'sill' || item.kind === 'window') {
@@ -37,21 +70,25 @@
     </div>
   </form>
 } @else {
-  <div class="grid grid-cols-2 gap-2">
-    <button type="button" (click)="add('door')" class="border border-line hover:bg-paper">
-      + {{ 'virtualRoom.door' | translate }}
-    </button>
-    <button type="button" (click)="add('window')" class="border border-line hover:bg-paper">
-      + {{ 'virtualRoom.window' | translate }}
-    </button>
-  </div>
+  @if (canAdd()) {
+    <div class="grid grid-cols-2 gap-1">
+      <button type="button" (click)="add('door')" class="bg-action/5 hover:bg-action/15">
+        + {{ 'virtualRoom.door' | translate }}
+      </button>
+      <button type="button" (click)="add('window')" class="bg-action/5 hover:bg-action/15">
+        + {{ 'virtualRoom.window' | translate }}
+      </button>
+    </div>
+  }
   @if (room().openings.length) {
     <ul class="mt-2 divide-y divide-line">
       @for (opening of room().openings; track $index; let i = $index) {
         @let kind = (opening.kind === 'door' ? 'virtualRoom.door' : 'virtualRoom.window') | translate;
         <li class="flex items-center justify-between gap-2 py-2 last:pb-0">
           <div>
-            <p class="font-semibold">{{ kind }} · {{ wallLabel(opening.wall) | translate }}</p>
+            <p class="font-semibold">{{ kind }} · {{ wallLabel(opening.wall) | translate }}
+              @if (opening.edge !== undefined) { · {{ opening.edge + 1 }} }
+            </p>
             <p>{{ cm(opening.width) }} × {{ cm(opening.height) }} cm</p>
           </div>
           <div class="flex">
@@ -68,6 +105,6 @@
       }
     </ul>
   } @else {
-    <p class="mt-3">{{ 'virtualRoom.noOpenings' | translate }}</p>
+    <p class="sr-only">{{ 'virtualRoom.noOpenings' | translate }}</p>
   }
 }

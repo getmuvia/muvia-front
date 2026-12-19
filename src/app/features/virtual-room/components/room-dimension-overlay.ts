@@ -8,4 +8,5 @@ import type { ProjectedMeasurement } from '../engine/room-measurements';
 })
 export class RoomDimensionOverlay {
   readonly measurements = input.required<readonly ProjectedMeasurement[]>();
+  readonly guides = input.required<boolean>();
 }

@@ -1,43 +1,43 @@
-<main class="muvia-wide-container py-7 text-ink lg:py-10">
-  <header class="mb-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <h1 class="type-page-title font-bold tracking-tight">{{ 'virtualRoom.title' | translate }}</h1>
-      @if (room().outline || !room().measuredWalls) {
-        <p class="mt-2 type-body">{{ 'virtualRoom.area' | translate: { area: area() } }}</p>
-      }
+<main class="muvia-wide-container py-5 text-ink">
+  <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+      <h1 class="type-section-title font-bold tracking-tight">{{ 'virtualRoom.title' | translate }}</h1>
+      <div class="flex items-center gap-4 text-sm font-mono tabular-nums">
+        @if (room().outline || !room().measuredWalls) {
+          <span>{{ area() }} m²</span>
+          <span aria-hidden="true" class="text-line">·</span>
+        }
+        <span>
+          @for (measurement of measurements(); track measurement.label; let last = $last) {
+            <span class="sr-only">{{ measurement.label | translate }} </span>{{ measurement.cm }}<span [class.sr-only]="!last"> cm</span>@if (!last) { × }
+          }
+        </span>
+      </div>
     </div>
-    <dl class="flex divide-x divide-line">
-      @for (measurement of measurements(); track measurement.label) {
-        <div class="flex-1 px-2 first:ps-0 last:pe-0 sm:flex-none sm:px-3 lg:px-6">
-          <dt class="type-caption">{{ measurement.label | translate }}</dt>
-          <dd class="mt-1 whitespace-nowrap type-control">{{ measurement.cm }} cm</dd>
-        </div>
-      }
-    </dl>
+    <app-room-projects #projects class="contents" [room]="room()" [models]="models" [capture]="captureRoom"
+      [inert]="!!preview()" (loaded)="loadProject($event)" />
   </header>
 
-  <app-room-projects [room]="room()" [models]="models" [capture]="captureRoom"
-    [inert]="!!preview()" (loaded)="loadProject($event)" />
-
-  <div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
+  <div class="flex flex-col gap-6 lg:flex-row">
     <section
       #stage
-      class="flex min-w-0 flex-col border bg-canvas lg:col-span-2 lg:h-dvh"
-      [class.lg:max-h-(--container-4xl)]="!isFullscreen()"
-      [class.border-line]="!dropActive()"
-      [class.border-link]="dropActive()"
-      [class.lg:sticky]="!isFullscreen()"
-      [class.lg:top-0]="!isFullscreen()"
+      class="flex min-w-0 flex-col lg:flex-1"
+      [class.outline]="dropActive()"
+      [class.outline-link]="dropActive()"
       [class.fixed]="isFullscreen()"
       [class.landscape:flex-row]="isFullscreen()"
       [class.inset-0]="isFullscreen()"
       [class.z-50]="isFullscreen()"
       [class.h-dvh]="isFullscreen()"
       [class.w-screen]="isFullscreen()"
-      [class.border-0]="isFullscreen()"
+      [class.bg-canvas]="isFullscreen()"
     >
       <app-room-viewer-controls
-        class="block min-h-0 min-w-0 lg:flex-1"
+        class="block min-h-0 min-w-0 bg-action/5"
+        [class.lg:h-dvh]="!isFullscreen()"
+        [class.lg:max-h-(--container-lg)]="!isFullscreen() && !collapsed()"
+        [class.xl:max-h-(--container-xl)]="!isFullscreen() && !collapsed()"
+        [class.lg:max-h-152]="!isFullscreen() && collapsed()"
         [class.flex-1]="isFullscreen()"
         [viewMode]="viewMode()"
         [dragMode]="dragMode()"
@@ -107,14 +107,15 @@
               {{ 'virtualRoom.dropHere' | translate }}
             </p>
           }
-          @if (showDimensions() && state() === 'ready') {
-            <app-room-dimension-overlay [measurements]="projectedMeasurements()" />
+          @if ((showDimensions() || showGuides()) && state() === 'ready') {
+            <app-room-dimension-overlay [measurements]="projectedMeasurements()" [guides]="showGuides()" />
           }
           @if (state() === 'loading') {
             <p role="status" class="z-10 type-body">{{ 'catalog.loading3dViewer' | translate }}</p>
           }
         }
       </app-room-viewer-controls>
+      <app-room-budget [hidden]="isFullscreen()" [items]="preview() ?? editor.items()" />
       @if (preview()) {
         <p class="bg-line p-3 text-center type-control">{{ 'virtualRoom.preview' | translate }}</p>
       } @else if (editor.items().length || editor.canUndo() || editor.canRedo()) {
@@ -130,65 +131,71 @@
       }
     </section>
 
-    <aside class="min-w-0">
-      <div role="tablist" [inert]="!!preview()" class="mb-5 grid grid-cols-3 border-b border-line type-control">
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'room'"
-          (click)="activeTab.set('room')"
-          class="min-h-11 cursor-pointer border-b-2 px-3 py-2 text-center"
-          [class.border-ink]="activeTab() === 'room'"
-          [class.font-semibold]="activeTab() === 'room'"
-          [class.border-transparent]="activeTab() !== 'room'"
-        >
-          {{ 'virtualRoom.roomTab' | translate }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'catalog'"
-          (click)="activeTab.set('catalog')"
-          class="min-h-11 cursor-pointer border-b-2 px-3 py-2 text-center"
-          [class.border-ink]="activeTab() === 'catalog'"
-          [class.font-semibold]="activeTab() === 'catalog'"
-          [class.border-transparent]="activeTab() !== 'catalog'"
-        >
-          {{ 'virtualRoom.catalogTab' | translate }}
-          @if (editor.items().length) {
-            <span>({{ editor.items().length }})</span>
+    <aside class="min-w-0 lg:border-s lg:border-line"
+      [class.lg:w-20]="collapsed()" [class.lg:ps-2]="collapsed()"
+      [class.lg:w-88]="!collapsed()" [class.xl:w-96]="!collapsed()" [class.lg:ps-6]="!collapsed()">
+      <div class="flex h-full flex-col">
+        <div class="mb-5 flex items-center" [class.lg:flex-col]="collapsed()">
+          <button type="button" class="hidden size-10 shrink-0 cursor-pointer place-items-center hover:bg-action/10 lg:grid"
+            [attr.aria-expanded]="!collapsed()" aria-controls="room-panel"
+            [attr.aria-label]="(collapsed() ? 'virtualRoom.expand' : 'virtualRoom.collapse') | translate"
+            (click)="collapsed.set(!collapsed())">
+            <svg class="size-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" />
+              <path d="M10 4v16" />
+              <path [attr.d]="collapsed() ? 'M16 9l-3 3 3 3' : 'M14 9l3 3-3 3'" />
+            </svg>
+          </button>
+          <div role="tablist" [inert]="!!preview()" class="flex w-full min-w-0 flex-1 type-caption"
+            [class.lg:flex-col]="collapsed()" [class.lg:gap-2]="collapsed()" [class.lg:mt-3]="collapsed()">
+            @for (tab of tabs; track tab.id) {
+              <button type="button" role="tab" [attr.aria-selected]="activeTab() === tab.id"
+                (click)="activeTab.set(tab.id); collapsed.set(false)"
+                class="min-h-11 min-w-0 flex-1 cursor-pointer border-b-2 border-transparent font-medium hover:bg-action/5 aria-selected:border-ink"
+                [class.lg:border-none]="collapsed()" [class.lg:py-4]="collapsed()"
+                [class.lg:bg-action/5]="collapsed() && activeTab() === tab.id">
+                <span [class.lg:hidden]="collapsed()">
+                  {{ tab.label | translate }}@if (tab.id === 'catalog' && editor.items().length) { ({{ editor.items().length }}) }
+                </span>
+                @if (collapsed()) {
+                  <span class="hidden flex-col items-center gap-1 lg:flex">
+                    <span class="material-symbols-outlined icon-md" aria-hidden="true">{{ tab.icon }}</span>
+                    {{ tab.short | translate }}
+                  </span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+        <div id="room-panel" class="lg:max-h-(--container-2xl) lg:overflow-y-auto" [class.lg:hidden]="collapsed()">
+          @if (activeTab() === 'design') {
+            <app-room-designer [room]="room()" [models]="models" [(preview)]="preview" />
+          } @else if (activeTab() === 'room') {
+            <app-room-settings
+              [(room)]="room"
+              [furniture]="editor.items()"
+              (focusWall)="focusWall($event)"
+              (templateApplied)="onTemplateApplied()"
+              class="block min-w-0"
+            />
+          } @else {
+            <app-room-catalog
+              [loadingProductId]="loadingProductId()"
+              [errorMessage]="catalogError() ?? editor.notice()"
+              (addProduct)="addCatalogProduct($event)"
+              (addExisting)="addCatalogProduct($event)"
+              (dragProductChange)="setDraggedProduct($event)"
+              class="block min-w-0"
+            />
           }
-        </button>
-        <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'design'"
-          (click)="activeTab.set('design')" class="min-h-11 cursor-pointer border-b-2 py-2"
-          [class.border-transparent]="activeTab() !== 'design'"
-          [class.font-semibold]="activeTab() === 'design'"
-          [class.border-ink]="activeTab() === 'design'">
-          {{ 'virtualRoom.aiTab' | translate }}
-        </button>
+        </div>
+        @if (collapsed()) {
+          <button type="button" class="mt-auto hidden size-11 cursor-pointer place-items-center self-center hover:bg-action/10 lg:grid"
+            [disabled]="!!preview()" [attr.aria-label]="'virtualRoom.projectImport' | translate" (click)="projects.importProject()">
+            <span class="material-symbols-outlined icon-md" aria-hidden="true">description</span>
+          </button>
+        }
       </div>
-
-      @if (activeTab() === 'design') {
-        <app-room-designer [room]="room()" [models]="models" [(preview)]="preview" />
-      } @else if (activeTab() === 'room') {
-        <app-room-settings
-          [(room)]="room"
-          [furniture]="editor.items()"
-          (focusWall)="focusWall($event)"
-          (templateApplied)="onTemplateApplied()"
-          class="block min-w-0"
-        />
-      } @else {
-        <app-room-catalog
-          [loadingProductId]="loadingProductId()"
-          [errorMessage]="catalogError() ?? editor.notice()"
-          (addProduct)="addCatalogProduct($event)"
-          (addExisting)="addCatalogProduct($event)"
-          (dragProductChange)="setDraggedProduct($event)"
-          class="block min-w-0"
-        />
-      }
     </aside>
   </div>
-  <app-room-budget [items]="preview() ?? editor.items()" />
 </main>
