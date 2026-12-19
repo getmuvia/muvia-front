@@ -36,8 +36,6 @@
 
 .navbar-link {
   padding-block: calc(var(--spacing) * 2);
-  font-size: var(--text-base);
-  line-height: var(--text-base--line-height);
   text-underline-offset: var(--spacing);
 }
 

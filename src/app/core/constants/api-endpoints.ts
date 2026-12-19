@@ -22,6 +22,7 @@ export const API_ENDPOINTS = {
         PUBLICATION_MARKET: `${BASE}/products/publication-market`,
         UPDATE_PRODUCT: `${BASE}/products`,
     },
+    ROOM_PROJECTS: `${BASE}/room-projects`,
     QUOTATIONS: {
         BASE: `${BASE}/quotations`,
     },
@@ -34,6 +35,7 @@ export const API_ENDPOINTS = {
         VENDOR: `${BASE}/users/vendor`,
     },
     AI: {
+        ROOM_DESIGN: `${BASE}/ai/room-design`,
         HYBRID_SEARCH: `${BASE}/ai/hybrid`,
         VIRTUAL_STAGING: `${BASE}/ai/virtual-staging`,
         VIRTUAL_STAGING_UPLOAD: `${BASE}/ai/virtual-staging/upload-url`,

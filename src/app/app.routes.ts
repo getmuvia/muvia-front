@@ -71,6 +71,14 @@ export const routes: Routes = [
                 },
             },
             {
+                path: 'virtual-room',
+                loadComponent: () => import('./features/virtual-room/virtual-room').then(m => m.VirtualRoom),
+                data: {
+                    headerStyle: 'solid',
+                    metadata: pageMetadata('virtualRoom.title', 'virtualRoom.description'),
+                },
+            },
+            {
                 path: 'virtual-staging',
                 canActivate: [authGuard],
                 data: { requiresSession: true },

@@ -1,0 +1,201 @@
+<main class="muvia-wide-container py-5 text-ink">
+  <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+      <h1 class="type-section-title font-bold tracking-tight">{{ 'virtualRoom.title' | translate }}</h1>
+      <div class="flex items-center gap-4 text-sm font-mono tabular-nums">
+        @if (room().outline || !room().measuredWalls) {
+          <span>{{ area() }} m²</span>
+          <span aria-hidden="true" class="text-line">·</span>
+        }
+        <span>
+          @for (measurement of measurements(); track measurement.label; let last = $last) {
+            <span class="sr-only">{{ measurement.label | translate }} </span>{{ measurement.cm }}<span [class.sr-only]="!last"> cm</span>@if (!last) { × }
+          }
+        </span>
+      </div>
+    </div>
+    <app-room-projects #projects class="contents" [room]="room()" [models]="models" [capture]="captureRoom"
+      [inert]="!!preview()" (loaded)="loadProject($event)" />
+  </header>
+
+  <div class="flex flex-col gap-6 lg:flex-row">
+    <section
+      #stage
+      class="flex min-w-0 flex-col lg:flex-1"
+      [class.outline]="dropActive()"
+      [class.outline-link]="dropActive()"
+      [class.fixed]="isFullscreen()"
+      [class.landscape:flex-row]="isFullscreen()"
+      [class.inset-0]="isFullscreen()"
+      [class.z-50]="isFullscreen()"
+      [class.h-dvh]="isFullscreen()"
+      [class.w-screen]="isFullscreen()"
+      [class.bg-canvas]="isFullscreen()"
+    >
+      <app-room-viewer-controls
+        class="block min-h-0 min-w-0 bg-action/5"
+        [class.lg:h-dvh]="!isFullscreen()"
+        [class.lg:max-h-(--container-lg)]="!isFullscreen() && !collapsed()"
+        [class.xl:max-h-(--container-xl)]="!isFullscreen() && !collapsed()"
+        [class.lg:max-h-152]="!isFullscreen() && collapsed()"
+        [class.flex-1]="isFullscreen()"
+        [viewMode]="viewMode()"
+        [dragMode]="dragMode()"
+        [showDimensions]="showDimensions()"
+        [fullscreen]="isFullscreen()"
+        [ready]="state() === 'ready'"
+        (viewModeChange)="setViewMode($event)"
+        (dragModeChange)="setDragMode($event)"
+        (zoom)="zoom($event)"
+        (resetView)="resetView()"
+        (toggleDimensions)="toggleDimensions()"
+        (toggleFullscreen)="toggleFullscreen()"
+        (stepMove)="stepMove($event)"
+        (holdMove)="holdMove($event)"
+      >
+        @if (state() === 'error') {
+          <div class="max-w-md p-5 text-center">
+            <p role="alert" class="type-body">{{ 'virtualRoom.error' | translate }}</p>
+            <button
+              type="button"
+              class="mt-4 min-h-(--control-height) cursor-pointer bg-action px-5 text-on-action type-control"
+              (click)="state.set('loading')"
+            >
+              {{ 'common.retry' | translate }}
+            </button>
+          </div>
+        } @else {
+          <div
+            class="absolute inset-0"
+            [inert]="!!preview()"
+            (dragover)="onViewportDragOver($event)"
+            (dragleave)="onViewportDragLeave()"
+            (drop)="onViewportDrop($event)"
+          >
+            <canvas
+              #viewport
+              tabindex="0"
+              role="img"
+              class="block size-full touch-none"
+              [attr.aria-label]="'virtualRoom.description' | translate"
+              (webglcontextlost)="state.set('error')"
+            ></canvas>
+            @if (!preview() && lastFrame(); as frame) {
+              <app-furniture-handles [frame]="frame" />
+            }
+            @if (!preview() && suggesting() && editor.selected()) {
+              @for (point of markers(); track $index) {
+                <button type="button"
+                  class="absolute grid size-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-canvas bg-link text-canvas type-control hover:bg-ink"
+                  [style.left.px]="point.left" [style.top.px]="point.top"
+                  [attr.aria-label]="'virtualRoom.placeHere' | translate: { number: $index + 1 }"
+                  (click)="editor.move(point.x, point.z, false); suggesting.set(false)">
+                  {{ $index + 1 }}
+                </button>
+              } @empty {
+                <p role="status" class="pointer-events-none absolute inset-x-2 top-2 bg-canvas p-2 text-center type-caption">
+                  {{ 'virtualRoom.noSpace' | translate }}
+                </p>
+              }
+            }
+          </div>
+          @if (dropActive()) {
+            <p
+              role="status"
+              class="pointer-events-none z-10 border border-link bg-canvas px-4 py-2 font-medium type-caption"
+            >
+              {{ 'virtualRoom.dropHere' | translate }}
+            </p>
+          }
+          @if ((showDimensions() || showGuides()) && state() === 'ready') {
+            <app-room-dimension-overlay [measurements]="projectedMeasurements()" [guides]="showGuides()" />
+          }
+          @if (state() === 'loading') {
+            <p role="status" class="z-10 type-body">{{ 'catalog.loading3dViewer' | translate }}</p>
+          }
+        }
+      </app-room-viewer-controls>
+      <app-room-budget [hidden]="isFullscreen()" [items]="preview() ?? editor.items()" />
+      @if (preview()) {
+        <p class="bg-line p-3 text-center type-control">{{ 'virtualRoom.preview' | translate }}</p>
+      } @else if (editor.items().length || editor.canUndo() || editor.canRedo()) {
+        <app-furniture-controls
+          [suggesting]="suggesting()"
+          (toggleSuggestions)="toggleSuggestions()"
+          class="block shrink-0"
+          [class.landscape:w-72]="isFullscreen()"
+          [class.landscape:overflow-y-auto]="isFullscreen()"
+          [class.landscape:border-l]="isFullscreen()"
+          [class.border-line]="isFullscreen()"
+        />
+      }
+    </section>
+
+    <aside class="min-w-0 lg:border-s lg:border-line"
+      [class.lg:w-20]="collapsed()" [class.lg:ps-2]="collapsed()"
+      [class.lg:w-88]="!collapsed()" [class.xl:w-96]="!collapsed()" [class.lg:ps-6]="!collapsed()">
+      <div class="flex h-full flex-col">
+        <div class="mb-5 flex items-center" [class.lg:flex-col]="collapsed()">
+          <button type="button" class="hidden size-10 shrink-0 cursor-pointer place-items-center hover:bg-action/10 lg:grid"
+            [attr.aria-expanded]="!collapsed()" aria-controls="room-panel"
+            [attr.aria-label]="(collapsed() ? 'virtualRoom.expand' : 'virtualRoom.collapse') | translate"
+            (click)="collapsed.set(!collapsed())">
+            <svg class="size-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" />
+              <path d="M10 4v16" />
+              <path [attr.d]="collapsed() ? 'M16 9l-3 3 3 3' : 'M14 9l3 3-3 3'" />
+            </svg>
+          </button>
+          <div role="tablist" [inert]="!!preview()" class="flex w-full min-w-0 flex-1 type-caption"
+            [class.lg:flex-col]="collapsed()" [class.lg:gap-2]="collapsed()" [class.lg:mt-3]="collapsed()">
+            @for (tab of tabs; track tab.id) {
+              <button type="button" role="tab" [attr.aria-selected]="activeTab() === tab.id"
+                (click)="activeTab.set(tab.id); collapsed.set(false)"
+                class="min-h-11 min-w-0 flex-1 cursor-pointer border-b-2 border-transparent font-medium hover:bg-action/5 aria-selected:border-ink"
+                [class.lg:border-none]="collapsed()" [class.lg:py-4]="collapsed()"
+                [class.lg:bg-action/5]="collapsed() && activeTab() === tab.id">
+                <span [class.lg:hidden]="collapsed()">
+                  {{ tab.label | translate }}@if (tab.id === 'catalog' && editor.items().length) { ({{ editor.items().length }}) }
+                </span>
+                @if (collapsed()) {
+                  <span class="hidden flex-col items-center gap-1 lg:flex">
+                    <span class="material-symbols-outlined icon-md" aria-hidden="true">{{ tab.icon }}</span>
+                    {{ tab.short | translate }}
+                  </span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+        <div id="room-panel" class="lg:max-h-(--container-2xl) lg:overflow-y-auto" [class.lg:hidden]="collapsed()">
+          @if (activeTab() === 'design') {
+            <app-room-designer [room]="room()" [models]="models" [(preview)]="preview" />
+          } @else if (activeTab() === 'room') {
+            <app-room-settings
+              [(room)]="room"
+              [furniture]="editor.items()"
+              (focusWall)="focusWall($event)"
+              (templateApplied)="onTemplateApplied()"
+              class="block min-w-0"
+            />
+          } @else {
+            <app-room-catalog
+              [loadingProductId]="loadingProductId()"
+              [errorMessage]="catalogError() ?? editor.notice()"
+              (addProduct)="addCatalogProduct($event)"
+              (addExisting)="addCatalogProduct($event)"
+              (dragProductChange)="setDraggedProduct($event)"
+              class="block min-w-0"
+            />
+          }
+        </div>
+        @if (collapsed()) {
+          <button type="button" class="mt-auto hidden size-11 cursor-pointer place-items-center self-center hover:bg-action/10 lg:grid"
+            [disabled]="!!preview()" [attr.aria-label]="'virtualRoom.projectImport' | translate" (click)="projects.importProject()">
+            <span class="material-symbols-outlined icon-md" aria-hidden="true">description</span>
+          </button>
+        }
+      </div>
+    </aside>
+  </div>
+</main>

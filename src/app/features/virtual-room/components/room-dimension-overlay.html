@@ -1,0 +1,42 @@
+<svg
+  class="pointer-events-none absolute inset-0 block size-full overflow-hidden text-link"
+  aria-hidden="true"
+>
+  @for (item of measurements(); track item.id) {
+    <line
+      [attr.transform]="guides() ? (item.id === 'room-height' ? 'translate(-16 0)' : 'translate(0 20)') : null"
+      [attr.data-measurement-line]="item.id"
+      [attr.x1]="item.x1"
+      [attr.y1]="item.y1"
+      [attr.x2]="item.x2"
+      [attr.y2]="item.y2"
+      stroke="currentColor"
+      stroke-width="1"
+      stroke-dasharray="5 4"
+    />
+  }
+  @for (item of guides() ? [] : measurements(); track item.id) {
+    <foreignObject
+      [attr.x]="item.labelX - 120"
+      [attr.y]="item.labelY - 24"
+      width="240"
+      height="48"
+    >
+      <div class="flex size-full items-center justify-center">
+        <span
+          [attr.data-measurement-label]="item.id"
+          class="w-max rounded-control border border-line bg-canvas px-2 py-1 text-ink type-caption"
+        >
+          <strong class="font-semibold">{{ item.label }}</strong> · {{ item.value }}
+        </span>
+      </div>
+    </foreignObject>
+  }
+</svg>
+@if (guides()) {
+  <div class="pointer-events-none absolute inset-x-0 bottom-1 flex justify-center gap-3 font-mono text-sm @xl:gap-14">
+    @for (item of measurements(); track item.id) {
+      <span class="text-center" [class.order-first]="item.id === 'room-height'">{{ item.label }} {{ item.value }}</span>
+    }
+  </div>
+}

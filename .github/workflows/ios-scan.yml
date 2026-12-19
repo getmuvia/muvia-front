@@ -1,0 +1,98 @@
+name: Muvia Scan unsigned IPA
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build unsigned iPhone IPA
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile RoomPlan scanner and package for Sideloadly
+        run: |
+          set -euo pipefail
+          app=Payload/MuviaScan.app
+          mkdir -p "$app"
+          xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios16.0 \
+            ios/MuviaScan.swift -o "$app/MuviaScan"
+          cat > "$app/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleIdentifier</key><string>app.muvia.scan</string>
+            <key>CFBundleURLTypes</key>
+            <array><dict>
+              <key>CFBundleURLName</key><string>app.muvia.scan</string>
+              <key>CFBundleURLSchemes</key><array><string>muviascan</string></array>
+            </dict></array>
+            <key>CFBundleExecutable</key><string>MuviaScan</string>
+            <key>CFBundleName</key><string>MuviaScan</string>
+            <key>CFBundleDisplayName</key><string>Muvia Scan</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>CFBundleShortVersionString</key><string>1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>MinimumOSVersion</key><string>16.0</string>
+            <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+            <key>UIDeviceFamily</key><array><integer>1</integer></array>
+            <key>LSRequiresIPhoneOS</key><true/>
+            <key>UILaunchScreen</key><dict/>
+            <key>NSCameraUsageDescription</key><string>Muvia Scan usa la cámara para medir la habitación y detectar muebles.</string>
+          </dict></plist>
+          PLIST
+          test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Info.plist")" = muviascan
+          plutil -lint "$app/Info.plist"
+          test -x "$app/MuviaScan"
+          zip -qr MuviaScan.ipa Payload
+          unzip -t MuviaScan.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuviaScan-unsigned
+          path: MuviaScan.ipa
+          if-no-files-found: error
+          retention-days: 7
+      - name: Compile and validate embedded App Clip
+        run: |
+          set -euo pipefail
+          app=Payload/MuviaScan.app
+          clip="$app/AppClips/MuviaScanClip.app"
+          mkdir -p "$clip"
+          xcrun --sdk iphoneos swiftc -parse-as-library -swift-version 5 -O -D APPCLIP \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios16.0 \
+            ios/MuviaScan.swift -o "$clip/MuviaScanClip"
+          info="$clip/Info.plist"
+          cp "$app/Info.plist" "$info"
+          plutil -remove CFBundleURLTypes "$info"
+          plutil -replace CFBundleIdentifier -string app.muvia.scan.Clip "$info"
+          plutil -replace CFBundleExecutable -string MuviaScanClip "$info"
+          plutil -replace CFBundleName -string MuviaScanClip "$info"
+          plutil -insert NSAppClip -xml '<dict/>' "$info"
+          plutil -insert NSAppClip.NSAppClipRequestEphemeralUserNotification -bool NO "$info"
+          plutil -insert NSAppClip.NSAppClipRequestLocationConfirmation -bool NO "$info"
+          plutil -lint "$info"
+          test "$(plutil -extract CFBundleIdentifier raw "$info")" = "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist").Clip"
+          test -x "$clip/$(plutil -extract CFBundleExecutable raw "$info")"
+          xcrun lipo "$clip/MuviaScanClip" -verify_arch arm64
+          test "$(du -sk "$clip" | cut -f1)" -lt 15000
+          zip -qr MuviaScan-with-Clip.ipa Payload
+          unzip -t MuviaScan-with-Clip.ipa
+          unzip -Z1 MuviaScan-with-Clip.ipa | grep -Fx "$clip/MuviaScanClip"
+          if unzip -Z1 MuviaScan.ipa | grep -F '/AppClips/'; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuviaScan-with-Clip-unsigned
+          path: MuviaScan-with-Clip.ipa
+          if-no-files-found: error
+          retention-days: 7
+      - name: Validate signing templates for future distribution
+        run: plutil -lint ios/MuviaScan.entitlements ios/MuviaScanClip.entitlements

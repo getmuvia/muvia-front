@@ -52,7 +52,7 @@
 
       <ng-template #desktopNavigation>
         <nav
-          class="flex items-center gap-4 whitespace-nowrap xl:gap-8"
+          class="flex items-center gap-4 whitespace-nowrap *:type-caption xl:gap-8 xl:*:type-body"
           [attr.aria-label]="'navigation.mainNavigation' | translate"
         >
           <a class="navbar-link" routerLink="/home" fragment="novedades">{{
@@ -66,6 +66,7 @@
             'navigation.decorateWithAi' | translate
           }}</a>
           <a class="navbar-link" routerLink="/ar-space">{{ 'arSpace.title' | translate }}</a>
+          <a class="navbar-link" routerLink="/virtual-room">{{ 'virtualRoom.link' | translate }}</a>
         </nav>
       </ng-template>
 
@@ -321,6 +322,9 @@
         }}</a>
         <a (click)="closeMobileMenu()" routerLink="/ar-space" class="navbar-mobile-link">{{
           'arSpace.title' | translate
+        }}</a>
+        <a (click)="closeMobileMenu()" routerLink="/virtual-room" class="navbar-mobile-link">{{
+          'virtualRoom.link' | translate
         }}</a>
         <div class="my-3 border-t border-line"></div>
         <a

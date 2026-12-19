@@ -1,0 +1,136 @@
+<div class="grid gap-4 type-caption
+  [&_input]:mt-1 [&_input]:block [&_input]:min-h-11 [&_input]:w-full [&_input]:bg-action/5 lg:[&_input]:min-h-9 [&_input]:px-3
+  [&_select]:mt-1 [&_select]:block [&_select]:min-h-11 [&_select]:w-full [&_select]:border [&_select]:border-line [&_select]:bg-canvas [&_select]:px-3
+  [&_button]:min-h-11 lg:[&_button]:min-h-9 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed">
+  <section>
+    <h2 class="type-caption mb-1 font-medium">{{ 'virtualRoom.template' | translate }}</h2>
+    <div class="grid grid-cols-2 gap-1">
+      @for (name of templates; track name) {
+        <button type="button" [attr.aria-pressed]="selected(name)" (click)="choose(name)"
+          class="bg-action/5 px-2 text-start hover:bg-action/15 aria-pressed:bg-link/10">
+          {{ label(name) | translate }}
+        </button>
+      }
+    </div>
+    @if (pending(); as name) {
+      <div role="alert" class="mt-3 border border-line p-3">
+        <p>{{ 'virtualRoom.replace' | translate: { name: (label(name) | translate) } }}</p>
+        <div class="mt-2 grid grid-cols-2 gap-1">
+          <button type="button" class="border border-line hover:bg-paper" (click)="pending.set(null)">
+            {{ 'common.cancel' | translate }}
+          </button>
+          <button type="button" class="bg-action text-on-action" (click)="applyTemplate(name)">
+            {{ 'virtualRoom.confirm' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+
+  <fieldset class="min-w-0" [hidden]="!!room().outline || !!room().measuredWalls">
+    <legend class="mb-1 font-medium">{{ 'virtualRoom.size' | translate }} (cm)</legend>
+    <div class="grid grid-cols-3 gap-1">
+      @for (dimension of dimensions; track dimension.key) {
+        <label class="min-w-0 font-medium">
+          {{ dimension.label | translate }}
+          <input #field inputmode="decimal" [name]="dimension.key" [value]="values()[dimension.key]"
+            [attr.aria-invalid]="!!error() || null"
+            (input)="resize(dimension.key, field.value)" />
+        </label>
+      }
+    </div>
+    @if (error(); as message) {
+      <p class="mt-2 text-error" role="alert">{{ message | translate }}</p>
+      <button type="button" class="underline" (click)="restoreSize()">
+        {{ 'virtualRoom.restore' | translate }}
+      </button>
+    }
+  </fieldset>
+
+  <fieldset class="min-w-0 disabled:opacity-50" [class.order-first]="!!room().scanned"
+    [hidden]="room().measuredWalls?.length === 0" [disabled]="!!error()">
+    <legend class="mb-1 w-full font-medium">{{ 'virtualRoom.openings' | translate }}
+      <span class="float-end font-normal">{{ 'virtualRoom.added' | translate: { count: room().openings.length } }}</span>
+    </legend>
+    <app-room-openings [(room)]="room" (focusWall)="focusWall.emit($event)" />
+  </fieldset>
+
+  <section>
+    <h2 class="type-caption mb-1 font-medium">{{ (room().outline || room().measuredWalls ? 'virtualRoom.finishes' : 'virtualRoom.floorFinish') | translate }}</h2>
+    <div role="group" [class.hidden]="!!room().outline || !!room().measuredWalls" [attr.aria-label]="'virtualRoom.floorMaterial' | translate" class="mb-2 grid grid-cols-3 gap-1">
+      @for (floor of floors; track floor) {
+        <button type="button" [attr.aria-pressed]="room().floorType === floor" (click)="layFloor(floor)"
+          class="bg-action/5 px-2 hover:bg-action/15 aria-pressed:bg-link/10">
+          {{ label(floor) | translate }}
+        </button>
+      }
+    </div>
+    @for (surface of surfaces; track surface) {
+      <div class="flex items-center justify-between">
+        <span>{{ label(surface) | translate }}</span>
+        <div role="group" [attr.aria-label]="label(surface) | translate" class="flex">
+          @for (color of finishes; track color) {
+            <button type="button" class="grid size-11 place-items-center lg:size-9"
+              [attr.aria-label]="colorLabel(color) | translate" [title]="colorLabel(color) | translate"
+              [attr.aria-pressed]="room()[surface] === color" (click)="paint(surface, color)">
+              <span class="size-7 border border-ink/10 outline-ink outline-offset-1"
+                [class.outline-2]="room()[surface] === color"
+                [class.bg-canvas]="color === 'canvas'" [class.bg-line]="color === 'line'"
+                [class.bg-link]="color === 'link'" [class.bg-graphite]="color === 'graphite'"></span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </section>
+
+  <section class="grid min-w-0 gap-1">
+    <h2 class="type-caption font-medium">Apple RoomPlan</h2>
+    <div class="grid grid-cols-2 gap-1">
+      <input #scanFile type="file" hidden accept=".json,application/json" class="!hidden"
+        (change)="readScan(scanFile)" />
+      <button type="button" class="flex items-center justify-center gap-1 bg-action/5 hover:bg-action/15" (click)="scanFile.click()">
+        <span class="material-symbols-outlined icon-sm" aria-hidden="true">description</span>
+        {{ 'virtualRoom.scanImport' | translate }}
+      </button>
+      <button type="button" class="bg-action/5 hover:bg-action/15" (click)="readScan()">
+        {{ 'virtualRoom.scanDemo' | translate }}
+      </button>
+    </div>
+    @if (invalidScan()) {
+      <p #scanMessage tabindex="-1" role="alert">{{ 'virtualRoom.scanError' | translate }}</p>
+    }
+    @if (candidate(); as scan) {
+      <div #scanMessage tabindex="-1" role="alert" class="grid gap-2 border border-line p-3">
+        <strong>{{ scan.width }} × {{ scan.depth }} × {{ scan.height }} m</strong>
+        {{ 'virtualRoom.scanReplace' | translate }}
+        <div class="grid grid-cols-2 gap-1">
+          <button type="button" class="border border-line" (click)="candidate.set(null)">
+            {{ 'common.cancel' | translate }}
+          </button>
+          <button type="button" class="bg-action text-on-action" (click)="replaceRoom(scan)">
+            {{ 'virtualRoom.confirm' | translate }}
+          </button>
+        </div>
+      </div>
+    }
+    @if (room().scanned; as objects) {
+      @if (objects.length) {
+        @for (item of objects; track $index) {
+          <button type="button" class="flex items-center justify-between gap-2 border-b border-line text-left"
+            [attr.aria-pressed]="!item.hidden" (click)="toggleScan($index)">
+            <span class="min-w-0 break-all">{{ $index + 1 }} · {{ item.category }}</span>
+            <span class="text-link">{{ (item.hidden ? 'virtualRoom.scanShow' : 'virtualRoom.scanHide') | translate }}</span>
+          </button>
+        }
+        <button type="button" class="border border-line hover:border-ink" (click)="toggleScan()">
+          {{ 'virtualRoom.scanClear' | translate }}
+        </button>
+      }
+    }
+  </section>
+
+  @if (room().omittedScanItems; as count) {
+    <p role="status">{{ 'virtualRoom.scanOmitted' | translate: { count: count } }}</p>
+  }
+</div>

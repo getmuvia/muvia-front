@@ -14,6 +14,7 @@ import searchMaterials from './search-materials.json';
 import seller from './seller.json';
 import staging from './staging.json';
 import quotations from './quotations.json';
+import virtualRoom from './virtual-room.json';
 
 const dictionary = {
   ...app,
@@ -32,6 +33,7 @@ const dictionary = {
   ...seller,
   ...staging,
   ...quotations,
+  ...virtualRoom,
 };
 
 export default dictionary;

@@ -249,8 +249,14 @@
 
 /* Override the external font's unlayered defaults; utilities set only the token. */
 :root .material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
   font-size: var(--icon-size, var(--text-xl));
   line-height: 1;
+  vertical-align: middle;
+  user-select: none;
   font-variation-settings:
     'FILL' 0,
     'wght' 400,
